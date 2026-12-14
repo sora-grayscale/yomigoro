@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/model/book.dart';
 
@@ -37,6 +38,61 @@ class _ReadingProgressCardState extends State<ReadingProgressCard> {
     }
   }
 
+  Future<void> _enterPage() async {
+    final controller = TextEditingController(text: '${_page.round()}')
+      ..selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: '${_page.round()}'.length,
+      );
+
+    int? valid(String text) {
+      final page = int.tryParse(text.trim());
+      return page != null && page >= 0 && page <= _pages ? page : null;
+    }
+
+    final page = await showDialog<int>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) {
+          final page = valid(controller.text);
+          void save() {
+            if (page != null) Navigator.of(context).pop(page);
+          }
+
+          return AlertDialog(
+            title: Text(LocaleKeys.page_now.tr()),
+            content: TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                suffixText: LocaleKeys.of_pages.tr(args: ['$_pages']),
+              ),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => save(),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(LocaleKeys.cancel.tr()),
+              ),
+              TextButton(
+                onPressed: page == null ? null : save,
+                child: Text(LocaleKeys.save.tr()),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    // not disposed here: the dialog still shows it while it closes
+
+    if (page == null || !mounted) return;
+    setState(() => _page = page.toDouble());
+    widget.onChanged(page);
+  }
+
   @override
   Widget build(BuildContext context) {
     final page = _page.round();
@@ -54,9 +110,14 @@ class _ReadingProgressCardState extends State<ReadingProgressCard> {
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const Spacer(),
-              Text(
-                '${LocaleKeys.page_of.tr(args: ['$page', '$_pages'])}'
-                ' ($percent%)',
+              // a page is typed faster than it's found with the slider
+              TextButton.icon(
+                onPressed: _enterPage,
+                icon: const Icon(Icons.edit_outlined, size: 16),
+                label: Text(
+                  '${LocaleKeys.page_of.tr(args: ['$page', '$_pages'])}'
+                  ' ($percent%)',
+                ),
               ),
             ],
           ),

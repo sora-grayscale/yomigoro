@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openreads/core/helpers/cover_fetcher.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/ui/book_screen/widgets/friends_with_book.dart';
 import 'package:openreads/ui/book_screen/widgets/reading_progress_card.dart';
@@ -122,6 +123,12 @@ class BookScreen extends StatelessWidget {
     if (status == BookStatus.inProgress) {
       final rating = await _getQuickRating(context);
 
+      // the book as it is after the dialog, e.g. with a cover that came
+      if (context.mounted) {
+        final current = context.read<CurrentBookCubit>().state;
+        if (current.id == book.id) book = current;
+      }
+
       book = book.copyWith(
         status: BookStatus.read,
         rating: rating,
@@ -176,6 +183,14 @@ class BookScreen extends StatelessWidget {
                     SizedBox(
                       height: mediaQuery.padding.top +
                           AppBar().preferredSize.height,
+                    ),
+                    // the cover is still coming, after the book was saved
+                    ValueListenableBuilder<Set<int>>(
+                      valueListenable: CoverFetcher.instance.pending,
+                      builder: (context, pending, _) =>
+                          pending.contains(state.id)
+                              ? const LinearProgressIndicator(minHeight: 2)
+                              : const SizedBox(height: 2),
                     ),
                     _buildDetails(state, context),
                   ],

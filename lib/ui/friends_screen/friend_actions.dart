@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
+import 'package:openreads/core/helpers/cover_fetcher.dart';
 import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/helpers/incoming_cards.dart';
@@ -339,11 +340,8 @@ Future<void> _addToWanted(BuildContext context, CardBook book) async {
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(LocaleKeys.added_to_wanted.tr())));
 
-  if (isbn != null) {
-    try {
-      await bookCubit.downloadCoverByISBN(newBook.copyWith(id: id));
-    } catch (_) {
-      // the book is there without a cover
-    }
+  // the book is there without a cover when there's none
+  if (isbn != null && isbn.isNotEmpty) {
+    await CoverFetcher.instance.fetch(id, CoverFetcher.urlsForISBN(isbn));
   }
 }

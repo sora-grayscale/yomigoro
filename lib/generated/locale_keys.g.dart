@@ -490,4 +490,9 @@ abstract class LocaleKeys {
   static const shared_book_finish_editing = 'shared_book_finish_editing';
   static const upstream_app = 'upstream_app';
   static const upstream_app_description = 'upstream_app_description';
+  static const discard_changes = 'discard_changes';
+  static const keep_editing = 'keep_editing';
+  static const discard = 'discard';
+  static const page_now = 'page_now';
+  static const of_pages = 'of_pages';
 }

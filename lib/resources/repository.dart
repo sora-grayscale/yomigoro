@@ -25,6 +25,9 @@ class Repository {
 
   Future updateBook(Book book) => dbController.updateBook(book);
 
+  Future updateCover(int id, bool hasCover, String? blurHash) =>
+      dbController.updateCover(id, hasCover, blurHash);
+
   Future bulkUpdateBookFormat(Set<int> ids, BookFormat bookFormat) =>
       dbController.bulkUpdateBookFormat(ids, bookFormat);
 

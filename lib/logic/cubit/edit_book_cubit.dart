@@ -38,7 +38,50 @@ class EditBookCubit extends Cubit<Book> {
     if (status == BookStatus.read || status == BookStatus.forLater) {
       book.currentPage = null;
     }
+    book.readings = _readingsFor(book, status);
     emit(book);
+  }
+
+  // the user set or removed dates of the book being added: they're kept
+  bool _datesTouched = false;
+
+  /// A new book that's read or being read is so from today, unless its
+  /// dates are set: the year's books are counted by the day they're read.
+  /// Called when the add screen opens.
+  /// A duplicate, which has no dates, isn't given any by [fill] false.
+  void setTodayForNewBook({bool fill = true}) {
+    _datesTouched = false;
+    if (!fill) return;
+    final book = state.copyWith();
+    book.readings = _readingsFor(book, book.status);
+    emit(book);
+  }
+
+  List<Reading> _readingsFor(Book book, BookStatus status) {
+    if (book.id != null || _datesTouched) return book.readings;
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final readings = book.readings;
+
+    // no dates, or only the ones set here (a duplicate keeps its own)
+    final untouched = readings.isEmpty ||
+        (readings.length == 1 &&
+            readings.first.customReadingTime == null &&
+            ((readings.first.startDate == null &&
+                    readings.first.finishDate == today) ||
+                (readings.first.startDate == today &&
+                    readings.first.finishDate == null)));
+    if (!untouched) return readings;
+
+    switch (status) {
+      case BookStatus.read:
+        return [Reading(finishDate: today)];
+      case BookStatus.inProgress:
+        return [Reading(startDate: today)];
+      default:
+        return [];
+    }
   }
 
   /// A book I want and don't have yet: for later, with the ほしい tag
@@ -46,6 +89,7 @@ class EditBookCubit extends Cubit<Book> {
     final book = state.copyWith(status: BookStatus.forLater);
     book.tags = tagsWith(state, wantTag, added: true);
     book.currentPage = null;
+    book.readings = _readingsFor(book, BookStatus.forLater);
     emit(book);
   }
 
@@ -187,60 +231,38 @@ class EditBookCubit extends Cubit<Book> {
     emit(book);
   }
 
-  void addNewReading(Reading reading) {
-    List<Reading> readings = state.readings;
+  // the readings are copied, not changed in place: they're shared with the
+  // book as it's shown and saved until the edit is saved
+  List<Reading> _copyOfReadings() => [
+        for (final r in state.readings)
+          Reading(
+            startDate: r.startDate,
+            finishDate: r.finishDate,
+            customReadingTime: r.customReadingTime,
+          ),
+      ];
 
-    readings.add(reading);
-
+  void _setReadings(List<Reading> readings) {
+    _datesTouched = true;
     final book = state.copyWith();
     book.readings = readings;
-
     emit(book);
   }
 
-  void removeReading(int index) {
-    List<Reading> readings = state.readings;
+  void addNewReading(Reading reading) =>
+      _setReadings(_copyOfReadings()..add(reading));
 
-    readings.removeAt(index);
+  void removeReading(int index) =>
+      _setReadings(_copyOfReadings()..removeAt(index));
 
-    final book = state.copyWith();
-    book.readings = readings;
+  void setReadingStartDate(DateTime? startDate, int index) =>
+      _setReadings(_copyOfReadings()..[index].startDate = startDate);
 
-    emit(book);
-  }
+  void setReadingFinishDate(DateTime? finishDate, int index) =>
+      _setReadings(_copyOfReadings()..[index].finishDate = finishDate);
 
-  void setReadingStartDate(DateTime? startDate, int index) {
-    List<Reading> readings = state.readings;
-
-    readings[index].startDate = startDate;
-
-    final book = state.copyWith();
-    book.readings = readings;
-
-    emit(book);
-  }
-
-  setReadingFinishDate(DateTime? finishDate, int index) {
-    List<Reading> readings = state.readings;
-
-    readings[index].finishDate = finishDate;
-
-    final book = state.copyWith();
-    book.readings = readings;
-
-    emit(book);
-  }
-
-  setCustomReadingTime(ReadingTime? readingTime, int index) {
-    List<Reading> readings = state.readings;
-
-    readings[index].customReadingTime = readingTime;
-
-    final book = state.copyWith();
-    book.readings = readings;
-
-    emit(book);
-  }
+  void setCustomReadingTime(ReadingTime? readingTime, int index) =>
+      _setReadings(_copyOfReadings()..[index].customReadingTime = readingTime);
 }
 
 class EditBookCoverCubit extends Cubit<Uint8List?> {

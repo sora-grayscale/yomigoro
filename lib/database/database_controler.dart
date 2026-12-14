@@ -110,6 +110,19 @@ class DatabaseController {
         where: "id = ?", whereArgs: [book.id]);
   }
 
+  /// Only the cover of a book, so that nothing else saved meanwhile is
+  /// overwritten
+  Future<int> updateCover(int id, bool hasCover, String? blurHash) async {
+    final db = await dbClient.db;
+
+    return await db.update(
+      "booksTable",
+      {'has_cover': hasCover ? 1 : 0, 'blur_hash': blurHash},
+      where: "id = ?",
+      whereArgs: [id],
+    );
+  }
+
   Future<int> deleteBook(int id) async {
     final db = await dbClient.db;
 

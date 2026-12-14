@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -28,6 +28,7 @@ import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/ndl_search_result.dart';
 import 'package:openreads/ui/add_book_screen/widgets/cover_view_edit.dart';
+import 'package:openreads/core/helpers/cover_fetcher.dart';
 import 'package:openreads/ui/add_book_screen/widgets/widgets.dart';
 import 'package:openreads/ui/barcode_scanner_screen/barcode_scanner_screen.dart';
 import 'package:openreads/ui/book_screen/book_screen.dart';
@@ -90,6 +91,60 @@ class _AddBookScreenState extends State<AddBookScreen> {
 
   bool _isCoverDownloading = false;
   late bool _isLoadingMoreDetails = widget.moreDetails != null;
+
+  // the book as it was before the user changed anything, with what's
+  // filled in from the search, to ask before throwing changes away
+  Map<String, dynamic>? _unchanged;
+  bool _changedBeforeFill = false;
+
+  // an empty field is saved as nothing when it's tapped
+  Map<String, dynamic> _snapshot() =>
+      context.read<EditBookCubit>().state.toJSON().map(
+            (key, value) => MapEntry(key, value == '' ? null : value),
+          );
+
+  // the cover when the screen opened
+  late final bool _hadCover;
+  late final String? _blurHashAtStart;
+
+  bool get _hasChanges =>
+      _changedBeforeFill ||
+      (_unchanged != null && !mapEquals(_snapshot(), _unchanged));
+
+  // details from the search aren't the user's changes
+  void _beforeFill() {
+    if (_hasChanges) _changedBeforeFill = true;
+  }
+
+  void _afterFill() => _unchanged = _snapshot();
+
+  Future<void> _confirmLeave() async {
+    if (!_hasChanges) {
+      Navigator.pop(context);
+      return;
+    }
+
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(LocaleKeys.discard_changes.tr()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(LocaleKeys.keep_editing.tr()),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(
+              LocaleKeys.discard.tr(),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) Navigator.pop(context);
+  }
 
   static const String coverBaseUrl = 'https://covers.openlibrary.org/';
   late final List<String> coverUrls = widget.coverUrls ??
@@ -166,14 +221,19 @@ class _AddBookScreenState extends State<AddBookScreen> {
     FocusManager.instance.primaryFocus?.unfocus();
 
     if (!_validate()) return;
-    if (await _checkIfWaitForCoverDownload(context) == true) return;
-    if (!mounted) return;
     if (!await _confirmIfAlreadyInLibrary(book)) return;
     if (!mounted) return;
 
+    // the cover can have come while the user was asked
+    book = context.read<EditBookCubit>().state;
+
+    // a cover still coming is saved with the book when it's there, the
+    // book needn't wait for it
+    final coverToCome = _isCoverDownloading;
+
     Uint8List? cover;
 
-    book.hasCover == false
+    book.hasCover == false || coverToCome
         ? context.read<EditBookCoverCubit>().deleteCover(book.id)
         : cover = context.read<EditBookCoverCubit>().state;
 
@@ -181,7 +241,9 @@ class _AddBookScreenState extends State<AddBookScreen> {
     book = book.copyWith(id: newBookID);
     if (!mounted) return;
 
+    // the book screen shows the cover when it comes (CurrentBookCubit)
     context.read<CurrentBookCubit>().setBook(book);
+    if (coverToCome) CoverFetcher.instance.fetch(newBookID, coverUrls);
 
     // context.read<PbSyncBloc>().add(TriggerSyncEvent(booksToSync: [book]));
 
@@ -200,6 +262,19 @@ class _AddBookScreenState extends State<AddBookScreen> {
     if (!_validate()) return;
     if (await _checkIfWaitForCoverDownload(context) == true) return;
     if (!mounted) return;
+
+    // a cover got in the background while this screen was open is kept,
+    // unless the cover was changed here
+    if (book.id != null &&
+        !book.hasCover &&
+        !_hadCover &&
+        book.blurHash == _blurHashAtStart) {
+      final saved = await bookCubit.repository.getBook(book.id!);
+      if (!mounted) return;
+      if (saved != null && saved.hasCover) {
+        book = book.copyWith(hasCover: true, blurHash: saved.blurHash);
+      }
+    }
 
     book = book.copyWith(dateModified: DateTime.now());
     context.read<EditBookCubit>().setBook(book);
@@ -385,22 +460,10 @@ class _AddBookScreenState extends State<AddBookScreen> {
       _isCoverDownloading = true;
     });
 
-    Uint8List? cover;
-    for (final url in coverUrls) {
-      try {
-        final response = await http.get(Uri.parse(url));
-
-        // e.g. 404 when there is no cover for the ISBN
-        if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
-          cover = response.bodyBytes;
-          break;
-        }
-      } catch (e) {
-        // no connection, try the next one
-      }
-    }
-
+    final cover = await CoverFetcher.download(coverUrls);
+    // saved with the cover still coming: it's got for the saved book
     if (!mounted) return;
+    _beforeFill();
 
     if (cover != null) {
       await generateBlurHash(cover, context);
@@ -409,6 +472,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
 
     context.read<EditBookCoverCubit>().setCover(cover);
     context.read<EditBookCubit>().setHasCover(cover != null);
+    _afterFill();
 
     setState(() {
       _isCoverDownloading = false;
@@ -423,6 +487,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
       _isLoadingMoreDetails = false;
     });
     if (details == null) return;
+    _beforeFill();
 
     void fillIfEmpty(TextEditingController controller, Object? value) {
       if (controller.text.trim().isEmpty && value != null) {
@@ -456,6 +521,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
       publicationDate:
           (detailsDate?.length ?? 0) > (date?.length ?? 0) ? detailsDate : date,
     ));
+    _afterFill();
   }
 
   void _downloadWork() async {
@@ -464,11 +530,13 @@ class _AddBookScreenState extends State<AddBookScreen> {
 
       if (!mounted) return;
 
+      _beforeFill();
       setState(() {
         if (openLibraryWork.description != null) {
           _descriptionCtrl.text = openLibraryWork.description ?? '';
         }
       });
+      _afterFill();
     }
   }
 
@@ -598,11 +666,21 @@ class _AddBookScreenState extends State<AddBookScreen> {
     final book = context.read<EditBookCubit>().state;
 
     _setDefaultTags(book);
+    context
+        .read<EditBookCubit>()
+        .setTodayForNewBook(fill: !widget.duplicatingBook);
+    _hadCover = book.hasCover;
+    _blurHashAtStart = book.blurHash;
     _prefillBookDetails(book);
     _attachListeners();
     _downloadInitData();
 
     super.initState();
+
+    // after the first frame: the default tags and status are set by then
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _unchanged == null) _afterFill();
+    });
   }
 
   @override
@@ -628,7 +706,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return KeyboardDismissible(
+    final content = KeyboardDismissible(
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -944,7 +1022,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
                     Expanded(
                       flex: 10,
                       child: FilledButton.tonal(
-                        onPressed: () => Navigator.pop(context),
+                        onPressed: () => Navigator.maybePop(context),
                         style: ButtonStyle(
                           shape:
                               MaterialStateProperty.all(RoundedRectangleBorder(
@@ -983,6 +1061,17 @@ class _AddBookScreenState extends State<AddBookScreen> {
             ),
           ),
         ),
+      ),
+    );
+
+    // back goes back at once when nothing was changed, and asks otherwise
+    return BlocBuilder<EditBookCubit, Book>(
+      builder: (context, _) => PopScope(
+        canPop: !_hasChanges,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _confirmLeave();
+        },
+        child: content,
       ),
     );
   }

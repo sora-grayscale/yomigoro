@@ -124,6 +124,9 @@ class BookScreenAppBar extends StatelessWidget implements PreferredSizeWidget {
     bool deleted,
     Book book,
   ) async {
+    // the book as it is after the dialog, e.g. with a cover that came
+    final current = context.read<CurrentBookCubit>().state;
+    if (current.id == book.id) book = current;
     book = book.copyWith(deleted: deleted);
 
     await bookCubit.updateBook(book);

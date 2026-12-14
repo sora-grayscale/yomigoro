@@ -485,5 +485,10 @@
     "add_to_pile": "Add to For later",
     "shared_book_finish_editing": "Save or close the book you're editing, then share it again.",
     "upstream_app": "Openreads (upstream)",
-    "upstream_app_description": "Yomigoro is built on Openreads by Mateusz Bąk and its contributors. Support and translations of Openreads are there."
+    "upstream_app_description": "Yomigoro is built on Openreads by Mateusz Bąk and its contributors. Support and translations of Openreads are there.",
+    "discard_changes": "Discard your changes?",
+    "keep_editing": "Keep editing",
+    "discard": "Discard",
+    "page_now": "Page you're on",
+    "of_pages": "of {}"
 }
