@@ -568,5 +568,18 @@
     "show_hidden_volumes": {
         "one": "Show 1 hidden volume",
         "other": "Show {} hidden volumes"
-    }
+    },
+    "change_status": "Change status",
+    "bulk_status_changed": {
+        "one": "{} book marked {}",
+        "other": "{} books marked {}"
+    },
+    "bulk_status_unchanged": {
+        "one": "1 book was left as it was",
+        "other": "{} books were left as they were"
+    },
+    "bulk_status_none": "No book changed: they're that already, or can't be",
+    "bulk_status_note": "Books read are never put back to read. Only books being read can be stopped, and only books to read can be wanted. Ratings can be given later on each book.",
+    "finished_today": "Finished (today)",
+    "finished_undated": "Finished (no date, e.g. read long ago)"
 }

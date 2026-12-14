@@ -563,5 +563,16 @@
     },
     "show_hidden_volumes": {
         "other": "非表示にした {} 冊を戻す"
-    }
+    },
+    "change_status": "読書状態を変更",
+    "bulk_status_changed": {
+        "other": "{} 冊を「{}」にしました"
+    },
+    "bulk_status_unchanged": {
+        "other": "{} 冊はそのままです"
+    },
+    "bulk_status_none": "変わった本はありません（すでにその状態か、その状態にできない本です）",
+    "bulk_status_note": "読了の本は積読に戻しません。中断にできるのは読書中の本、ほしいにできるのは積読の本だけです。評価はあとで本の画面から付けられます。",
+    "finished_today": "読了（今日読み終えた）",
+    "finished_undated": "読了（日付なし・昔読んだ本など）"
 }

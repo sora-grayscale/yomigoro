@@ -27,6 +27,9 @@ class Repository {
 
   Future updateBook(Book book) => dbController.updateBook(book);
 
+  Future<void> updateStatuses(List<Book> books) =>
+      dbController.updateStatuses(books);
+
   Future updateRating(int id, int? rating) =>
       dbController.updateRating(id, rating);
 

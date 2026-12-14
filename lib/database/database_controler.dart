@@ -112,6 +112,35 @@ class DatabaseController {
         where: "id = ?", whereArgs: [book.id]);
   }
 
+  // what a status change changes, nothing else: e.g. a cover that came
+  // meanwhile isn't overwritten
+  static const _statusColumns = [
+    'status',
+    'rating',
+    'tags',
+    'readings',
+    'current_page',
+    'date_modified',
+  ];
+
+  /// The status of several books saved together, all of them or none
+  Future<void> updateStatuses(List<Book> books) async {
+    final db = await dbClient.db;
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      for (final book in books) {
+        final json = book.toJSON();
+        batch.update(
+          "booksTable",
+          {for (final column in _statusColumns) column: json[column]},
+          where: "id = ?",
+          whereArgs: [book.id],
+        );
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
   /// Only the cover of a book, so that nothing else saved meanwhile is
   /// overwritten
   /// Only the rating, not the rest of the book, which may have changed

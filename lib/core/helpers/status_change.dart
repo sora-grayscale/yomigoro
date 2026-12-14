@@ -30,6 +30,9 @@ Book finishedBook(Book book, DateTime now, {int? rating}) {
   final readings = _copyOf(book.readings);
   final open = _openReading(readings);
   if (open != null) {
+    // a start set later than today (e.g. imported) isn't after the finish
+    final start = open.startDate;
+    if (start != null && start.isAfter(_day(now))) open.startDate = _day(now);
     open.finishDate = _day(now);
   } else {
     readings.add(Reading(finishDate: _day(now)));
@@ -94,4 +97,85 @@ Book startedBook(Book book, DateTime now) {
   // the page of a book left is kept, a new reading starts from the start
   if (book.status != BookStatus.unfinished) started.currentPage = null;
   return withoutWantIfNotForLater(started);
+}
+
+/// What books are changed to, several at once. [finishedUndated] is
+/// read some time, e.g. long ago, without a date put in the statistics.
+enum StatusTarget { reading, finished, finishedUndated, toRead, wanted, left }
+
+bool _sameReadings(List<Reading> a, List<Reading> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i].startDate != b[i].startDate ||
+        a[i].finishDate != b[i].finishDate ||
+        a[i].customReadingTime?.milliSeconds !=
+            b[i].customReadingTime?.milliSeconds) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// [now] with only what changed from [before] to [changed] put back: what
+/// was edited meanwhile on what the change didn't touch is kept
+Book undoneChange(Book now, Book before, Book changed) {
+  final undone = now.copyWith();
+  if (changed.status != before.status) undone.status = before.status;
+  if (!_sameReadings(changed.readings, before.readings)) {
+    undone.readings = _copyOf(before.readings);
+  }
+  if (changed.rating != before.rating) undone.rating = before.rating;
+  if (changed.currentPage != before.currentPage) {
+    undone.currentPage = before.currentPage;
+  }
+  if (hasTag(changed, wantTag) != hasTag(before, wantTag)) {
+    undone.tags = tagsWith(undone, wantTag, added: hasTag(before, wantTag));
+  }
+  return undone;
+}
+
+/// [book] changed to [target] on [now], or null when it's already that or
+/// can't be: a book read isn't put back to read (積読), only a book being
+/// read is left (中断), and only one not read yet is wanted (ほしい).
+/// Nothing read is lost: readings and the page stay.
+Book? withStatus(Book book, StatusTarget target, DateTime now) {
+  final wanted = book.status == BookStatus.forLater && hasTag(book, wantTag);
+  final Book changed;
+  switch (target) {
+    case StatusTarget.reading:
+      if (book.status == BookStatus.inProgress) return null;
+      changed = startedBook(book, now);
+      break;
+    case StatusTarget.finished:
+      if (book.status == BookStatus.read) return null;
+      // finished without a page log, as the book screen would: the pages
+      // weren't read today
+      changed = finishedBook(book, now);
+      break;
+    case StatusTarget.finishedUndated:
+      if (book.status == BookStatus.read) return null;
+      changed = withoutWantIfNotForLater(
+        book.copyWith(status: BookStatus.read),
+      );
+      changed.currentPage = null;
+      break;
+    case StatusTarget.toRead:
+      if (book.status == BookStatus.read ||
+          (book.status == BookStatus.forLater && !wanted)) {
+        return null;
+      }
+      changed = book.copyWith(status: BookStatus.forLater);
+      changed.tags = tagsWith(book, wantTag, added: false);
+      break;
+    case StatusTarget.wanted:
+      if (wanted || book.status != BookStatus.forLater) return null;
+      changed = book.copyWith();
+      changed.tags = tagsWith(book, wantTag, added: true);
+      break;
+    case StatusTarget.left:
+      if (book.status != BookStatus.inProgress) return null;
+      changed = book.copyWith(status: BookStatus.unfinished);
+      break;
+  }
+  return changed.copyWith(dateModified: now);
 }

@@ -100,4 +100,115 @@ void main() {
     expect(undone.pinned, true);
     expect(undone.hasCover, true);
   });
+
+  group('withStatus, several books at once', () {
+    test('finished today, keeping the rating, without the ほしい tag', () {
+      final reading = _book(
+        BookStatus.inProgress,
+        [Reading(startDate: DateTime(2026, 12, 1))],
+      );
+      final finished = withStatus(reading, StatusTarget.finished, now)!;
+      expect(finished.status, BookStatus.read);
+      expect(finished.rating, 40);
+      expect(finished.readings.single.finishDate, today);
+      expect(finished.dateModified, now);
+
+      final wanted = _book(BookStatus.forLater, [], tags: wantTag);
+      final read = withStatus(wanted, StatusTarget.finished, now)!;
+      expect(hasTag(read, wantTag), false);
+      expect(withStatus(read, StatusTarget.finished, now), isNull);
+    });
+
+    test('to read keeps what was read; a book read is not put back', () {
+      final reading = _book(BookStatus.inProgress, [
+        Reading(startDate: DateTime(2025, 1, 1), finishDate: DateTime(2025, 2)),
+        Reading(startDate: DateTime(2026, 12, 1)),
+      ]);
+      final later = withStatus(reading, StatusTarget.toRead, now)!;
+      expect(later.status, BookStatus.forLater);
+      expect(later.readings.length, 2);
+      expect(later.currentPage, 120);
+      expect(withStatus(_book(BookStatus.read, []), StatusTarget.toRead, now),
+          isNull);
+
+      // a wanted book bought
+      final wanted = _book(BookStatus.forLater, [], tags: '漫画|||||$wantTag');
+      final bought = withStatus(wanted, StatusTarget.toRead, now)!;
+      expect(hasTag(bought, wantTag), false);
+      expect(hasTag(bought, '漫画'), true);
+      expect(withStatus(bought, StatusTarget.toRead, now), isNull);
+    });
+
+    test('finished without a date, for books read long ago', () {
+      final wanted = _book(BookStatus.forLater, [], tags: wantTag);
+      final read = withStatus(wanted, StatusTarget.finishedUndated, now)!;
+      expect(read.status, BookStatus.read);
+      expect(read.readings, isEmpty);
+      expect(read.currentPage, isNull);
+      expect(hasTag(read, wantTag), false);
+    });
+
+    test('a start later than today is not after the finish', () {
+      final early = _book(
+        BookStatus.inProgress,
+        [Reading(startDate: DateTime(2026, 12, 20))],
+      );
+      final finished = withStatus(early, StatusTarget.finished, now)!;
+      expect(finished.readings.single.startDate, today);
+      expect(finished.readings.single.finishDate, today);
+    });
+
+    test('undo puts back only what the change changed', () {
+      final toRead = _book(BookStatus.forLater, []);
+      final wanted = withStatus(toRead, StatusTarget.wanted, now)!;
+      // rated and moved on meanwhile
+      final edited = wanted.copyWith(rating: 50, currentPage: 30);
+      final undone = undoneChange(edited, toRead, wanted);
+      expect(hasTag(undone, wantTag), false);
+      expect(undone.rating, 50);
+      expect(undone.currentPage, 30);
+
+      final reading = _book(
+        BookStatus.inProgress,
+        [Reading(startDate: DateTime(2026, 12, 1))],
+      );
+      final finished = withStatus(reading, StatusTarget.finished, now)!;
+      final back =
+          undoneChange(finished.copyWith(rating: 30), reading, finished);
+      expect(back.status, BookStatus.inProgress);
+      expect(back.readings.single.finishDate, isNull);
+      expect(back.rating, 30);
+    });
+
+    test('only a book to read is wanted, only one being read is left', () {
+      final toRead = _book(BookStatus.forLater, []);
+      expect(
+          hasTag(withStatus(toRead, StatusTarget.wanted, now)!, wantTag), true);
+      expect(withStatus(_book(BookStatus.read, []), StatusTarget.wanted, now),
+          isNull);
+
+      final reading = _book(
+        BookStatus.inProgress,
+        [Reading(startDate: DateTime(2026, 12, 1))],
+      );
+      final left = withStatus(reading, StatusTarget.left, now)!;
+      expect(left.status, BookStatus.unfinished);
+      expect(left.currentPage, 120);
+      expect(withStatus(toRead, StatusTarget.left, now), isNull);
+    });
+
+    test('started, and undone as it was', () {
+      final toRead = _book(BookStatus.forLater, [], tags: wantTag);
+      final started = withStatus(toRead, StatusTarget.reading, now)!;
+      expect(started.status, BookStatus.inProgress);
+      expect(started.readings.single.startDate, today);
+      expect(hasTag(started, wantTag), false);
+      expect(withStatus(started, StatusTarget.reading, now), isNull);
+
+      final undone = undoneStatusChange(started, toRead);
+      expect(undone.status, BookStatus.forLater);
+      expect(undone.readings, isEmpty);
+      expect(hasTag(undone, wantTag), true);
+    });
+  });
 }

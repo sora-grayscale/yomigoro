@@ -558,4 +558,11 @@ abstract class LocaleKeys {
   static const new_volume_hidden = 'new_volume_hidden';
   static const new_volumes_some_failed = 'new_volumes_some_failed';
   static const show_hidden_volumes = 'show_hidden_volumes';
+  static const change_status = 'change_status';
+  static const bulk_status_changed = 'bulk_status_changed';
+  static const bulk_status_unchanged = 'bulk_status_unchanged';
+  static const bulk_status_none = 'bulk_status_none';
+  static const bulk_status_note = 'bulk_status_note';
+  static const finished_today = 'finished_today';
+  static const finished_undated = 'finished_undated';
 }

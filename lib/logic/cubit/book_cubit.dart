@@ -299,6 +299,15 @@ class BookCubit extends Cubit {
     await file.writeAsBytes(cover);
   }
 
+  /// The status of several books saved together (see
+  /// [Repository.updateStatuses]), the lists refreshed once
+  Future<void> updateStatuses(List<Book> books) async {
+    if (books.isEmpty) return;
+    await repository.updateStatuses(books);
+    await getAllBooksByStatus();
+    await getAllBooks();
+  }
+
   Future<void> updateBook(
     Book book, {
     Uint8List? cover,
