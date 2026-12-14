@@ -6,6 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/constants.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/main.dart';
+import 'package:openreads/model/reading_log_entry.dart';
+import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/resources/open_library_service.dart';
 import 'package:openreads/resources/repository.dart';
@@ -91,6 +93,7 @@ class BookCubit extends Cubit {
   }) async {
     List<Book> books = await repository.getAllNotDeletedBooks();
     _booksFetcher.sink.add(books);
+    if (_searchQuery.isNotEmpty) getSearchBooks(_searchQuery);
 
     if (getTags) {
       _tagsFetcher.sink.add(_getTags(books));
@@ -110,6 +113,7 @@ class BookCubit extends Cubit {
 
     await getAllBooks();
     await getAllBooksByStatus();
+    await ReadingLog.load();
 
     return count;
   }
@@ -148,7 +152,12 @@ class BookCubit extends Cubit {
     _unfinishedBooksFetcher.sink.add(books);
   }
 
+  // the search shown, done again when books change so that it doesn't
+  // show them as they were
+  String _searchQuery = '';
+
   getSearchBooks(String query) async {
+    _searchQuery = query;
     if (query.isEmpty) {
       _searchBooksFetcher.sink.add(List.empty());
     } else {
@@ -210,15 +219,24 @@ class BookCubit extends Cubit {
     }
 
     await refreshAllBooks();
+    await ReadingLog.load();
+  }
+
+  /// The book and the lists after the book was changed in the database
+  Future<void> refreshBook(int id) async {
+    await getBook(id);
+    await getAllBooksByStatus();
+    await getAllBooks();
   }
 
   /// The library replaced by [books], with [covers] in the same order; the
   /// library stays as it was if they can't be saved
   Future<void> replaceAllBooks(
     List<Book> books,
-    List<Uint8List?> covers,
-  ) async {
-    final ids = await repository.replaceAllBooks(books);
+    List<Uint8List?> covers, {
+    List<ReadingLogEntry> log = const [],
+  }) async {
+    final ids = await repository.replaceAllBooks(books, log: log);
     for (var i = 0; i < ids.length; i++) {
       final cover = covers[i];
       if (cover != null) await _saveCoverToStorage(ids[i], cover);
@@ -278,10 +296,12 @@ class BookCubit extends Cubit {
     getAllBooks();
   }
 
-  deleteBook(int id) async {
-    repository.deleteBook(id);
-    getAllBooksByStatus();
-    getAllBooks();
+  Future<void> deleteBook(int id) async {
+    await repository.deleteBook(id);
+    await getAllBooksByStatus();
+    await getAllBooks();
+    await getDeletedBooks();
+    await ReadingLog.load();
   }
 
   Future<Book?> getBook(int id) async {

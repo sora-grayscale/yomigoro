@@ -14,6 +14,17 @@ const jaBookColumns = {
   'pinned': 'INTEGER DEFAULT 0',
 };
 
+/// Tables that only Openreads JA has, made when the database is opened
+Future<void> addJaTables(Database db) async {
+  // the pages read each day, one row a book a day
+  await db.execute('CREATE TABLE IF NOT EXISTS reading_log ('
+      'book_id INTEGER NOT NULL, '
+      'day TEXT NOT NULL, '
+      'from_page INTEGER NOT NULL, '
+      'to_page INTEGER NOT NULL, '
+      'PRIMARY KEY (book_id, day))');
+}
+
 Future<void> addJaBookColumns(Database db) async {
   final columns = await db.rawQuery('PRAGMA table_info(booksTable)');
   final existing = columns.map((e) => e['name']).toSet();

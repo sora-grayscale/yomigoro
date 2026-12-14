@@ -29,6 +29,14 @@ class _SearchPageState extends State<SearchPage> {
     super.initState();
   }
 
+  // the search isn't done again when books change after it's left
+  @override
+  void dispose() {
+    bookCubit.getSearchBooks('');
+    _searchController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return KeyboardDismissible(

@@ -16,7 +16,10 @@ import 'package:openreads/logic/bloc/sort_bloc/sort_in_progress_books_bloc.dart'
 import 'package:openreads/logic/bloc/sort_bloc/sort_state.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_unfinished_books_bloc.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
+import 'package:openreads/logic/cubit/selected_books_cubit.dart';
+import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/main.dart';
+import 'package:openreads/ui/book_screen/widgets/page_dialog.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/similiar_books_screen/similiar_books_screen.dart';
 
@@ -131,21 +134,47 @@ class BookCardList extends StatelessWidget {
       style: const TextStyle(fontSize: 12),
     );
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      // large text doesn't fit beside the bar
-      child: MediaQuery.textScalerOf(context).scale(12) > 18
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [pages, const SizedBox(height: 4), bar],
-            )
-          : Row(
-              children: [
-                Expanded(child: bar),
-                const SizedBox(width: 8),
-                pages,
-              ],
-            ),
+    // the page is updated from the list, without opening the book; when
+    // books are being selected, a tap selects
+    Future<void> enterPage() async {
+      if (context.read<SelectedBooksCubit>().state.isNotEmpty) {
+        onPressed();
+        return;
+      }
+      final page = await askPage(
+        context,
+        title: LocaleKeys.page_now.tr(),
+        current: book.currentPage ?? 0,
+        total: book.pages,
+      );
+      if (page != null) await ReadingLog.savePage(book, page);
+    }
+
+    return InkWell(
+      onTap: enterPage,
+      borderRadius: BorderRadius.circular(4),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 4),
+        // large text doesn't fit beside the bar
+        child: MediaQuery.textScalerOf(context).scale(12) > 18
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [pages, const SizedBox(height: 4), bar],
+              )
+            : Row(
+                children: [
+                  Expanded(child: bar),
+                  const SizedBox(width: 8),
+                  pages,
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.edit_outlined,
+                    size: 14,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ],
+              ),
+      ),
     );
   }
 

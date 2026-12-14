@@ -502,5 +502,18 @@
     "books_count_filtered": "{} of {} books",
     "on_shelf": "In your library",
     "restored_books": "Restored {} books",
-    "restored_books_skipped": "Restored {} books ({} could not be read)"
+    "restored_books_skipped": "Restored {} books ({} could not be read)",
+    "reading_calendar": "Reading calendar",
+    "previous_month": "Previous month",
+    "next_month": "Next month",
+    "month_reading": "{} days, {} pages",
+    "reading_streak": "{} days in a row",
+    "longest_streak": "best {} days",
+    "reading_calendar_empty": "Days you read appear here when you record the page you're on.",
+    "read_on_day": "Read on {}",
+    "pages_short": "{} pages",
+    "page_unit": "pages",
+    "page_at": "Page {}",
+    "add_total_pages": "Add the number of pages",
+    "at_least_pages": "At least {}"
 }

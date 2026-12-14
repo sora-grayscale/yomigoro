@@ -1,5 +1,6 @@
 import 'package:openreads/database/database_controler.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/model/reading_log_entry.dart';
 
 import 'package:openreads/core/constants/enums/enums.dart';
 
@@ -45,8 +46,26 @@ class Repository {
 
   Future<int> removeAllBooks() => dbController.removeAllBooks();
 
-  Future<List<int>> replaceAllBooks(List<Book> books) =>
-      dbController.replaceAllBooks(books);
+  Future<List<int>> replaceAllBooks(
+    List<Book> books, {
+    List<ReadingLogEntry> log = const [],
+  }) =>
+      dbController.replaceAllBooks(books, log: log);
+
+  Future<void> savePage(int bookId, int page, DateTime day) =>
+      dbController.savePage(bookId, page, day);
+
+  Future<ReadingLogEntry?> logFinished(int bookId, int pages, DateTime day) =>
+      dbController.logFinished(bookId, pages, day);
+
+  Future<void> restoreLogRow(
+    int bookId,
+    DateTime day,
+    ReadingLogEntry? entry,
+  ) =>
+      dbController.restoreLogRow(bookId, day, entry);
+
+  Future<List<ReadingLogEntry>> getReadingLog() => dbController.getReadingLog();
 
   Future<List<int>> insertBooks(List<Book> books) =>
       dbController.createBooks(books);

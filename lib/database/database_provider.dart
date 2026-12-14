@@ -66,7 +66,10 @@ class DatabaseProvider {
             ")");
       },
       // called after onCreate and onUpgrade
-      onOpen: addJaBookColumns,
+      onOpen: (db) async {
+        await addJaBookColumns(db);
+        await addJaTables(db);
+      },
       onUpgrade: (Database db, int oldVersion, int newVersion) async {
         if (newVersion > oldVersion) {
           var batch = db.batch();

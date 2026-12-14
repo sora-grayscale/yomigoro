@@ -3,6 +3,7 @@ import 'package:openreads/core/helpers/book_sorting.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/database/database_provider.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/model/reading_log_entry.dart';
 import 'package:sqflite/sqflite.dart';
 
 class DatabaseController {
@@ -126,7 +127,122 @@ class DatabaseController {
   Future<int> deleteBook(int id) async {
     final db = await dbClient.db;
 
+    await db.delete("reading_log", where: 'book_id = ?', whereArgs: [id]);
     return await db.delete("booksTable", where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Only the page a book is at, with the pages read on [day] logged in
+  /// the same transaction from the page it was at as saved
+  Future<void> savePage(int bookId, int page, DateTime day) async {
+    final db = await dbClient.db;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        "booksTable",
+        columns: ['current_page'],
+        where: 'id = ?',
+        whereArgs: [bookId],
+      );
+      if (rows.isEmpty) return;
+      final from = (rows.first['current_page'] as num?)?.toInt() ?? 0;
+
+      await txn.update(
+        "booksTable",
+        {'current_page': page},
+        where: 'id = ?',
+        whereArgs: [bookId],
+      );
+      if (page != from) await _log(txn, bookId, day, from, page);
+    });
+  }
+
+  /// A book finished on [day]: the pages from the page it was at, or none
+  /// when the page wasn't kept. Returns the log row of the day before,
+  /// null when there was none, to undo it.
+  Future<ReadingLogEntry?> logFinished(
+    int bookId,
+    int pages,
+    DateTime day,
+  ) async {
+    final db = await dbClient.db;
+    return db.transaction((txn) async {
+      final previous = await _logRow(txn, bookId, day);
+      final rows = await txn.query(
+        "booksTable",
+        columns: ['current_page'],
+        where: 'id = ?',
+        whereArgs: [bookId],
+      );
+      if (rows.isEmpty) return previous;
+      final from = (rows.first['current_page'] as num?)?.toInt() ?? pages;
+      await _log(txn, bookId, day, from, pages);
+      return previous;
+    });
+  }
+
+  /// The log row of [bookId] on [day] put back to [entry], or removed
+  Future<void> restoreLogRow(
+    int bookId,
+    DateTime day,
+    ReadingLogEntry? entry,
+  ) async {
+    final db = await dbClient.db;
+    final key = ReadingLogEntry.dayKey(day);
+    await db.transaction((txn) async {
+      await txn.delete(
+        "reading_log",
+        where: 'book_id = ? AND day = ?',
+        whereArgs: [bookId, key],
+      );
+      if (entry != null) await txn.insert("reading_log", entry.toJSON());
+    });
+  }
+
+  Future<ReadingLogEntry?> _logRow(
+    DatabaseExecutor db,
+    int bookId,
+    DateTime day,
+  ) async {
+    final rows = await db.query(
+      "reading_log",
+      where: 'book_id = ? AND day = ?',
+      whereArgs: [bookId, ReadingLogEntry.dayKey(day)],
+    );
+    return rows.isEmpty ? null : ReadingLogEntry.fromJSON(rows.first);
+  }
+
+  // the page it was at is kept from the first change of the day, the page
+  // it's at now from the last
+  Future<void> _log(
+    DatabaseExecutor db,
+    int bookId,
+    DateTime day,
+    int fromPage,
+    int toPage,
+  ) async {
+    final key = ReadingLogEntry.dayKey(day);
+    final updated = await db.update(
+      "reading_log",
+      {'to_page': toPage},
+      where: 'book_id = ? AND day = ?',
+      whereArgs: [bookId, key],
+    );
+    if (updated == 0) {
+      await db.insert("reading_log", {
+        'book_id': bookId,
+        'day': key,
+        'from_page': fromPage,
+        'to_page': toPage,
+      });
+    }
+  }
+
+  Future<List<ReadingLogEntry>> getReadingLog() async {
+    final db = await dbClient.db;
+    final rows = await db.query("reading_log");
+    return rows
+        .map(ReadingLogEntry.fromJSON)
+        .whereType<ReadingLogEntry>()
+        .toList();
   }
 
   Future<Book?> getBook(int id) async {
@@ -159,21 +275,38 @@ class DatabaseController {
 
   /// The library replaced by [books] at once: if one can't be saved,
   /// the library stays as it was. Returns their ids, in order.
-  Future<List<int>> replaceAllBooks(List<Book> books) async {
+  /// With the reading log of the backup ([log]), which is of the same
+  /// book ids; the old log is of other books.
+  Future<List<int>> replaceAllBooks(
+    List<Book> books, {
+    List<ReadingLogEntry> log = const [],
+  }) async {
     final db = await dbClient.db;
     return db.transaction((txn) async {
       await txn.delete("booksTable");
+      await txn.delete("reading_log");
       final batch = txn.batch();
       for (final book in books) {
         batch.insert("booksTable", book.toJSON());
       }
       final ids = await batch.commit();
+
+      final logBatch = txn.batch();
+      for (final entry in log) {
+        logBatch.insert(
+          "reading_log",
+          entry.toJSON(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await logBatch.commit(noResult: true);
       return ids.cast<int>();
     });
   }
 
   Future<int> removeAllBooks() async {
     final db = await dbClient.db;
+    await db.delete("reading_log");
     return await db.delete("booksTable");
   }
 
@@ -194,6 +327,7 @@ class DatabaseController {
     var batch = db.batch();
 
     for (int id in ids) {
+      batch.delete("reading_log", where: "book_id = ?", whereArgs: [id]);
       batch.delete("booksTable", where: "id = ?", whereArgs: [id]);
     }
     return await batch.commit();

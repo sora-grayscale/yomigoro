@@ -507,4 +507,17 @@ abstract class LocaleKeys {
   static const on_shelf = 'on_shelf';
   static const restored_books = 'restored_books';
   static const restored_books_skipped = 'restored_books_skipped';
+  static const reading_calendar = 'reading_calendar';
+  static const previous_month = 'previous_month';
+  static const next_month = 'next_month';
+  static const month_reading = 'month_reading';
+  static const reading_streak = 'reading_streak';
+  static const longest_streak = 'longest_streak';
+  static const reading_calendar_empty = 'reading_calendar_empty';
+  static const read_on_day = 'read_on_day';
+  static const pages_short = 'pages_short';
+  static const page_unit = 'page_unit';
+  static const page_at = 'page_at';
+  static const add_total_pages = 'add_total_pages';
+  static const at_least_pages = 'at_least_pages';
 }

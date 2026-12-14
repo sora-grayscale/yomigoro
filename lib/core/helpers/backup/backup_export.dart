@@ -150,6 +150,10 @@ class BackupExport {
         _BackupContents(
           books: listOfBookJSONs.join('@@@@@'),
           challengeTargets: challengeTargets,
+          readingLog: jsonEncode([
+            for (final entry in await bookCubit.repository.getReadingLog())
+              entry.toJSON(),
+          ]),
           covers: covers,
           info: await _prepareBackupInfo(),
         ),
@@ -190,18 +194,20 @@ class _BackupContents {
   const _BackupContents({
     required this.books,
     required this.challengeTargets,
+    required this.readingLog,
     required this.covers,
     required this.info,
   });
 
   final String books;
   final String? challengeTargets;
+  final String readingLog;
   final Map<String, Uint8List> covers;
   final String info;
 }
 
-// a backup of version 5: books.backup, challenges.backup, <id>.jpg covers
-// and info.txt in a zip
+// a backup of version 5: books.backup, challenges.backup,
+// reading_log.backup, <id>.jpg covers and info.txt in a zip
 List<int> _encodeBackup(_BackupContents contents) {
   final archive = Archive();
 
@@ -213,6 +219,8 @@ List<int> _encodeBackup(_BackupContents contents) {
   if (challengeTargets != null) {
     add('challenges.backup', utf8.encode(challengeTargets));
   }
+  // the pages read each day, of よみごろ; other apps leave it out
+  add('reading_log.backup', utf8.encode(contents.readingLog));
   contents.covers.forEach(add);
   add('info.txt', utf8.encode(contents.info));
 

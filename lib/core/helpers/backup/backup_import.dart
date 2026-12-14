@@ -20,6 +20,8 @@ import 'package:openreads/core/helpers/backup/backup.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/main.dart';
+import 'package:openreads/logic/ja/reading_log.dart';
+import 'package:openreads/model/reading_log_entry.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/book_from_backup_v3.dart';
 import 'package:openreads/model/year_from_backup_v3.dart';
@@ -35,16 +37,43 @@ class BackupImport {
     return message;
   }
 
+  // the reading log of a backup of よみごろ, none in other backups or a
+  // log that can't be read: the books are restored still
+  static List<ReadingLogEntry> _readLog(Directory tmpPath) {
+    final file = File('${tmpPath.path}/reading_log.backup');
+    if (!file.existsSync()) return const [];
+    try {
+      final rows = jsonDecode(file.readAsStringSync());
+      if (rows is! List) return const [];
+      // a row that can't be read is left out, not the whole log
+      return rows
+          .whereType<Map<String, dynamic>>()
+          .map(ReadingLogEntry.fromJSON)
+          .whereType<ReadingLogEntry>()
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// The library replaced by the books read from a backup, only once all
   /// of them are read: a backup that can't be read leaves it as it was
   static Future<void> _replaceLibrary(
     List<Book> books,
     List<Uint8List?> covers,
-    int skipped,
-  ) async {
+    int skipped, {
+    List<ReadingLogEntry> log = const [],
+  }) async {
     if (books.isEmpty) throw Exception(LocaleKeys.backup_not_valid.tr());
 
-    await bookCubit.replaceAllBooks(books, covers);
+    // the log of the books there are
+    final ids = books.map((e) => e.id).whereType<int>().toSet();
+    await bookCubit.replaceAllBooks(
+      books,
+      covers,
+      log: log.where((e) => ids.contains(e.bookId)).toList(),
+    );
+    await ReadingLog.load();
 
     _restoreMessage = skipped == 0
         ? LocaleKeys.restored_books.tr(args: ['${books.length}'])
@@ -53,8 +82,7 @@ class BackupImport {
   }
 
   static restoreLocalBackupLegacyStorage(BuildContext context) async {
-    final tmpDir = appTempDirectory.absolute;
-    _deleteTmpData(tmpDir);
+    final tmpDir = _freshTmpDir();
 
     try {
       final archivePath = await BackupGeneral.openFilePicker(context);
@@ -104,8 +132,7 @@ class BackupImport {
   }
 
   static Future restoreLocalBackup(BuildContext context) async {
-    final tmpDir = appTempDirectory.absolute;
-    _deleteTmpData(tmpDir);
+    final tmpDir = _freshTmpDir();
 
     try {
       if (Platform.isAndroid) {
@@ -230,7 +257,7 @@ class BackupImport {
       }
     }
 
-    await _replaceLibrary(books, covers, skipped);
+    await _replaceLibrary(books, covers, skipped, log: _readLog(tmpPath));
 
     // No changes in challenges since v4 so we can use the v4 method
     // ignore: use_build_context_synchronously
@@ -341,6 +368,7 @@ class BackupImport {
           '$restoredBooks/$booksCount ${LocaleKeys.restored.tr()}');
 
       await bookCubit.removeAllBooks();
+      await ReadingLog.load();
 
       for (var book in books) {
         // ignore: use_build_context_synchronously
@@ -512,13 +540,12 @@ class BackupImport {
     return int.tryParse(infoFileVersion);
   }
 
-  static _deleteTmpData(Directory tmpDir) {
-    if (File('${tmpDir.path}/books.backup').existsSync()) {
-      File('${tmpDir.path}/books.backup').deleteSync();
-    }
-
-    if (File('${tmpDir.path}/challenges.backup').existsSync()) {
-      File('${tmpDir.path}/challenges.backup').deleteSync();
-    }
+  // an empty folder for every restore: covers or a reading log left by
+  // another backup would be taken for this one's
+  static Directory _freshTmpDir() {
+    final dir = Directory('${appTempDirectory.absolute.path}/restore');
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+    dir.createSync(recursive: true);
+    return dir;
   }
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openreads/ui/statistics_screen/widgets/reading_calendar_card.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
@@ -148,6 +149,7 @@ class Statistics extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.start,
               children: [
                 _buildReadingGoal(context, state, null),
+                const ReadingCalendarCard(),
                 _buildAllBooksStat(context),
                 _buildBookPiles(context, state),
                 _buildFinishedBooksByMonth(context, state, null),

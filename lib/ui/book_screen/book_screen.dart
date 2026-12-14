@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/core/helpers/status_change.dart';
 import 'package:openreads/core/helpers/cover_fetcher.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
@@ -75,12 +76,13 @@ class BookScreen extends StatelessWidget {
 
   void _setCurrentPage(BuildContext context, Book book, int page) {
     final updated = book.copyWith(currentPage: page);
-    bookCubit.updateBook(updated);
+    ReadingLog.savePage(book, page);
     context.read<CurrentBookCubit>().setBook(updated);
 
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
-    if (page < (book.pages ?? 0)) return;
+    final pages = book.pages;
+    if (pages == null || pages <= 0 || page < pages) return;
 
     // the last page, finishing the book is asked as it also asks the rating
     messenger.showSnackBar(SnackBar(
@@ -120,6 +122,7 @@ class BookScreen extends StatelessWidget {
   ) async {
     final Book changed;
     final String done;
+    LoggedFinish? loggedFinish;
 
     if (status == BookStatus.inProgress) {
       // finishing the book; closing the rating dialog doesn't finish it
@@ -130,6 +133,14 @@ class BookScreen extends StatelessWidget {
       final current = context.read<CurrentBookCubit>().state;
       if (current.id == book.id) book = current;
 
+      // logged from the page it was at, before it's saved as finished
+      // the book is saved as finished even if the screen was left or the
+      // log couldn't be written
+      try {
+        loggedFinish = await ReadingLog.recordFinished(book);
+      } catch (_) {
+        loggedFinish = null;
+      }
       changed = finishedBook(
         book,
         DateTime.now(),
@@ -168,6 +179,9 @@ class BookScreen extends StatelessWidget {
             if (now == null) return;
             final undone = undoneStatusChange(now, before);
             await bookCubit.updateBook(undone);
+            if (loggedFinish != null) {
+              await ReadingLog.undoFinished(loggedFinish);
+            }
             if (currentBook.state.id == undone.id) {
               currentBook.setBook(undone);
             }
@@ -242,12 +256,17 @@ class BookScreen extends StatelessWidget {
           child: _buildTitleDetail(state),
         ),
         _buildCard(context, _buildStatusDetail(state, context)),
-        if (state.status == BookStatus.inProgress && (state.pages ?? 0) > 0)
+        if (state.status == BookStatus.inProgress)
           _buildCard(
             context,
             ReadingProgressCard(
               book: state,
               onChanged: (page) => _setCurrentPage(context, state, page),
+              onPagesChanged: (pages) {
+                final updated = state.copyWith(pages: pages);
+                bookCubit.updateBook(updated);
+                context.read<CurrentBookCubit>().setBook(updated);
+              },
             ),
           ),
         FriendsWithBook(

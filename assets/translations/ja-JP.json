@@ -502,5 +502,18 @@
     "books_count_filtered": "{}冊（全{}冊）",
     "on_shelf": "本棚にあります",
     "restored_books": "{}冊を復元しました",
-    "restored_books_skipped": "{}冊を復元しました（{}冊は読み込めませんでした）"
+    "restored_books_skipped": "{}冊を復元しました（{}冊は読み込めませんでした）",
+    "reading_calendar": "読書カレンダー",
+    "previous_month": "前の月",
+    "next_month": "次の月",
+    "month_reading": "{}日・{}ページ",
+    "reading_streak": "連続{}日",
+    "longest_streak": "最長{}日",
+    "reading_calendar_empty": "読んでいるページを記録すると、読んだ日がここに並びます。",
+    "read_on_day": "{}に読んだ本",
+    "pages_short": "{}ページ",
+    "page_unit": "ページ",
+    "page_at": "{}ページ目",
+    "add_total_pages": "全ページ数を追加",
+    "at_least_pages": "{}以上"
 }
