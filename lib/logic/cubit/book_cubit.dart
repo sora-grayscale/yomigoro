@@ -6,7 +6,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/constants.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/main.dart';
+import 'package:openreads/model/book_memo.dart';
 import 'package:openreads/model/reading_log_entry.dart';
+import 'package:openreads/logic/ja/book_memos.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/resources/open_library_service.dart';
@@ -75,7 +77,19 @@ class BookCubit extends Cubit {
   Stream<Book?> get book => _bookFetcher.stream;
 
   BookCubit() : super(null) {
+    BookMemos.byBook.addListener(_memosChanged);
     _initLoad();
+  }
+
+  // a memo written or deleted changes what the search finds
+  void _memosChanged() {
+    if (_searchQuery.isNotEmpty) getSearchBooks(_searchQuery);
+  }
+
+  @override
+  Future<void> close() {
+    BookMemos.byBook.removeListener(_memosChanged);
+    return super.close();
   }
 
   Future<void> _initLoad() async {
@@ -118,6 +132,7 @@ class BookCubit extends Cubit {
     await getAllBooks();
     await getAllBooksByStatus();
     await ReadingLog.load();
+    await BookMemos.load();
 
     return count;
   }
@@ -175,7 +190,8 @@ class BookCubit extends Cubit {
     final books =
         _booksFetcher.valueOrNull ?? await repository.getAllNotDeletedBooks();
     if (search != _searches) return;
-    _searchBooksFetcher.sink.add(searchShelf(books, query));
+    _searchBooksFetcher.sink
+        .add(searchShelf(books, query, memos: BookMemos.texts));
   }
 
   Future<int> addBook(
@@ -232,6 +248,7 @@ class BookCubit extends Cubit {
 
     await refreshAllBooks();
     await ReadingLog.load();
+    await BookMemos.load();
   }
 
   /// The rating alone saved, e.g. tapped on the stars
@@ -253,8 +270,9 @@ class BookCubit extends Cubit {
     List<Book> books,
     List<Uint8List?> covers, {
     List<ReadingLogEntry> log = const [],
+    List<BookMemo> memos = const [],
   }) async {
-    final ids = await repository.replaceAllBooks(books, log: log);
+    final ids = await repository.replaceAllBooks(books, log: log, memos: memos);
     for (var i = 0; i < ids.length; i++) {
       final cover = covers[i];
       if (cover != null) await _saveCoverToStorage(ids[i], cover);
@@ -320,6 +338,7 @@ class BookCubit extends Cubit {
     await getAllBooks();
     await getDeletedBooks();
     await ReadingLog.load();
+    await BookMemos.load();
   }
 
   Future<Book?> getBook(int id) async {

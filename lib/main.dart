@@ -12,6 +12,7 @@ import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:xdg_directories/xdg_directories.dart';
+import 'package:openreads/logic/ja/book_memos.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/logic/ja/scan_inbox.dart';
 import 'package:openreads/core/constants/constants.dart';
@@ -89,6 +90,7 @@ void main() async {
   bookCubit = BookCubit(); // TODO: move to app's context
   // the reading calendar's log and the books to add later, not waited for
   ReadingLog.load();
+  BookMemos.load();
   ScanInbox.load();
 
   final localeCodes = supportedLocales.map((e) => e.locale).toList();

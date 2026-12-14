@@ -542,5 +542,13 @@
     "scan_kept_offline": "調べられなかったので「あとで登録」に残しました。タップでもう一度調べます",
     "remove_from_list": "リストから外す",
     "scan_inbox_count": "あとで登録（{}冊）",
-    "kept_for_later": "「あとで登録」に残しました"
+    "kept_for_later": "「あとで登録」に残しました",
+    "memos": "読書メモ",
+    "add_memo": "追加",
+    "edit_memo": "読書メモを編集",
+    "memos_hint": "気になった一節や考えたことを、ページと一緒に残せます。",
+    "memo_page": "ページ（任意）",
+    "memo_text_hint": "一節、考えたこと…",
+    "memo_deleted": "読書メモを削除しました",
+    "new_memo": "読書メモを追加"
 }

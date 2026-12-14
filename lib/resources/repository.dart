@@ -1,5 +1,6 @@
 import 'package:openreads/database/database_controler.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/model/book_memo.dart';
 import 'package:openreads/model/reading_log_entry.dart';
 
 import 'package:openreads/core/constants/enums/enums.dart';
@@ -52,8 +53,15 @@ class Repository {
   Future<List<int>> replaceAllBooks(
     List<Book> books, {
     List<ReadingLogEntry> log = const [],
+    List<BookMemo> memos = const [],
   }) =>
-      dbController.replaceAllBooks(books, log: log);
+      dbController.replaceAllBooks(books, log: log, memos: memos);
+
+  Future<List<BookMemo>> getMemos() => dbController.getMemos();
+
+  Future<int> saveMemo(BookMemo memo) => dbController.saveMemo(memo);
+
+  Future<void> deleteMemo(int id) => dbController.deleteMemo(id);
 
   Future<void> savePage(int bookId, int page, DateTime day) =>
       dbController.savePage(bookId, page, day);

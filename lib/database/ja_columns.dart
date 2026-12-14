@@ -23,6 +23,16 @@ Future<void> addJaTables(Database db) async {
       'from_page INTEGER NOT NULL, '
       'to_page INTEGER NOT NULL, '
       'PRIMARY KEY (book_id, day))');
+
+  // notes on books, at a page or not
+  await db.execute('CREATE TABLE IF NOT EXISTS book_memo ('
+      'id INTEGER PRIMARY KEY AUTOINCREMENT, '
+      'book_id INTEGER NOT NULL, '
+      'page INTEGER, '
+      'text TEXT NOT NULL, '
+      'created TEXT NOT NULL)');
+  await db.execute(
+      'CREATE INDEX IF NOT EXISTS book_memo_book ON book_memo (book_id)');
 }
 
 Future<void> addJaBookColumns(Database db) async {

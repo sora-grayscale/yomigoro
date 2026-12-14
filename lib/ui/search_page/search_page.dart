@@ -8,6 +8,7 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
 import 'package:openreads/logic/cubit/edit_book_cubit.dart';
+import 'package:openreads/logic/ja/book_memos.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/model/book.dart';
@@ -41,7 +42,7 @@ class _SearchPageState extends State<SearchPage> {
   void initState() {
     // ready before the first letter is typed
     final books = bookCubit.allBooksNow;
-    if (books != null) prepareShelfSearch(books);
+    if (books != null) prepareShelfSearch(books, memos: BookMemos.texts);
 
     _searchController.addListener(() {
       final text = _searchController.text;

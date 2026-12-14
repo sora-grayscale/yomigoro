@@ -543,4 +543,12 @@ abstract class LocaleKeys {
   static const remove_from_list = 'remove_from_list';
   static const scan_inbox_count = 'scan_inbox_count';
   static const kept_for_later = 'kept_for_later';
+  static const memos = 'memos';
+  static const add_memo = 'add_memo';
+  static const edit_memo = 'edit_memo';
+  static const memos_hint = 'memos_hint';
+  static const memo_page = 'memo_page';
+  static const memo_text_hint = 'memo_text_hint';
+  static const memo_deleted = 'memo_deleted';
+  static const new_memo = 'new_memo';
 }

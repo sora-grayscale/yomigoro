@@ -114,6 +114,18 @@ void main() {
     expect(searchShelf(books, '坊っちゃん').single.snippet, isNull);
   });
 
+  test('the memos (読書メモ) are searched as the notes', () {
+    final book = _book('こころ')..id = 42;
+    final memos = {42: '先生と私\n東京の下宿'};
+    final found = searchShelf([book], '先生', memos: memos);
+    expect(_titles(found), ['こころ']);
+    expect(found.single.snippet, '先生と私');
+    expect(searchShelf([book], '下宿', memos: memos).single.snippet, '東京の下宿');
+    expect(searchShelf([book], '先生'), isEmpty);
+    // not across two memos
+    expect(searchShelf([book], '私東京', memos: memos), isEmpty);
+  });
+
   test('a book matching the title ranks above one matching the notes', () {
     final withNote = _book('こころ', notes: '坊っちゃんより好き');
     final found = searchShelf([withNote, botchan], '坊っちゃん');

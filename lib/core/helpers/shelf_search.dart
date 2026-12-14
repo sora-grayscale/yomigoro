@@ -61,7 +61,7 @@ String shelfFold(String text) {
 
 // what the folded fields were made from: a book changed in place (its tags
 // set) has other strings, and its fields are folded again
-List<Object?> _sourceOf(Book book) => [
+List<Object?> _sourceOf(Book book, String? memos) => [
       book.title,
       book.subtitle,
       book.titleReading,
@@ -74,6 +74,7 @@ List<Object?> _sourceOf(Book book) => [
       book.notes,
       book.myReview,
       book.isbn,
+      memos,
     ];
 
 // readings are written as they sound (わがはい わ ねこ), what's typed as
@@ -87,8 +88,8 @@ String _spoken(String folded) => folded
     .replaceAll('づ', 'ず');
 
 class _Fields {
-  _Fields(Book book)
-      : source = _sourceOf(book),
+  _Fields(Book book, String? memos)
+      : source = _sourceOf(book, memos),
         title = shelfFold('${book.title}$_separator${book.subtitle ?? ''}'),
         titleReading = _spoken(shelfFold(book.titleReading ?? '')),
         author = shelfFold(book.author),
@@ -104,8 +105,12 @@ class _Fields {
             .toList(),
         publisher = shelfFold(
             [book.publisher ?? '', book.label ?? ''].join(_separator)),
-        notes =
-            shelfFold([book.notes ?? '', book.myReview ?? ''].join(_separator)),
+        notes = shelfFold([
+          book.notes ?? '',
+          book.myReview ?? '',
+          // each memo on its own: a word isn't found across two
+          (memos ?? '').replaceAll('\n', _separator),
+        ].join(_separator)),
         isbn = normalizeISBN(book.isbn ?? '') ?? _digits(book.isbn ?? '');
 
   final List<Object?> source;
@@ -134,20 +139,28 @@ bool _sameSource(List<Object?> a, List<Object?> b) {
   return true;
 }
 
+// the text of the memos (読書メモ) of each book, by id
+Map<int, String> _memos = const {};
+
 _Fields _fieldsOf(Book book) {
   final id = book.id;
+  final memos = id == null ? null : _memos[id];
   final cached = id == null ? null : _prepared[id];
-  if (cached != null && _sameSource(cached.source, _sourceOf(book))) {
+  if (cached != null && _sameSource(cached.source, _sourceOf(book, memos))) {
     return cached;
   }
-  final fields = _Fields(book);
+  final fields = _Fields(book, memos);
   if (id != null) _prepared[id] = fields;
   return fields;
 }
 
 /// Folds the books for searching a few at a time between frames, e.g. when
 /// the search opens, so the first letter typed doesn't wait for all of them
-Future<void> prepareShelfSearch(List<Book> books) async {
+Future<void> prepareShelfSearch(
+  List<Book> books, {
+  Map<int, String> memos = const {},
+}) async {
+  _memos = memos;
   for (var i = 0; i < books.length; i++) {
     _fieldsOf(books[i]);
     if (i % 100 == 99) await Future<void>.delayed(Duration.zero);
@@ -194,8 +207,14 @@ int _wordScore(_Fields f, String word, String raw) {
   return best;
 }
 
-/// [books] that have every word of [query], best first
-List<ShelfMatch> searchShelf(List<Book> books, String query) {
+/// [books] that have every word of [query], best first. [memos] are the
+/// text of the memos (読書メモ) of each book, by id, searched as the notes.
+List<ShelfMatch> searchShelf(
+  List<Book> books,
+  String query, {
+  Map<int, String> memos = const {},
+}) {
+  _memos = memos;
   // an ISBN typed or scanned, with hyphens or spaces, full width, ISBN-10
   // or 13: the books with it, and only them
   if (isISBN(query)) {
@@ -271,7 +290,10 @@ String _cut(String text, int start, int end) {
 
 // the words around [word] in the notes or the review, on one line
 String? _snippet(Book book, String word) {
-  for (final text in [book.notes, book.myReview]) {
+  final memos = book.id == null ? null : _memos[book.id];
+  // each memo on its own, not run into the next one
+  final texts = [book.notes, book.myReview, ...?memos?.split('\n')];
+  for (final text in texts) {
     if (text == null || text.trim().isEmpty) continue;
     final line = text.replaceAll(RegExp(r'\s+'), ' ').trim();
     final at = line.toLowerCase().indexOf(word.toLowerCase());

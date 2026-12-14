@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openreads/logic/ja/book_memos.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/core/helpers/status_change.dart';
 import 'package:openreads/core/helpers/cover_fetcher.dart';
@@ -290,6 +291,11 @@ class BookScreen extends StatelessWidget {
               },
             ),
           ),
+        // notes at pages, not on a book not saved yet, nor on one in the
+        // trash that has none
+        if (state.id != null &&
+            (!state.deleted || BookMemos.of(state.id).isNotEmpty))
+          _buildCard(context, BookMemosCard(book: state)),
         FriendsWithBook(
           book: state,
           card: (child) => _buildCard(context, child),

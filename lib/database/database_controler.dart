@@ -3,6 +3,7 @@ import 'package:openreads/core/helpers/book_sorting.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/database/database_provider.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/model/book_memo.dart';
 import 'package:openreads/model/reading_log_entry.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -140,6 +141,7 @@ class DatabaseController {
     final db = await dbClient.db;
 
     await db.delete("reading_log", where: 'book_id = ?', whereArgs: [id]);
+    await db.delete("book_memo", where: 'book_id = ?', whereArgs: [id]);
     return await db.delete("booksTable", where: 'id = ?', whereArgs: [id]);
   }
 
@@ -292,11 +294,13 @@ class DatabaseController {
   Future<List<int>> replaceAllBooks(
     List<Book> books, {
     List<ReadingLogEntry> log = const [],
+    List<BookMemo> memos = const [],
   }) async {
     final db = await dbClient.db;
     return db.transaction((txn) async {
       await txn.delete("booksTable");
       await txn.delete("reading_log");
+      await txn.delete("book_memo");
       final batch = txn.batch();
       for (final book in books) {
         batch.insert("booksTable", book.toJSON());
@@ -311,6 +315,11 @@ class DatabaseController {
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
+      for (final memo in memos) {
+        // numbered again, the ids of the backup aren't needed
+        final row = memo.toJSON()..remove('id');
+        logBatch.insert("book_memo", row);
+      }
       await logBatch.commit(noResult: true);
       return ids.cast<int>();
     });
@@ -319,6 +328,7 @@ class DatabaseController {
   Future<int> removeAllBooks() async {
     final db = await dbClient.db;
     await db.delete("reading_log");
+    await db.delete("book_memo");
     return await db.delete("booksTable");
   }
 
@@ -340,9 +350,32 @@ class DatabaseController {
 
     for (int id in ids) {
       batch.delete("reading_log", where: "book_id = ?", whereArgs: [id]);
+      batch.delete("book_memo", where: "book_id = ?", whereArgs: [id]);
       batch.delete("booksTable", where: "id = ?", whereArgs: [id]);
     }
     return await batch.commit();
+  }
+
+  Future<List<BookMemo>> getMemos() async {
+    final db = await dbClient.db;
+    final rows = await db.query("book_memo");
+    return rows.map(BookMemo.fromJSON).whereType<BookMemo>().toList();
+  }
+
+  /// Saves a new memo, [memo] changed, or one deleted put back with its
+  /// id; returns its id
+  Future<int> saveMemo(BookMemo memo) async {
+    final db = await dbClient.db;
+    return db.insert(
+      "book_memo",
+      memo.toJSON(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> deleteMemo(int id) async {
+    final db = await dbClient.db;
+    await db.delete("book_memo", where: 'id = ?', whereArgs: [id]);
   }
 
   Future<int> getDatabaseVersion() async {

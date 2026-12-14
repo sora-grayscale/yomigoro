@@ -20,7 +20,9 @@ import 'package:openreads/core/helpers/backup/backup.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/main.dart';
+import 'package:openreads/logic/ja/book_memos.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
+import 'package:openreads/model/book_memo.dart';
 import 'package:openreads/model/reading_log_entry.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/book_from_backup_v3.dart';
@@ -56,6 +58,25 @@ class BackupImport {
     }
   }
 
+  // the notes on books (読書メモ) of a backup of よみごろ, none in other
+// backups; unlike the log, memos that can't be read stop the restore
+  static List<BookMemo> _readMemos(Directory tmpPath) {
+    final file = File('${tmpPath.path}/book_memos.backup');
+    if (!file.existsSync()) return const [];
+    try {
+      final rows = jsonDecode(file.readAsStringSync());
+      if (rows is List) {
+        return rows
+            .whereType<Map<String, dynamic>>()
+            .map(BookMemo.fromJSON)
+            .whereType<BookMemo>()
+            .toList();
+      }
+    } catch (_) {}
+    // what was written can't be lost: the library is left as it was
+    throw Exception(LocaleKeys.backup_not_valid.tr());
+  }
+
   /// The library replaced by the books read from a backup, only once all
   /// of them are read: a backup that can't be read leaves it as it was
   static Future<void> _replaceLibrary(
@@ -63,17 +84,24 @@ class BackupImport {
     List<Uint8List?> covers,
     int skipped, {
     List<ReadingLogEntry> log = const [],
+    List<BookMemo> memos = const [],
   }) async {
     if (books.isEmpty) throw Exception(LocaleKeys.backup_not_valid.tr());
 
     // the log of the books there are
     final ids = books.map((e) => e.id).whereType<int>().toSet();
-    await bookCubit.replaceAllBooks(
-      books,
-      covers,
-      log: log.where((e) => ids.contains(e.bookId)).toList(),
-    );
-    await ReadingLog.load();
+    try {
+      await bookCubit.replaceAllBooks(
+        books,
+        covers,
+        log: log.where((e) => ids.contains(e.bookId)).toList(),
+        memos: memos.where((e) => ids.contains(e.bookId)).toList(),
+      );
+    } finally {
+      // read again even if a cover couldn't be saved after the books were
+      await ReadingLog.load();
+      await BookMemos.load();
+    }
 
     _restoreMessage = skipped == 0
         ? LocaleKeys.restored_books.tr(args: ['${books.length}'])
@@ -257,7 +285,13 @@ class BackupImport {
       }
     }
 
-    await _replaceLibrary(books, covers, skipped, log: _readLog(tmpPath));
+    await _replaceLibrary(
+      books,
+      covers,
+      skipped,
+      log: _readLog(tmpPath),
+      memos: _readMemos(tmpPath),
+    );
 
     // No changes in challenges since v4 so we can use the v4 method
     // ignore: use_build_context_synchronously
@@ -359,6 +393,9 @@ class BackupImport {
       final List<BookFromBackupV3> books = result.isNotEmpty
           ? result.map((item) => BookFromBackupV3.fromJson(item)).toList()
           : [];
+
+      // nothing to restore: the library isn't emptied for it
+      if (books.isEmpty) throw Exception(LocaleKeys.backup_not_valid.tr());
 
       final booksCount = books.length;
       int restoredBooks = 0;
@@ -464,7 +501,7 @@ class BackupImport {
       newBook.cover = null;
     }
 
-    bookCubit.addBook(
+    await bookCubit.addBook(
       newBook,
       refreshBooks: false,
       cover: cover,

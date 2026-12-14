@@ -544,5 +544,13 @@
     "scan_kept_offline": "Couldn't be looked up, kept in Add later. Tap to try again.",
     "remove_from_list": "Remove",
     "scan_inbox_count": "Add later ({})",
-    "kept_for_later": "Kept in Add later"
+    "kept_for_later": "Kept in Add later",
+    "memos": "Reading notes",
+    "add_memo": "Add",
+    "edit_memo": "Edit reading note",
+    "memos_hint": "Keep passages and thoughts with their page.",
+    "memo_page": "Page (optional)",
+    "memo_text_hint": "A passage, a thought…",
+    "memo_deleted": "Reading note deleted",
+    "new_memo": "New reading note"
 }
