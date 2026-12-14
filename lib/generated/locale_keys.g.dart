@@ -565,4 +565,11 @@ abstract class LocaleKeys {
   static const bulk_status_note = 'bulk_status_note';
   static const finished_today = 'finished_today';
   static const finished_undated = 'finished_undated';
+  static const delete_cover = 'delete_cover';
+  static const clear_field = 'clear_field';
+  static const end_selection = 'end_selection';
+  static const reverse_order = 'reverse_order';
+  static const decrease = 'decrease';
+  static const increase = 'increase';
+  static const clear_date = 'clear_date';
 }

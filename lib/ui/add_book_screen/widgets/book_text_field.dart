@@ -1,7 +1,9 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 
+import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 
@@ -166,6 +168,7 @@ class _BookTextFieldState extends State<BookTextField> {
                   });
                   focusNode?.requestFocus();
                 },
+                tooltip: LocaleKeys.clear_field.tr(),
                 icon: const Icon(Icons.clear),
               )
             : null,

@@ -810,7 +810,7 @@ class _BooksScreenState extends State<BooksScreen>
   void initState() {
     super.initState();
 
-    // the page is built again when coming back, at the tab of before
+    // the tab of before, as the app is opened again
     _tabController = TabController(
       length: 4,
       vsync: this,

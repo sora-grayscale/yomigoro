@@ -903,6 +903,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
             Opacity(
               opacity: (Platform.isAndroid || Platform.isIOS) ? 1.0 : 0.5,
               child: IconButton(
+                tooltip: LocaleKeys.scan_barcode.tr(),
                 onPressed: _startScanner,
                 icon: const FaIcon(FontAwesomeIcons.camera, size: 18),
               ),

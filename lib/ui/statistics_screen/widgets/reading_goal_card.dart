@@ -353,6 +353,7 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
     return Row(
       children: [
         IconButton.filledTonal(
+          tooltip: LocaleKeys.decrease.tr(),
           onPressed: () => _changeValue(controller, -step),
           icon: const Icon(Icons.remove_rounded),
           style: IconButton.styleFrom(
@@ -370,6 +371,7 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
         ),
         const SizedBox(width: 5),
         IconButton.filledTonal(
+          tooltip: LocaleKeys.increase.tr(),
           onPressed: () => _changeValue(controller, step),
           icon: const Icon(Icons.add_rounded),
           style: IconButton.styleFrom(

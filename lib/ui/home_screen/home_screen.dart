@@ -411,7 +411,9 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Scaffold(
                 extendBodyBehindAppBar: true,
                 resizeToAvoidBottomInset: true,
-                appBar: list.isNotEmpty
+                // a long press still held on the shelf when the page was
+                // changed doesn't bring the selection to another page
+                appBar: list.isNotEmpty && currentPageIndex == _booksPage
                     ? _buildMultiSelectAppBar(context, list)
                     : _buildAppBar(context),
                 floatingActionButton: _buildFAB(context, themeState, list),
@@ -435,10 +437,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildScaffoldBody() {
+  // the shelf is kept while another page is shown: coming back, it's at
+  // the tab and scroll of before
+  Widget _buildScaffoldBody() => KeptPage(
+        kept: const BooksScreen(),
+        other: _buildOtherPage(),
+      );
+
+  Widget? _buildOtherPage() {
     switch (currentPageIndex) {
       case _booksPage:
-        return const BooksScreen();
+        return null;
       case _wantedPage:
         return const WantedScreen();
       case _friendsPage:
@@ -458,6 +467,7 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Row(
       children: [
         IconButton(
+          tooltip: LocaleKeys.end_selection.tr(),
           icon: const FaIcon(FontAwesomeIcons.xmark, size: 18),
           onPressed: () {
             context.read<SelectedBooksCubit>().resetSelection();

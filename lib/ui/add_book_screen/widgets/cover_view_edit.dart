@@ -334,6 +334,7 @@ class _CoverViewEditState extends State<CoverViewEdit> {
                             foregroundColor: Colors.white,
                             backgroundColor: Colors.red.shade400,
                           ),
+                          tooltip: LocaleKeys.delete_cover.tr(),
                           icon: const FaIcon(FontAwesomeIcons.trash),
                           onPressed: () => _deleteCover(context),
                           iconSize: 16,

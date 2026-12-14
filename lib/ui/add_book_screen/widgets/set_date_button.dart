@@ -1,4 +1,6 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/main.dart';
 
@@ -71,6 +73,7 @@ class _SetDateButtonState extends State<SetDateButton> {
                     ),
                     (widget.showClearButton)
                         ? IconButton(
+                            tooltip: LocaleKeys.clear_date.tr(),
                             icon: const Icon(
                               Icons.close,
                               size: 20,

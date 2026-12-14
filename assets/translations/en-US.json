@@ -581,5 +581,12 @@
     "bulk_status_none": "No book changed: they're that already, or can't be",
     "bulk_status_note": "Books read are never put back to read. Only books being read can be stopped, and only books to read can be wanted. Ratings can be given later on each book.",
     "finished_today": "Finished (today)",
-    "finished_undated": "Finished (no date, e.g. read long ago)"
+    "finished_undated": "Finished (no date, e.g. read long ago)",
+    "delete_cover": "Remove cover",
+    "clear_field": "Clear",
+    "end_selection": "End selection",
+    "reverse_order": "Reverse the order",
+    "decrease": "Decrease",
+    "increase": "Increase",
+    "clear_date": "Clear the date"
 }

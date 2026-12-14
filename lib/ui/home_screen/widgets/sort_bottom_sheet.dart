@@ -138,6 +138,7 @@ class _SortBottomSheetState extends State<SortBottomSheet> {
       height: 40,
       width: 40,
       child: IconButton(
+        tooltip: LocaleKeys.reverse_order.tr(),
         icon: sortState.isAsc
             ? const FaIcon(FontAwesomeIcons.arrowUp, size: 18)
             : const FaIcon(FontAwesomeIcons.arrowDown, size: 18),

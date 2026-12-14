@@ -101,6 +101,7 @@ class _BookReadingTimeField extends State<BookReadingTimeField> {
                   children: [
                     (widget.readingTime != null)
                         ? IconButton(
+                            tooltip: LocaleKeys.clear_field.tr(),
                             icon: const Icon(
                               Icons.close,
                               size: 20,
