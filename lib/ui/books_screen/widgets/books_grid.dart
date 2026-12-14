@@ -27,7 +27,11 @@ class BooksGrid extends StatefulWidget {
     this.seriesStatus,
     this.enableSelection = true,
     this.filteredBooksCount,
+    this.header,
   });
+
+  /// A sliver above the books, e.g. what to read next
+  final Widget? header;
 
   final List<Book> books;
   final int listNumber;
@@ -111,6 +115,7 @@ class _BooksGridState extends State<BooksGrid>
           filteredBooksCount: widget.filteredBooksCount ?? widget.books.length,
           allBooksCount: widget.allBooksCount,
         ),
+        if (widget.header != null) widget.header!,
         BlocBuilder<SelectedBooksCubit, List<int>>(builder: (context, list) {
           return _buildGrid(list: list);
         }),

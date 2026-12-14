@@ -15,6 +15,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:openreads/core/helpers/helpers.dart';
+import 'package:openreads/core/helpers/shelf_search.dart';
 
 import 'package:openreads/core/constants/enums/enums.dart';
 
@@ -33,8 +34,8 @@ class BookCubit extends Cubit {
       BehaviorSubject<List<Book>>();
   final BehaviorSubject<List<Book>> _unfinishedBooksFetcher =
       BehaviorSubject<List<Book>>();
-  final BehaviorSubject<List<Book>> _searchBooksFetcher =
-      BehaviorSubject<List<Book>>();
+  final BehaviorSubject<List<ShelfMatch>> _searchBooksFetcher =
+      BehaviorSubject<List<ShelfMatch>>();
   final BehaviorSubject<List<int>> _finishedYearsFetcher =
       BehaviorSubject<List<int>>();
   final BehaviorSubject<List<String>> _tagsFetcher =
@@ -52,12 +53,15 @@ class BookCubit extends Cubit {
       BehaviorSubject<List<Book>?>();
 
   Stream<List<Book>> get allBooks => _booksFetcher.stream;
+
+  /// The books not deleted as last loaded, null before
+  List<Book>? get allBooksNow => _booksFetcher.valueOrNull;
   Stream<List<Book>> get finishedBooks => _finishedBooksFetcher.stream;
   Stream<List<Book>> get inProgressBooks => _inProgressBooksFetcher.stream;
   Stream<List<Book>> get toReadBooks => _toReadBooksFetcher.stream;
   Stream<List<Book>> get deletedBooks => _deletedBooksFetcher.stream;
   Stream<List<Book>> get unfinishedBooks => _unfinishedBooksFetcher.stream;
-  Stream<List<Book>> get searchBooks => _searchBooksFetcher.stream;
+  Stream<List<ShelfMatch>> get searchBooks => _searchBooksFetcher.stream;
   Stream<List<int>> get finishedYears => _finishedYearsFetcher.stream;
   Stream<List<String>> get tags => _tagsFetcher.stream;
   Stream<List<String>> get authors => _authorsFetcher.stream;
@@ -156,14 +160,22 @@ class BookCubit extends Cubit {
   // show them as they were
   String _searchQuery = '';
 
+  // a search answered late isn't shown over the one typed after it
+  int _searches = 0;
+
+  /// The books on the shelf with [query], best first. They're searched
+  /// as loaded, not read again at every letter.
   getSearchBooks(String query) async {
     _searchQuery = query;
-    if (query.isEmpty) {
-      _searchBooksFetcher.sink.add(List.empty());
-    } else {
-      List<Book> books = await repository.searchBooks(query);
-      _searchBooksFetcher.sink.add(books);
+    final search = ++_searches;
+    if (query.trim().isEmpty) {
+      _searchBooksFetcher.sink.add(const []);
+      return;
     }
+    final books =
+        _booksFetcher.valueOrNull ?? await repository.getAllNotDeletedBooks();
+    if (search != _searches) return;
+    _searchBooksFetcher.sink.add(searchShelf(books, query));
   }
 
   Future<int> addBook(

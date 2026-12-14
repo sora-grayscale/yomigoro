@@ -23,7 +23,11 @@ class BooksList extends StatefulWidget {
     this.enableSelection = true,
     this.filteredBooksCount,
     this.showAuthorHeaders = false,
+    this.header,
   });
+
+  /// A sliver above the books, e.g. what to read next
+  final Widget? header;
 
   final List<Book> books;
   final int listNumber;
@@ -111,6 +115,7 @@ class _BooksListState extends State<BooksList>
                 allBooksCount: widget.allBooksCount!,
               )
             : const SliverToBoxAdapter(),
+        if (widget.header != null) widget.header!,
         BlocBuilder<SelectedBooksCubit, List<int>>(builder: (context, list) {
           return _buildList(list: list);
         }),

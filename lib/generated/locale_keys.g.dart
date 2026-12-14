@@ -522,4 +522,16 @@ abstract class LocaleKeys {
   static const at_least_pages = 'at_least_pages';
   static const read_again = 'read_again';
   static const marked_reading_again = 'marked_reading_again';
+  static const scan_barcode = 'scan_barcode';
+  static const shelf_search_hint = 'shelf_search_hint';
+  static const books_found = 'books_found';
+  static const not_on_shelf = 'not_on_shelf';
+  static const search_to_add = 'search_to_add';
+  static const next_to_read = 'next_to_read';
+  static const next_in_series = 'next_in_series';
+  static const next_volume_of_series = 'next_volume_of_series';
+  static const waiting_months = 'waiting_months';
+  static const waiting_years = 'waiting_years';
+  static const short_book = 'short_book';
+  static const next_named_volume = 'next_named_volume';
 }

@@ -517,5 +517,19 @@
     "add_total_pages": "全ページ数を追加",
     "at_least_pages": "{}以上",
     "read_again": "もう一度読む",
-    "marked_reading_again": "読み直しを始めました"
+    "marked_reading_again": "読み直しを始めました",
+    "scan_barcode": "バーコードで探す",
+    "shelf_search_hint": "タイトル、著者、ISBN、タグ、メモ",
+    "books_found": {
+        "other": "{}冊"
+    },
+    "not_on_shelf": "本棚にはありません",
+    "search_to_add": "探して追加する",
+    "next_to_read": "次に読むなら",
+    "next_in_series": "シリーズの続き",
+    "next_volume_of_series": "続きの{}巻",
+    "waiting_months": "{}か月前から積読",
+    "waiting_years": "{}年以上前から積読",
+    "short_book": "{}ページで読める",
+    "next_named_volume": "続きの{}"
 }

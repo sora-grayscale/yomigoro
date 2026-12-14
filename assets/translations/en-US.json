@@ -517,5 +517,20 @@
     "add_total_pages": "Add the number of pages",
     "at_least_pages": "At least {}",
     "read_again": "Read again",
-    "marked_reading_again": "Reading it again"
+    "marked_reading_again": "Reading it again",
+    "scan_barcode": "Scan a barcode",
+    "shelf_search_hint": "Title, author, ISBN, tag, notes",
+    "books_found": {
+        "one": "{} book",
+        "other": "{} books"
+    },
+    "not_on_shelf": "Not on your shelf",
+    "search_to_add": "Search to add it",
+    "next_to_read": "Read next?",
+    "next_in_series": "Next in the series",
+    "next_volume_of_series": "Next: vol. {}",
+    "waiting_months": "Waiting {} months",
+    "waiting_years": "Waiting over {} years",
+    "short_book": "Short: {} pages",
+    "next_named_volume": "Next: {}"
 }

@@ -952,6 +952,10 @@ class _BooksScreenState extends State<BooksScreen>
           final books = sortState.grouping == BookGrouping.author
               ? grouped
               : pinnedFirst(grouped, seriesGroups);
+          // what to read next, above all the books not read yet
+          final header = listNumber == 2 && !sortState.hasFilters
+              ? const NextToReadHeader()
+              : null;
 
           return BlocBuilder<DisplayCubit, DisplayState>(
             builder: (context, displayState) {
@@ -966,6 +970,7 @@ class _BooksScreenState extends State<BooksScreen>
                   seriesGroups: seriesGroups,
                   seriesStatus: _statusOfList(listNumber),
                   filteredBooksCount: sorted.length,
+                  header: header,
                 );
               } else {
                 return BooksList(
@@ -976,6 +981,7 @@ class _BooksScreenState extends State<BooksScreen>
                   seriesStatus: _statusOfList(listNumber),
                   filteredBooksCount: sorted.length,
                   showAuthorHeaders: sortState.grouping == BookGrouping.author,
+                  header: header,
                 );
               }
             },
