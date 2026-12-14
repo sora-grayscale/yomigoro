@@ -82,8 +82,15 @@ int? _voiced(int rune) => _voicedKana[rune];
 
 int? _semiVoiced(int rune) => _semiVoicedKana[rune];
 
+bool _isKanji(int rune) =>
+    (rune >= 0x3400 && rune <= 0x9FFF) ||
+    (rune >= 0xF900 && rune <= 0xFAFF) ||
+    rune == 0x3005;
+
 /// A title as it's compared: widths and old kanji folded, lower case,
-/// katakana for hiragana, no spaces or punctuation
+/// katakana for hiragana, no spaces or punctuation, and no っ between a
+/// kanji and ちゃ, ちゅ or ちょ, which some write and some don't (坊っちゃん
+/// and 坊ちゃん). Elsewhere it tells words apart: 待って, 待て.
 String foldTitle(String text) {
   final folded = foldWidth(text).toLowerCase();
   final out = <int>[];
@@ -92,6 +99,17 @@ String foldTitle(String text) {
     // ぁ–ゖ to ァ–ヶ
     if (rune >= 0x3041 && rune <= 0x3096) rune += 0x60;
     out.add(rune);
+  }
+  // ッ in ッチャ, ッチュ, ッチョ after a kanji
+  for (var i = out.length - 3; i >= 1; i--) {
+    if (out[i] == 0x30C3 &&
+        _isKanji(out[i - 1]) &&
+        out[i + 1] == 0x30C1 &&
+        (out[i + 2] == 0x30E3 ||
+            out[i + 2] == 0x30E5 ||
+            out[i + 2] == 0x30E7)) {
+      out.removeAt(i);
+    }
   }
   return String.fromCharCodes(out).replaceAll(_punctuation, '');
 }
@@ -275,4 +293,21 @@ String? spokenKana(String core) {
 String? searchFragments(String core) {
   final fragments = searchFragmentList(core);
   return fragments.isEmpty ? null : fragments.join(' ');
+}
+
+final _sokuonAfterKanji = RegExp(r'([㐀-鿿豈-﫿々])っ(?=ち[ゃゅょ])');
+final _chaAfterKanji = RegExp(r'([㐀-鿿豈-﫿々])(ち[ゃゅょ])');
+
+/// The title with っ between a kanji and ちゃ, ちゅ or ちょ the other way, as
+/// NDL Search finds only the spelling typed: "坊ちゃん" to "坊っちゃん" and
+/// back. Null when there's no other spelling.
+String? sokuonVariant(String core) {
+  if (_sokuonAfterKanji.hasMatch(core)) {
+    return core.replaceAllMapped(_sokuonAfterKanji, (m) => m.group(1)!);
+  }
+  if (_chaAfterKanji.hasMatch(core)) {
+    return core.replaceAllMapped(
+        _chaAfterKanji, (m) => '${m.group(1)}っ${m.group(2)}');
+  }
+  return null;
 }

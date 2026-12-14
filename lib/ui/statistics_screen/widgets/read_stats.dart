@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
+import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/book_screen/book_screen.dart';
 
@@ -24,8 +25,13 @@ class ReadStats extends StatelessWidget {
   final IconData? iconData;
   final Book? book;
 
-  onTap(BuildContext context, int heroKey) {
-    context.read<CurrentBookCubit>().setBook(book!);
+  onTap(BuildContext context, int heroKey) async {
+    // the statistics can have a copy of the book with only its finished
+    // readings: the book itself is opened, as it's edited there
+    final id = book?.id;
+    final current = id == null ? book : await bookCubit.repository.getBook(id);
+    if (current == null || !context.mounted) return;
+    context.read<CurrentBookCubit>().setBook(current);
 
     Navigator.push(
       context,

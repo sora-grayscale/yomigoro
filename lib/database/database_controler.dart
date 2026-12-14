@@ -113,6 +113,18 @@ class DatabaseController {
 
   /// Only the cover of a book, so that nothing else saved meanwhile is
   /// overwritten
+  /// Only the rating, not the rest of the book, which may have changed
+  Future<int> updateRating(int id, int? rating) async {
+    final db = await dbClient.db;
+
+    return await db.update(
+      "booksTable",
+      {'rating': rating},
+      where: "id = ?",
+      whereArgs: [id],
+    );
+  }
+
   Future<int> updateCover(int id, bool hasCover, String? blurHash) async {
     final db = await dbClient.db;
 

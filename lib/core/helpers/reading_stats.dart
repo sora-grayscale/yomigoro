@@ -1,6 +1,27 @@
+import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/model/book.dart';
+
+/// Whether the book was read to the end, now or before: a book read again
+/// or left on a later reading still counts for the times it was finished
+bool wasFinished(Book book) =>
+    book.status == BookStatus.read ||
+    book.readings.any((reading) => reading.finishDate != null);
+
+/// The books read to the end, for statistics: a book read again or left
+/// on a later reading is a copy with only its finished readings. A copy
+/// isn't to be saved or opened, it has lost its other readings.
+List<Book> finishedForStats(List<Book> books) => [
+      for (final book in books)
+        if (book.status == BookStatus.read)
+          book
+        else if (wasFinished(book))
+          book.copyWith(readings: [
+            for (final reading in book.readings)
+              if (reading.finishDate != null) reading,
+          ]),
+    ];
 
 /// The books finished in the year and month (1-12), each book once.
 /// Without a year, all the books; without a month, the whole year.

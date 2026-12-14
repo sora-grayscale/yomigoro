@@ -26,6 +26,9 @@ class Repository {
 
   Future updateBook(Book book) => dbController.updateBook(book);
 
+  Future updateRating(int id, int? rating) =>
+      dbController.updateRating(id, rating);
+
   Future updateCover(int id, bool hasCover, String? blurHash) =>
       dbController.updateCover(id, hasCover, blurHash);
 

@@ -27,6 +27,23 @@ void main() {
     expect(foldTitle('Re: ゼロ'), 're' 'ゼロ');
   });
 
+  test('っ before ちゃ after a kanji is written or not', () {
+    expect(foldTitle('坊っちゃん'), foldTitle('坊ちゃん'));
+    // elsewhere it tells words apart
+    expect(foldTitle('待って'), isNot(foldTitle('待て')));
+    expect(foldTitle('三ッ谷'), isNot(foldTitle('三谷')));
+    expect(foldTitle('ハッチャク'), 'ハッチャク');
+  });
+
+  test('sokuonVariant writes っ before ちゃ the other way', () {
+    expect(sokuonVariant('坊ちゃん'), '坊っちゃん');
+    expect(sokuonVariant('坊っちゃん'), '坊ちゃん');
+    expect(sokuonVariant('こころ'), isNull);
+    // no nonsense spellings to search for
+    expect(sokuonVariant('出会って5秒でバトル'), isNull);
+    expect(sokuonVariant('引越し'), isNull);
+  });
+
   test('folds Roman numeral characters to letters', () {
     expect(foldWidth('ファイナルファンタジーⅦ'), 'ファイナルファンタジーVII');
     expect(foldWidth('ⅻ'), 'xii');

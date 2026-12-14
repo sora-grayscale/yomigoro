@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/ui/statistics_screen/widgets/reading_calendar_card.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
@@ -475,7 +476,8 @@ class Statistics extends StatelessWidget {
     return BooksByStatus(
       title: LocaleKeys.all_books_by_status.tr(),
       list: [
-        state.finishedBooks.length,
+        // not the books read again, they're counted as in progress
+        state.finishedBooks.where((e) => e.status == BookStatus.read).length,
         state.inProgressBooks.length,
         // wanted books aren't owned yet
         state.forLaterBooks.where((e) => !hasTag(e, wantTag)).length,

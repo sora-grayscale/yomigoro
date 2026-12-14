@@ -62,6 +62,22 @@ void main() {
     expect(after.currentPage, null);
   });
 
+  test('a book read without a finish date keeps it when read again', () {
+    final undated = startedBook(_book(BookStatus.read, []), now);
+    expect(undated.readings, hasLength(2));
+    expect(undated.readings[0].finishDate, DateTime(2026));
+    expect(undated.readings[1].startDate, today);
+
+    // only started: finished when it was added, or started if later
+    final started = startedBook(
+      _book(BookStatus.read, [Reading(startDate: DateTime(2026, 5, 2))]),
+      now,
+    );
+    expect(started.readings[0].startDate, DateTime(2026, 5, 2));
+    expect(started.readings[0].finishDate, DateTime(2026, 5, 2));
+    expect(started.readings[1].startDate, today);
+  });
+
   test('a book left goes on from its reading and page', () {
     final after = startedBook(
       _book(BookStatus.unfinished, [Reading(startDate: DateTime(2026, 3))]),

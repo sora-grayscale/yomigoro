@@ -515,5 +515,7 @@
     "page_unit": "ページ",
     "page_at": "{}ページ目",
     "add_total_pages": "全ページ数を追加",
-    "at_least_pages": "{}以上"
+    "at_least_pages": "{}以上",
+    "read_again": "もう一度読む",
+    "marked_reading_again": "読み直しを始めました"
 }

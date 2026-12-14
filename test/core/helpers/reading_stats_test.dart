@@ -35,6 +35,40 @@ void main() {
     _book('d', author: 'abc', publisher: '集英社'),
   ];
 
+  test('a book read again counts for the times it was finished', () {
+    final rereading = Book(
+      title: 'e',
+      author: '著者',
+      status: BookStatus.inProgress,
+      readings: [
+        Reading(startDate: DateTime(2026, 12, 1)),
+        Reading(finishDate: DateTime(2025, 6, 1)),
+      ],
+      dateAdded: DateTime(2026),
+      dateModified: DateTime(2026),
+    );
+    final neverFinished = Book(
+      title: 'f',
+      author: '著者',
+      status: BookStatus.unfinished,
+      readings: [Reading(startDate: DateTime(2026, 1, 1))],
+      dateAdded: DateTime(2026),
+      dateModified: DateTime(2026),
+    );
+
+    expect(wasFinished(rereading), isTrue);
+    expect(wasFinished(neverFinished), isFalse);
+
+    final stats = finishedForStats([books.first, rereading, neverFinished]);
+    expect(stats.map((e) => e.title), ['a', 'e']);
+    // a book read to the end is itself, the other a copy with the
+    // finished readings
+    expect(identical(stats.first, books.first), isTrue);
+    expect(
+        stats.last.readings.map((e) => e.finishDate), [DateTime(2025, 6, 1)]);
+    expect(rereading.readings.length, 2);
+  });
+
   test('booksFinishedIn', () {
     String titles(List<Book> books) => books.map((e) => e.title).join();
 

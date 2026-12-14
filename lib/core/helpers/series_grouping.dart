@@ -1,7 +1,7 @@
 import 'package:openreads/core/constants/ja_tags.dart';
-import 'package:openreads/core/constants/enums/book_status.dart';
 import 'package:openreads/core/helpers/book_sorting.dart';
 import 'package:openreads/core/helpers/helpers.dart';
+import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/core/helpers/series_parser.dart';
 import 'package:openreads/model/book.dart';
 
@@ -127,8 +127,9 @@ class SeriesProgress {
     final numbered =
         books.map((e) => e.seriesInfo.volume).whereType<double>().toSet();
 
+    // a volume read again was read
     final read = books
-        .where((e) => e.status == BookStatus.read)
+        .where(wasFinished)
         .map((e) => e.seriesInfo.volume)
         .whereType<double>();
     readUpTo = read.isNotEmpty ? read.reduce((a, b) => a > b ? a : b) : null;
@@ -136,7 +137,7 @@ class SeriesProgress {
     // the first volume after the last one read that isn't read yet
     final unread = books
         .where((e) =>
-            e.status != BookStatus.read &&
+            !wasFinished(e) &&
             e.seriesInfo.volume != null &&
             (readUpTo == null || e.seriesInfo.volume! > readUpTo!))
         .map((e) => e.seriesInfo.volume!)

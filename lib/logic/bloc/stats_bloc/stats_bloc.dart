@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
+import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/book_read_stat.dart';
@@ -15,7 +16,8 @@ class StatsBloc extends Bloc<StatsEvent, StatsState> {
   StatsBloc() : super(StatsLoading()) {
     on<StatsLoad>((event, emit) {
       final allBooks = event.books;
-      final finishedBooks = _filterBooksByStatus(allBooks, BookStatus.read);
+      // with the finished readings of books read again
+      final finishedBooks = finishedForStats(allBooks);
 
       if (finishedBooks.isEmpty) {
         emit(StatsError(LocaleKeys.add_books_and_come_back.tr()));

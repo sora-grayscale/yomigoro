@@ -222,6 +222,12 @@ class BookCubit extends Cubit {
     await ReadingLog.load();
   }
 
+  /// The rating alone saved, e.g. tapped on the stars
+  Future<void> setRating(int id, int? rating) async {
+    await repository.updateRating(id, rating);
+    await refreshBook(id);
+  }
+
   /// The book and the lists after the book was changed in the database
   Future<void> refreshBook(int id) async {
     await getBook(id);

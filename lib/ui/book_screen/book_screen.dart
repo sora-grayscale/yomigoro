@@ -63,7 +63,9 @@ class BookScreen extends StatelessWidget {
   }
 
   String? _decideChangeStatusText(BookStatus? status, BuildContext context) {
-    if (status == BookStatus.inProgress) {
+    if (status == BookStatus.read) {
+      return LocaleKeys.read_again.tr();
+    } else if (status == BookStatus.inProgress) {
       return LocaleKeys.finish_reading.tr();
     } else if (status == BookStatus.forLater) {
       return LocaleKeys.start_reading.tr();
@@ -115,6 +117,21 @@ class BookScreen extends StatelessWidget {
     );
   }
 
+  // the rating tapped on the stars, saved alone: the rest of the book can
+  // have changed since (a cover that came, a reading started)
+  Future<void> _setRating(BuildContext context, Book book, int? rating) async {
+    final id = book.id;
+    if (id == null || rating == book.rating) return;
+    final currentBook = context.read<CurrentBookCubit>();
+    if (currentBook.state.id == id) {
+      // copyWith can't clear it
+      final rated = currentBook.state.copyWith();
+      rated.rating = rating;
+      currentBook.setBook(rated);
+    }
+    await bookCubit.setRating(id, rating);
+  }
+
   void _changeStatusAction(
     BuildContext context,
     BookStatus status,
@@ -151,6 +168,10 @@ class BookScreen extends StatelessWidget {
         status == BookStatus.unfinished) {
       changed = startedBook(book, DateTime.now());
       done = LocaleKeys.marked_started.tr();
+    } else if (status == BookStatus.read) {
+      // a new reading, the ones finished stay in the statistics
+      changed = startedBook(book, DateTime.now());
+      done = LocaleKeys.marked_reading_again.tr();
     } else {
       return;
     }
@@ -460,7 +481,8 @@ class BookScreen extends StatelessWidget {
               context,
             ),
       onLikeTap: () => _onLikeTap(context, state),
-      showChangeStatus: (state.status == BookStatus.inProgress ||
+      showChangeStatus: (state.status == BookStatus.read ||
+          state.status == BookStatus.inProgress ||
           state.status == BookStatus.forLater ||
           state.status == BookStatus.unfinished),
       changeStatusText: _decideChangeStatusText(
@@ -475,6 +497,7 @@ class BookScreen extends StatelessWidget {
         );
       },
       showRatingAndLike: state.status == BookStatus.read,
+      onRatingChanged: (rating) => _setRating(context, state, rating),
     );
   }
 }

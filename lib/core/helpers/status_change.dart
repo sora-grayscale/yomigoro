@@ -59,10 +59,27 @@ Book undoneStatusChange(Book now, Book before) {
   return undone;
 }
 
+// a book read without a finish date, before it's read again: the time it
+// was read would be lost, as it's no longer finished. It's taken to have
+// been finished when it was added (or started, if that's later).
+void _finishUndated(Book book, List<Reading> readings) {
+  final added = _day(book.dateAdded);
+  if (readings.isEmpty) {
+    readings.add(Reading(finishDate: added));
+    return;
+  }
+  for (final r in readings) {
+    if (r.finishDate != null) continue;
+    final start = r.startDate;
+    r.finishDate = start != null && start.isAfter(added) ? start : added;
+  }
+}
+
 /// The book started on [now]. A reading that was left (中断) goes on from
 /// where it was; after a finished one, the book is read again.
 Book startedBook(Book book, DateTime now) {
   final readings = _copyOf(book.readings);
+  if (book.status == BookStatus.read) _finishUndated(book, readings);
   final open = _openReading(readings);
   if (open != null) {
     open.startDate ??= _day(now);

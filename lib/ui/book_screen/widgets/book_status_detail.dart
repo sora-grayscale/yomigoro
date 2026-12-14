@@ -22,6 +22,7 @@ class BookStatusDetail extends StatefulWidget {
     this.changeStatusText,
     this.changeStatusAction,
     this.showRatingAndLike = false,
+    this.onRatingChanged,
   });
 
   final Book book;
@@ -32,6 +33,10 @@ class BookStatusDetail extends StatefulWidget {
   final String? changeStatusText;
   final Function()? changeStatusAction;
   final bool showRatingAndLike;
+
+  /// The rating tapped on the stars, 1-50 or null for none; the stars only
+  /// show it if this is null
+  final ValueChanged<int?>? onRatingChanged;
 
   @override
   State<BookStatusDetail> createState() => _BookStatusDetailState();
@@ -210,16 +215,22 @@ class _BookStatusDetailState extends State<BookStatusDetail> {
             unratedColor: Theme.of(context).colorScheme.surfaceContainerHighest,
             glow: false,
             itemSize: 34,
-            ignoreGestures: true,
+            ignoreGestures: widget.onRatingChanged == null,
+            // not on a finger resting on the stars before scrolling
+            tapOnlyMode: true,
             itemPadding: const EdgeInsets.only(right: 3),
             itemBuilder: (context, _) => FaIcon(
               FontAwesomeIcons.solidStar,
               color: Theme.of(context).colorScheme.primary,
             ),
-            onRatingUpdate: (_) {},
+            // no stars is no rating, not one of 0 in the average
+            onRatingUpdate: (rating) {
+              final value = (rating * 10).round();
+              widget.onRatingChanged?.call(value > 0 ? value : null);
+            },
           );
         } else {
-          return Row(
+          final number = Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text(
@@ -239,9 +250,28 @@ class _BookStatusDetailState extends State<BookStatusDetail> {
               ),
             ],
           );
+          if (widget.onRatingChanged == null) return number;
+          return InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _askRating(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+              child: number,
+            ),
+          );
         }
       },
     );
+  }
+
+  Future<void> _askRating(BuildContext context) async {
+    final rating = await showDialog<int?>(
+      context: context,
+      builder: (context) => const QuickRatingDialog(),
+    );
+    // skipping keeps the rating
+    if (rating == null || rating == QuickRatingDialog.skipped) return;
+    widget.onRatingChanged?.call(rating > 0 ? rating : null);
   }
 
   List<Widget> _buildStartAndFinishDates(BuildContext context) {
@@ -403,9 +433,7 @@ class _BookStatusDetailState extends State<BookStatusDetail> {
                 Row(
                   children: [
                     Text(
-                      LocaleKeys.read_x_times
-                          .plural(widget.book.readings.length)
-                          .tr(),
+                      LocaleKeys.read_x_times.plural(timesRead).tr(),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,

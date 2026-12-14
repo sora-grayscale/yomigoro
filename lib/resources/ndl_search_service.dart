@@ -327,6 +327,22 @@ class NDLSearchService {
       if (found()) return done();
     }
 
+    // the other spelling with っ: "坊ちゃん" finds 181 books, none of them
+    // 坊っちゃん. 坊っちゃん has 417, ordered by the reading of the title,
+    // the book itself past the first 100: up to the 500 NDL Search gives
+    // are asked for at once and ranked with the others.
+    final variant = sokuonVariant(parsed.core);
+    if (variant != null && !failed) {
+      final params = NDLSearchParams(title: variant);
+      final page = await run(params, count: maxResults);
+      primary(params, page);
+      // all of them are shown, there's nothing more to scroll to
+      if (page != null && next == params && page.totalResults <= maxResults) {
+        next = null;
+      }
+      if (found()) return done();
+    }
+
     // NDL Search didn't answer: the user can try again rather than see
     // fewer books than there are (answers so far are kept for a while)
     if (failed) return null;

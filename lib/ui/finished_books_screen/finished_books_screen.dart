@@ -26,7 +26,8 @@ class FinishedBooksScreen extends StatelessWidget {
   final int? year;
 
   List<Book> _finishedBooks(List<Book> books) {
-    final finished = books.where((e) => e.status == BookStatus.read).toList();
+    // with books read again, whose finished readings are counted
+    final finished = books.where(wasFinished).toList();
     final result = booksFinishedIn(finished, year: year, month: month);
 
     // in the order they were finished
@@ -40,9 +41,7 @@ class FinishedBooksScreen extends StatelessWidget {
 
   // an image of the month to share, like the one of the year
   Future<void> _shareMonth(BuildContext context, int year) async {
-    final books = (await bookCubit.allBooks.first)
-        .where((e) => e.status == BookStatus.read)
-        .toList();
+    final books = (await bookCubit.allBooks.first).where(wasFinished).toList();
 
     // one per reading finished in the month, as in the statistics
     var finishedBooks = 0;

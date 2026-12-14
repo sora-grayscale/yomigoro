@@ -515,5 +515,7 @@
     "page_unit": "pages",
     "page_at": "Page {}",
     "add_total_pages": "Add the number of pages",
-    "at_least_pages": "At least {}"
+    "at_least_pages": "At least {}",
+    "read_again": "Read again",
+    "marked_reading_again": "Reading it again"
 }

@@ -520,4 +520,6 @@ abstract class LocaleKeys {
   static const page_at = 'page_at';
   static const add_total_pages = 'add_total_pages';
   static const at_least_pages = 'at_least_pages';
+  static const read_again = 'read_again';
+  static const marked_reading_again = 'marked_reading_again';
 }

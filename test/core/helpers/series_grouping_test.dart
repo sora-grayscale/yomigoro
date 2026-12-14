@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/series_grouping.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/model/reading.dart';
 
 var _nextId = 1;
 
@@ -87,6 +88,19 @@ void main() {
       expect(progress.next, 4);
       expect(progress.nextIsOwned, true);
       expect(progress.missing, ['3']);
+    });
+
+    test('a volume read again was read', () {
+      final rereading = _book('One piece 3', status: BookStatus.inProgress)
+        ..readings = [
+          Reading(finishDate: DateTime(2026, 1, 1)),
+          Reading(startDate: DateTime(2026, 12, 1)),
+        ];
+      final progress = SeriesProgress(
+          [_book('One piece 1'), _book('One piece 2'), rereading]);
+
+      expect(progress.readUpTo, 3);
+      expect(progress.next, 4);
     });
 
     test('suggests the volume after the last one read', () {
