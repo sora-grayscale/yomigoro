@@ -8,8 +8,12 @@ import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/ui/book_screen/widgets/widgets.dart';
 
+/// Asks the rating of a book just finished. Returns the rating, [skipped]
+/// for none, or null when the dialog was closed: finishing is cancelled.
 class QuickRatingDialog extends StatefulWidget {
   const QuickRatingDialog({super.key});
+
+  static const skipped = -1;
 
   @override
   State<QuickRatingDialog> createState() => _QuickRatingDialogState();
@@ -39,7 +43,7 @@ class _QuickRatingDialogState extends State<QuickRatingDialog> {
         Platform.isIOS
             ? CupertinoDialogAction(
                 onPressed: () {
-                  Navigator.of(context).pop(null);
+                  Navigator.of(context).pop(QuickRatingDialog.skipped);
                 },
                 child: Text(LocaleKeys.skip.tr()),
               )
@@ -50,7 +54,7 @@ class _QuickRatingDialogState extends State<QuickRatingDialog> {
                   ),
                 ),
                 onPressed: () {
-                  Navigator.of(context).pop(null);
+                  Navigator.of(context).pop(QuickRatingDialog.skipped);
                 },
                 child: Text(LocaleKeys.skip.tr()),
               ),
@@ -58,7 +62,8 @@ class _QuickRatingDialogState extends State<QuickRatingDialog> {
             ? CupertinoDialogAction(
                 isDefaultAction: true,
                 onPressed: () {
-                  Navigator.of(context).pop(quickRating);
+                  Navigator.of(context)
+                      .pop(quickRating ?? QuickRatingDialog.skipped);
                 },
                 child: Text(LocaleKeys.save.tr()),
               )
@@ -69,7 +74,8 @@ class _QuickRatingDialogState extends State<QuickRatingDialog> {
                   ),
                 ),
                 onPressed: () {
-                  Navigator.of(context).pop(quickRating);
+                  Navigator.of(context)
+                      .pop(quickRating ?? QuickRatingDialog.skipped);
                 },
                 child: Text(LocaleKeys.save.tr()),
               ),

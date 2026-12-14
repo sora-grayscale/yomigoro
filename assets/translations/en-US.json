@@ -490,5 +490,17 @@
     "keep_editing": "Keep editing",
     "discard": "Discard",
     "page_now": "Page you're on",
-    "of_pages": "of {}"
+    "of_pages": "of {}",
+    "marked_finished": "Marked as finished",
+    "marked_started": "Started reading",
+    "book_deleted": "Book deleted",
+    "book_restored": "Book restored",
+    "delete": "Delete",
+    "no_books_match_filters": "No books match the filters",
+    "clear_filters": "Clear filters",
+    "books_count": "Books: {}",
+    "books_count_filtered": "{} of {} books",
+    "on_shelf": "In your library",
+    "restored_books": "Restored {} books",
+    "restored_books_skipped": "Restored {} books ({} could not be read)"
 }

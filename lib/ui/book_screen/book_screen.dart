@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openreads/core/helpers/status_change.dart';
 import 'package:openreads/core/helpers/cover_fetcher.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/ui/book_screen/widgets/friends_with_book.dart';
@@ -11,7 +12,6 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
-import 'package:openreads/model/reading.dart';
 import 'package:openreads/ui/book_screen/widgets/widgets.dart';
 import 'package:openreads/ui/similiar_books_screen/similiar_books_screen.dart';
 
@@ -84,6 +84,8 @@ class BookScreen extends StatelessWidget {
 
     // the last page, finishing the book is asked as it also asks the rating
     messenger.showSnackBar(SnackBar(
+      // the action is offered for a while, not until it's swiped away
+      persist: false,
       duration: const Duration(seconds: 6),
       content: Text(LocaleKeys.at_last_page.tr()),
       action: SnackBarAction(
@@ -116,52 +118,62 @@ class BookScreen extends StatelessWidget {
     BookStatus status,
     Book book,
   ) async {
-    final dateNow = DateTime.now();
-    final date = DateTime(dateNow.year, dateNow.month, dateNow.day);
+    final Book changed;
+    final String done;
 
-    // finishing the book
     if (status == BookStatus.inProgress) {
+      // finishing the book; closing the rating dialog doesn't finish it
       final rating = await _getQuickRating(context);
+      if (rating == null || !context.mounted) return;
 
       // the book as it is after the dialog, e.g. with a cover that came
-      if (context.mounted) {
-        final current = context.read<CurrentBookCubit>().state;
-        if (current.id == book.id) book = current;
-      }
+      final current = context.read<CurrentBookCubit>().state;
+      if (current.id == book.id) book = current;
 
-      book = book.copyWith(
-        status: BookStatus.read,
-        rating: rating,
-        readings: book.readings.isNotEmpty
-            ? (book.readings..[0] = book.readings[0].copyWith(finishDate: date))
-            : [Reading(finishDate: date)],
+      changed = finishedBook(
+        book,
+        DateTime.now(),
+        rating: rating == QuickRatingDialog.skipped ? null : rating,
       );
-      // a re-read starts from the beginning
-      book.currentPage = null;
-    } else if (status == BookStatus.forLater) {
-      book = book.copyWith(
-        status: BookStatus.inProgress,
-        readings: book.readings.isNotEmpty
-            ? (book.readings..[0] = book.readings[0].copyWith(startDate: date))
-            : [Reading(startDate: date)],
-      );
-      book.currentPage = null;
-    } else if (status == BookStatus.unfinished) {
-      book = book.copyWith(
-        status: BookStatus.inProgress,
-        readings: book.readings.isNotEmpty
-            ? (book.readings..[0] = book.readings[0].copyWith(startDate: date))
-            : [Reading(startDate: date)],
-      );
+      done = LocaleKeys.marked_finished.tr();
+    } else if (status == BookStatus.forLater ||
+        status == BookStatus.unfinished) {
+      changed = startedBook(book, DateTime.now());
+      done = LocaleKeys.marked_started.tr();
+    } else {
+      return;
     }
 
-    // a wanted book that is being read was bought
-    book = withoutWantIfNotForLater(book);
-
-    bookCubit.updateBook(book);
-
+    bookCubit.updateBook(changed);
     if (!context.mounted) return;
-    context.read<CurrentBookCubit>().setBook(book);
+    final currentBook = context.read<CurrentBookCubit>()..setBook(changed);
+
+    // a tap by mistake is undone at once
+    final before = book;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        // the action is offered for a while, not until it's swiped away
+        persist: false,
+        duration: const Duration(seconds: 6),
+        content: Text(done),
+        action: SnackBarAction(
+          label: LocaleKeys.undo.tr(),
+          onPressed: () async {
+            // only what the change changed: e.g. a pin or a cover set
+            // since is kept
+            final now = before.id == null
+                ? null
+                : await bookCubit.repository.getBook(before.id!);
+            if (now == null) return;
+            final undone = undoneStatusChange(now, before);
+            await bookCubit.updateBook(undone);
+            if (currentBook.state.id == undone.id) {
+              currentBook.setBook(undone);
+            }
+          },
+        ),
+      ));
   }
 
   @override

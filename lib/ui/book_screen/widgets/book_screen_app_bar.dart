@@ -1,12 +1,7 @@
-import 'dart:io';
-
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:openreads/core/helpers/cross_platform/alert_dialog.dart';
-import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
@@ -23,114 +18,75 @@ class BookScreenAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => _appBar.preferredSize;
 
-  _showDeleteRestoreDialog(
-    BuildContext context,
-    bool deleted,
-    bool? deletePermanently,
-    Book book,
-  ) {
+  // only deleting for good is asked: a deleted book can be restored
+  void _confirmDeletePermanently(BuildContext context, Book book) {
     showDialog(
       context: context,
-      builder: (BuildContext context) {
-        return buildPlatformSpecificAlertDialog(
-          shape: Platform.isAndroid
-              ? RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(cornerRadius),
-                )
-              : null,
-          title: Text(
-            deleted
-                ? deletePermanently == true
-                    ? LocaleKeys.delete_perm_question.tr()
-                    : LocaleKeys.delete_book_question.tr()
-                : LocaleKeys.restore_book_question.tr(),
-            style: const TextStyle(fontSize: 18),
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          LocaleKeys.delete_perm_question.tr(),
+          style: const TextStyle(fontSize: 18),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(LocaleKeys.cancel.tr()),
           ),
-          actionsAlignment: MainAxisAlignment.spaceBetween,
-          actions: [
-            Platform.isIOS
-                ? CupertinoDialogAction(
-                    onPressed: () => _deleteAction(
-                      deletePermanently: deletePermanently,
-                      book: book,
-                      context: context,
-                      deleted: deleted,
-                    ),
-                    child: Text(LocaleKeys.yes.tr()),
-                  )
-                : FilledButton(
-                    style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(cornerRadius),
-                      ),
-                    ),
-                    onPressed: () => _deleteAction(
-                      deletePermanently: deletePermanently,
-                      book: book,
-                      context: context,
-                      deleted: deleted,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(LocaleKeys.yes.tr()),
-                    ),
-                  ),
-            Platform.isIOS
-                ? CupertinoDialogAction(
-                    isDefaultAction: true,
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                    },
-                    child: Text(LocaleKeys.no.tr()),
-                  )
-                : FilledButton.tonal(
-                    style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(cornerRadius),
-                      ),
-                    ),
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(LocaleKeys.no.tr()),
-                    ),
-                  ),
-          ],
-        );
-      },
+          TextButton(
+            onPressed: () {
+              _deleteBookPermanently(book);
+              Navigator.of(dialogContext).pop();
+              Navigator.of(context).pop();
+            },
+            child: Text(
+              LocaleKeys.delete.tr(),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  _deleteAction({
-    required bool? deletePermanently,
-    required Book book,
-    required BuildContext context,
-    required bool deleted,
-  }) {
-    if (deletePermanently == true) {
-      _deleteBookPermanently(book);
-    } else {
-      _changeDeleteStatus(context, deleted, book);
-    }
+  /// Deletes the book, or restores a deleted one, at once with an undo
+  void _setDeleted(BuildContext context, Book book, bool deleted) {
+    final id = book.id;
+    if (id == null) return;
+    Navigator.of(context).pop();
 
-    Navigator.of(context).pop();
-    Navigator.of(context).pop();
+    // the book screen is left, the message is shown on the screen below
+    bookCubit.setDeleted({id}, deleted).then((_) {
+      snackbarKey.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          // the action is offered for a while, not until it's swiped away
+          persist: false,
+          duration: const Duration(seconds: 6),
+          content: Text(
+            (deleted ? LocaleKeys.book_deleted : LocaleKeys.book_restored).tr(),
+          ),
+          action: SnackBarAction(
+            label: LocaleKeys.undo.tr(),
+            onPressed: () => bookCubit.setDeleted({id}, !deleted),
+          ),
+        ));
+    }, onError: (Object e) {
+      snackbarKey.currentState?.showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    });
   }
 
-  Future<void> _changeDeleteStatus(
-    BuildContext context,
-    bool deleted,
-    Book book,
-  ) async {
-    // the book as it is after the dialog, e.g. with a cover that came
-    final current = context.read<CurrentBookCubit>().state;
-    if (current.id == book.id) book = current;
-    book = book.copyWith(deleted: deleted);
-
-    await bookCubit.updateBook(book);
-    bookCubit.getDeletedBooks();
+  // the snackbar of a change just made isn't undone after the edit is
+  // saved: the edit would put the change back
+  void _openEdit(BuildContext context, Book book) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    context.read<EditBookCubit>().setBook(book);
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const AddBookScreen(editingExistingBook: true),
+      ),
+    );
   }
 
   _deleteBookPermanently(Book book) async {
@@ -168,6 +124,20 @@ class BookScreenAppBar extends StatelessWidget implements PreferredSizeWidget {
                     : Brightness.dark,
           ),
           actions: [
+            // editing is the most used action, not hidden in the menu
+            BlocBuilder<CurrentBookCubit, Book>(
+              builder: (context, state) {
+                if (state.id == null || state.deleted) {
+                  return const SizedBox();
+                }
+
+                return IconButton(
+                  tooltip: LocaleKeys.edit_book.tr(),
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => _openEdit(context, state),
+                );
+              },
+            ),
             BlocBuilder<CurrentBookCubit, Book>(
               builder: (context, state) {
                 if (state.id == null || state.deleted) {
@@ -219,13 +189,7 @@ class BookScreenAppBar extends StatelessWidget implements PreferredSizeWidget {
                           if (!context.mounted) return;
 
                           if (choice == moreButtonOptions[0]) {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const AddBookScreen(
-                                  editingExistingBook: true,
-                                ),
-                              ),
-                            );
+                            _openEdit(context, state);
                           } else if (choice == moreButtonOptions[1]) {
                             final cover = state.getCoverBytes();
 
@@ -250,20 +214,9 @@ class BookScreenAppBar extends StatelessWidget implements PreferredSizeWidget {
                               ),
                             );
                           } else if (choice == moreButtonOptions[2]) {
-                            if (state.deleted == false) {
-                              _showDeleteRestoreDialog(
-                                  context, true, null, state);
-                            } else {
-                              _showDeleteRestoreDialog(
-                                  context, false, null, state);
-                            }
+                            _setDeleted(context, state, !state.deleted);
                           } else if (choice == moreButtonOptions[3]) {
-                            _showDeleteRestoreDialog(
-                              context,
-                              true,
-                              true,
-                              state,
-                            );
+                            _confirmDeletePermanently(context, state);
                           }
                         },
                       );

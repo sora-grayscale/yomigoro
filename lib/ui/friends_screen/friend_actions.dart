@@ -266,6 +266,9 @@ Future<void> importCardBytes(BuildContext context, List<int> bytes) async {
   snackbarKey.currentState
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
+      // the action is offered for a while, not until it's swiped away
+      persist: false,
+      duration: const Duration(seconds: 6),
       content: Text(sender != null
           ? LocaleKeys.card_imported_signed.tr(args: [card.fromName])
           : LocaleKeys.card_imported.tr(args: [card.fromName])),

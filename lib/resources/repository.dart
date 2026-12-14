@@ -28,6 +28,9 @@ class Repository {
   Future updateCover(int id, bool hasCover, String? blurHash) =>
       dbController.updateCover(id, hasCover, blurHash);
 
+  Future<void> setDeleted(Set<int> ids, bool deleted) =>
+      dbController.setDeleted(ids, deleted);
+
   Future bulkUpdateBookFormat(Set<int> ids, BookFormat bookFormat) =>
       dbController.bulkUpdateBookFormat(ids, bookFormat);
 
@@ -41,6 +44,9 @@ class Repository {
   Future<List<Book>> getDeletedBooks() => dbController.getDeletedBooks();
 
   Future<int> removeAllBooks() => dbController.removeAllBooks();
+
+  Future<List<int>> replaceAllBooks(List<Book> books) =>
+      dbController.replaceAllBooks(books);
 
   Future<List<int>> insertBooks(List<Book> books) =>
       dbController.createBooks(books);

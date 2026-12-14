@@ -26,6 +26,32 @@ import 'package:openreads/model/year_from_backup_v3.dart';
 import 'package:openreads/model/yearly_challenge.dart';
 
 class BackupImport {
+  // how many books the last restore brought back, told when it's done
+  static String? _restoreMessage;
+
+  static String _takeRestoreMessage() {
+    final message = _restoreMessage ?? LocaleKeys.restore_successfull.tr();
+    _restoreMessage = null;
+    return message;
+  }
+
+  /// The library replaced by the books read from a backup, only once all
+  /// of them are read: a backup that can't be read leaves it as it was
+  static Future<void> _replaceLibrary(
+    List<Book> books,
+    List<Uint8List?> covers,
+    int skipped,
+  ) async {
+    if (books.isEmpty) throw Exception(LocaleKeys.backup_not_valid.tr());
+
+    await bookCubit.replaceAllBooks(books, covers);
+
+    _restoreMessage = skipped == 0
+        ? LocaleKeys.restored_books.tr(args: ['${books.length}'])
+        : LocaleKeys.restored_books_skipped
+            .tr(args: ['${books.length}', '$skipped']);
+  }
+
   static restoreLocalBackupLegacyStorage(BuildContext context) async {
     final tmpDir = appTempDirectory.absolute;
     _deleteTmpData(tmpDir);
@@ -66,7 +92,7 @@ class BackupImport {
         }
       }
 
-      BackupGeneral.showInfoSnackbar(LocaleKeys.restore_successfull.tr());
+      BackupGeneral.showInfoSnackbar(_takeRestoreMessage());
 
       if (context.mounted) {
         Navigator.of(context).pop();
@@ -141,7 +167,7 @@ class BackupImport {
         }
       }
 
-      BackupGeneral.showInfoSnackbar(LocaleKeys.restore_successfull.tr());
+      BackupGeneral.showInfoSnackbar(_takeRestoreMessage());
 
       if (context.mounted) {
         Navigator.of(context).pushAndRemoveUntil(
@@ -174,32 +200,37 @@ class BackupImport {
 
     final bookStrings = booksData.split('@@@@@');
 
-    await bookCubit.removeAllBooks();
-
+    // every book is read before the library is replaced
+    final books = <Book>[];
+    final covers = <Uint8List?>[];
+    var skipped = 0;
     for (var bookString in bookStrings) {
+      if (bookString.trim().isEmpty) continue;
       try {
         final newBook = Book.fromJSON(jsonDecode(bookString));
-        File? coverFile;
+        Uint8List? cover;
 
         if (newBook.hasCover) {
-          coverFile = File('${tmpPath.path}/${newBook.id}.jpg');
-
           // Making sure cover is not stored in the Book object
           newBook.cover = null;
+
+          // a cover missing from the backup loses only the cover
+          final coverFile = File('${tmpPath.path}/${newBook.id}.jpg');
+          if (coverFile.existsSync()) {
+            cover = coverFile.readAsBytesSync();
+          } else {
+            newBook.hasCover = false;
+          }
         }
 
-        bookCubit.addBook(
-          newBook,
-          refreshBooks: false,
-          cover: coverFile?.readAsBytesSync(),
-        );
+        books.add(newBook);
+        covers.add(cover);
       } catch (e) {
-        BackupGeneral.showInfoSnackbar(e.toString());
+        skipped++;
       }
     }
 
-    bookCubit.getAllBooksByStatus();
-    bookCubit.getAllBooks();
+    await _replaceLibrary(books, covers, skipped);
 
     // No changes in challenges since v4 so we can use the v4 method
     // ignore: use_build_context_synchronously
@@ -240,9 +271,12 @@ class BackupImport {
         .read<BackupProgressCubit>()
         .updateString('$restoredBooks/$booksCount ${LocaleKeys.restored.tr()}');
 
-    await bookCubit.removeAllBooks();
-
+    // every book is read before the library is replaced
+    final newBooks = <Book>[];
+    final covers = <Uint8List?>[];
+    var skipped = 0;
     for (var book in books) {
+      if (book.trim().isEmpty) continue;
       try {
         final newBook = Book.fromJSON(jsonDecode(book));
 
@@ -253,26 +287,19 @@ class BackupImport {
           newBook.cover = null;
         }
 
-        bookCubit.addBook(
-          newBook,
-          refreshBooks: false,
-          cover: cover,
-        );
-
+        newBooks.add(newBook);
+        covers.add(cover);
         restoredBooks++;
 
         // ignore: use_build_context_synchronously
         context.read<BackupProgressCubit>().updateString(
             '$restoredBooks/$booksCount ${LocaleKeys.restored.tr()}');
       } catch (e) {
-        BackupGeneral.showInfoSnackbar(e.toString());
+        skipped++;
       }
     }
 
-    await Future.delayed(const Duration(milliseconds: 500));
-
-    bookCubit.getAllBooksByStatus();
-    bookCubit.getAllBooks();
+    await _replaceLibrary(newBooks, covers, skipped);
 
     // ignore: use_build_context_synchronously
     await _restoreChallengeTargetsV4(context, tmpPath);

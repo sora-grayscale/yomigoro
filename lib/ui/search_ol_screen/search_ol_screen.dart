@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -8,6 +9,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
+import 'package:openreads/main.dart';
+import 'package:openreads/core/helpers/library_lookup.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/cross_platform/alert_dialog.dart';
@@ -96,6 +99,14 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   // next ones come from when scrolling down
   NDLRankedSearch? _ndlSearch;
   final _ndlShown = <String>{};
+
+  // the library, to tell results that are in it already
+  // an Open Library result has the ISBNs of all its editions
+  Set<String> _libraryISBNs = const {};
+  StreamSubscription<List<Book>>? _librarySubscription;
+
+  bool _inLibrary(Iterable<String>? isbns) =>
+      isbns != null && hasAnyISBN(_libraryISBNs, isbns);
   NDLSearchToken? _ndlToken;
   String? _ndlTokenKey;
   Future<NDLRankedSearch?>? _ndlPending;
@@ -824,6 +835,9 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   @override
   void initState() {
     super.initState();
+    _librarySubscription = bookCubit.allBooks.listen((books) {
+      if (mounted) setState(() => _libraryISBNs = isbnKeysOf(books));
+    });
     if (widget.scan) {
       _startScanner();
     }
@@ -845,6 +859,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
 
   @override
   void dispose() {
+    _librarySubscription?.cancel();
     _ndlToken?.cancel();
     _ndlStatus.dispose();
     _searchController.dispose();
@@ -1055,8 +1070,9 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         editions: item.editionKey,
         pagesMedian: item.medianPages,
         firstPublishYear: item.firstPublishYear,
+        owned: _inLibrary(item.isbn),
         onAddBookPressed: () => _saveNoEdition(
-          editions: item.editionKey!,
+          editions: item.editionKey ?? const [],
           title: item.title ?? '',
           subtitle: item.subtitle,
           author: (item.authorName != null && item.authorName!.isNotEmpty)
@@ -1093,6 +1109,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         editions: null,
         pagesMedian: result.pages,
         firstPublishYear: result.publicationYear,
+        owned: _inLibrary([if (isbn != null) isbn]),
         onAddBookPressed: () => _saveNDLResult(result: result, isbn: isbn),
         onChooseEditionPressed: () {},
       );

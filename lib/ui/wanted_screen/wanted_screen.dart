@@ -93,6 +93,9 @@ class _WantedBookTile extends StatelessWidget {
 
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(
+      // the action is offered for a while, not until it's swiped away
+      persist: false,
+      duration: const Duration(seconds: 6),
       content: Text(LocaleKeys.moved_to_for_later.tr()),
       action: SnackBarAction(
         label: LocaleKeys.undo.tr(),

@@ -12,6 +12,7 @@ import 'package:openreads/core/helpers/incoming_cards.dart';
 import 'package:openreads/core/helpers/incoming_text.dart';
 import 'package:openreads/core/helpers/shared_book_text.dart';
 import 'package:openreads/main.dart';
+import 'package:openreads/ui/books_screen/widgets/filters.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
@@ -484,6 +485,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: const Icon(Icons.search_rounded),
               )
             : const SizedBox(),
+        // sorting and filters at hand, with a dot when books are hidden
+        if (currentPageIndex == _booksPage)
+          Builder(builder: (context) {
+            final tab = context.watch<BooksTabIndexCubit>().state;
+            final order = context.watch<BookListsOrderCubit>().state;
+            final status = order[tab.clamp(0, order.length - 1)];
+            final filtered =
+                sortBlocOf(context, status, listen: true).state.hasFilters;
+            return IconButton(
+              onPressed: openSortFilterSheet,
+              tooltip: LocaleKeys.sort_filter.tr(),
+              icon: Badge(
+                isLabelVisible: filtered,
+                child: const Icon(Icons.filter_list_rounded),
+              ),
+            );
+          }),
         if (currentPageIndex == _friendsPage) ...[
           IconButton(
             onPressed: () => openFriendQr(context),

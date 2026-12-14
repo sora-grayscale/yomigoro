@@ -157,6 +157,21 @@ class DatabaseController {
         : [];
   }
 
+  /// The library replaced by [books] at once: if one can't be saved,
+  /// the library stays as it was. Returns their ids, in order.
+  Future<List<int>> replaceAllBooks(List<Book> books) async {
+    final db = await dbClient.db;
+    return db.transaction((txn) async {
+      await txn.delete("booksTable");
+      final batch = txn.batch();
+      for (final book in books) {
+        batch.insert("booksTable", book.toJSON());
+      }
+      final ids = await batch.commit();
+      return ids.cast<int>();
+    });
+  }
+
   Future<int> removeAllBooks() async {
     final db = await dbClient.db;
     return await db.delete("booksTable");
@@ -187,6 +202,22 @@ class DatabaseController {
   Future<int> getDatabaseVersion() async {
     final db = await dbClient.db;
     return await db.getVersion();
+  }
+
+  /// Only whether the books are deleted, so that nothing else saved
+  /// meanwhile is overwritten
+  Future<void> setDeleted(Set<int> ids, bool deleted) async {
+    final db = await dbClient.db;
+    final batch = db.batch();
+    for (final id in ids) {
+      batch.update(
+        "booksTable",
+        {'deleted': deleted ? 1 : 0},
+        where: "id = ?",
+        whereArgs: [id],
+      );
+    }
+    await batch.commit(noResult: true);
   }
 
   Future<List<Object?>> bulkUpdateBookFormat(

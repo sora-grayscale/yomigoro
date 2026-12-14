@@ -29,6 +29,15 @@ List<Book> findByISBN(String isbn, Iterable<Book> library) {
   return library.where((e) => _isbnKey(e.isbn) == key).toList();
 }
 
+/// The ISBNs of [library] as compared, to tell many ISBNs at once
+Set<String> isbnKeysOf(Iterable<Book> library) => {
+      for (final book in library) _isbnKey(book.isbn)
+    }.whereType<String>().toSet();
+
+/// Whether one of [isbns] is in [keys] from [isbnKeysOf]
+bool hasAnyISBN(Set<String> keys, Iterable<String> isbns) =>
+    isbns.any((isbn) => keys.contains(_isbnKey(isbn)));
+
 // ISBN-10 and ISBN-13 of the same book are the same key
 String? _isbnKey(String? isbn) {
   if (isbn == null) return null;

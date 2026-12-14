@@ -212,6 +212,26 @@ class BookCubit extends Cubit {
     await refreshAllBooks();
   }
 
+  /// The library replaced by [books], with [covers] in the same order; the
+  /// library stays as it was if they can't be saved
+  Future<void> replaceAllBooks(
+    List<Book> books,
+    List<Uint8List?> covers,
+  ) async {
+    final ids = await repository.replaceAllBooks(books);
+    for (var i = 0; i < ids.length; i++) {
+      final cover = covers[i];
+      if (cover != null) await _saveCoverToStorage(ids[i], cover);
+    }
+    await refreshAllBooks();
+  }
+
+  /// Deletes the books, or restores deleted ones, and nothing else
+  Future<void> setDeleted(Set<int> ids, bool deleted) async {
+    await repository.setDeleted(ids, deleted);
+    await refreshAllBooks();
+  }
+
   Future<void> refreshAllBooks() async {
     await getAllBooksByStatus();
     await getAllBooks();
@@ -230,7 +250,7 @@ class BookCubit extends Cubit {
     Uint8List? cover,
     BuildContext? context,
   }) async {
-    repository.updateBook(book);
+    await repository.updateBook(book);
     await _saveCoverToStorage(book.id!, cover);
 
     if (context != null) {

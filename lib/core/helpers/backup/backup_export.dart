@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:archive/archive.dart';
@@ -79,13 +80,8 @@ class BackupExport {
 
   static Future<String?> prepareTemporaryBackup(BuildContext context) async {
     try {
-      await bookCubit.getAllBooks(
-        getTags: false,
-        getAuthors: false,
-        getPublishers: false,
-      );
-
-      final books = await bookCubit.allBooks.first;
+      // the deleted books too, they can be restored after a restore
+      final books = await bookCubit.getAllBooksIncludingDeleted();
       final listOfBookJSONs = List<String>.empty(growable: true);
       final coverFiles = List<File>.empty(growable: true);
 
@@ -93,23 +89,16 @@ class BackupExport {
         // Making sure no covers are stored as JSON
         final bookWithCoverNull = book.copyWithNullCover();
 
-        listOfBookJSONs.add(jsonEncode(bookWithCoverNull.toJSON()));
-
-        // Creating a list of current cover files
-        if (book.hasCover) {
-          // Check if cover file exists, if not then skip
-          if (!File('${appDocumentsDirectory.path}/${book.id}.jpg')
-              .existsSync()) {
-            continue;
-          }
-
-          final coverFile = File(
-            '${appDocumentsDirectory.path}/${book.id}.jpg',
-          );
+        // a cover file that's missing isn't in the backup: the book is
+        // saved without it, so that it's restored and not skipped
+        final coverFile = File('${appDocumentsDirectory.path}/${book.id}.jpg');
+        if (book.hasCover && await coverFile.exists()) {
           coverFiles.add(coverFile);
+        } else {
+          bookWithCoverNull.hasCover = false;
         }
 
-        await Future.delayed(const Duration(milliseconds: 50));
+        listOfBookJSONs.add(jsonEncode(bookWithCoverNull.toJSON()));
       }
 
       // ignore: use_build_context_synchronously
@@ -146,78 +135,27 @@ class BackupExport {
     String? challengeTargets,
     List<File>? coverFiles,
   ) async {
-    final data = listOfBookJSONs.join('@@@@@');
     final fileName = await _prepareBackupFileName();
     final tmpFilePath = '${appTempDirectory.path}/$fileName';
 
     try {
-      // Saving books to temp file
-      File('${appTempDirectory.path}/books.backup').writeAsStringSync(data);
-
-      // Reading books temp file to memory
-      final booksBytes =
-          File('${appTempDirectory.path}/books.backup').readAsBytesSync();
-
-      final archivedBooks = ArchiveFile(
-        'books.backup',
-        booksBytes.length,
-        booksBytes,
-      );
-
-      // Prepare main archive
-      final archive = Archive();
-      archive.addFile(archivedBooks);
-
-      if (challengeTargets != null) {
-        // Saving challenges to temp file
-        File('${appTempDirectory.path}/challenges.backup')
-            .writeAsStringSync(challengeTargets);
-
-        // Reading challenges temp file to memory
-        final challengeTargetsBytes =
-            File('${appTempDirectory.path}/challenges.backup')
-                .readAsBytesSync();
-
-        final archivedChallengeTargets = ArchiveFile(
-          'challenges.backup',
-          challengeTargetsBytes.length,
-          challengeTargetsBytes,
-        );
-
-        archive.addFile(archivedChallengeTargets);
+      final covers = <String, Uint8List>{};
+      for (final coverFile in coverFiles ?? const <File>[]) {
+        covers[coverFile.path.split('/').last] = await coverFile.readAsBytes();
       }
 
-      // Adding covers to the backup file
-      if (coverFiles != null && coverFiles.isNotEmpty) {
-        for (var coverFile in coverFiles) {
-          final coverBytes = coverFile.readAsBytesSync();
-
-          final archivedCover = ArchiveFile(
-            coverFile.path.split('/').last,
-            coverBytes.length,
-            coverBytes,
-          );
-
-          archive.addFile(archivedCover);
-        }
-      }
-
-      // Add info file
-      final info = await _prepareBackupInfo();
-      final infoBytes = utf8.encode(info);
-
-      final archivedInfo = ArchiveFile(
-        'info.txt',
-        infoBytes.length,
-        infoBytes,
+      // compressing hundreds of covers takes a while, not on the UI thread
+      final encodedArchive = await compute(
+        _encodeBackup,
+        _BackupContents(
+          books: listOfBookJSONs.join('@@@@@'),
+          challengeTargets: challengeTargets,
+          covers: covers,
+          info: await _prepareBackupInfo(),
+        ),
       );
-      archive.addFile(archivedInfo);
 
-      final encoder = ZipEncoder();
-
-      final encodedArchive = encoder.encode(archive);
-
-      File(tmpFilePath).writeAsBytesSync(encodedArchive);
+      await File(tmpFilePath).writeAsBytes(encodedArchive);
 
       return tmpFilePath;
     } catch (e) {
@@ -246,4 +184,37 @@ class BackupExport {
 
     return 'App version: $appVersion\nBackup version: 5';
   }
+}
+
+class _BackupContents {
+  const _BackupContents({
+    required this.books,
+    required this.challengeTargets,
+    required this.covers,
+    required this.info,
+  });
+
+  final String books;
+  final String? challengeTargets;
+  final Map<String, Uint8List> covers;
+  final String info;
+}
+
+// a backup of version 5: books.backup, challenges.backup, <id>.jpg covers
+// and info.txt in a zip
+List<int> _encodeBackup(_BackupContents contents) {
+  final archive = Archive();
+
+  void add(String name, List<int> bytes) =>
+      archive.addFile(ArchiveFile(name, bytes.length, bytes));
+
+  add('books.backup', utf8.encode(contents.books));
+  final challengeTargets = contents.challengeTargets;
+  if (challengeTargets != null) {
+    add('challenges.backup', utf8.encode(challengeTargets));
+  }
+  contents.covers.forEach(add);
+  add('info.txt', utf8.encode(contents.info));
+
+  return ZipEncoder().encode(archive);
 }

@@ -495,4 +495,16 @@ abstract class LocaleKeys {
   static const discard = 'discard';
   static const page_now = 'page_now';
   static const of_pages = 'of_pages';
+  static const marked_finished = 'marked_finished';
+  static const marked_started = 'marked_started';
+  static const book_deleted = 'book_deleted';
+  static const book_restored = 'book_restored';
+  static const delete = 'delete';
+  static const no_books_match_filters = 'no_books_match_filters';
+  static const clear_filters = 'clear_filters';
+  static const books_count = 'books_count';
+  static const books_count_filtered = 'books_count_filtered';
+  static const on_shelf = 'on_shelf';
+  static const restored_books = 'restored_books';
+  static const restored_books_skipped = 'restored_books_skipped';
 }

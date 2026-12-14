@@ -269,92 +269,38 @@ class MultiSelectFAB extends StatelessWidget {
     );
   }
 
-  _showDeleteBooksDialog(BuildContext context, List<int> selectedList) {
-    showDialog(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog.adaptive(
-          shape: Platform.isAndroid
-              ? RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(cornerRadius),
-                )
-              : null,
-          title: Text(
-            LocaleKeys.delete_books_question.tr(),
-            style: const TextStyle(fontSize: 18),
-          ),
-          actionsAlignment: MainAxisAlignment.spaceBetween,
-          actions: [
-            Platform.isIOS
-                ? CupertinoDialogAction(
-                    child: Text(LocaleKeys.no.tr()),
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                    },
-                  )
-                : FilledButton.tonal(
-                    style: ButtonStyle(
-                      shape: MaterialStateProperty.all(
-                        RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(cornerRadius),
-                        ),
-                      ),
-                    ),
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(LocaleKeys.no.tr()),
-                    ),
-                  ),
-            Platform.isIOS
-                ? CupertinoDialogAction(
-                    isDefaultAction: true,
-                    child: Text(LocaleKeys.yes.tr()),
-                    onPressed: () => _bulkDeleteBooks(context, selectedList),
-                  )
-                : FilledButton(
-                    style: ButtonStyle(
-                      shape: MaterialStateProperty.all(
-                        RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(cornerRadius),
-                        ),
-                      ),
-                    ),
-                    onPressed: () => _bulkDeleteBooks(context, selectedList),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(LocaleKeys.yes.tr()),
-                    ),
-                  ),
-          ],
-        );
-      },
-    );
-  }
+  // deleted books can be restored, so it isn't asked: undone at once
+  Future<void> _deleteBooks(
+    BuildContext context,
+    List<int> selectedList,
+  ) async {
+    final ids = selectedList.toSet();
+    if (ids.isEmpty) return;
+    final selection = context.read<SelectedBooksCubit>();
 
-  _bulkDeleteBooks(BuildContext context, List<int> selectedList) async {
-    List<Book> booksToSync = List.empty(growable: true);
-
-    for (final bookId in selectedList) {
-      Book? book = await bookCubit.getBook(bookId);
-
-      if (book == null) continue;
-      book = book.copyWith(deleted: true);
-      booksToSync.add(book);
-
-      await bookCubit.updateBook(book);
+    // all at once, and the lists are refreshed before they can be tapped
+    try {
+      await bookCubit.setDeleted(ids, true);
+    } catch (e) {
+      snackbarKey.currentState?.showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+      return;
     }
+    selection.resetSelection();
 
-    bookCubit.getDeletedBooks();
-
-    if (!context.mounted) return;
-    // context.read<PbSyncBloc>().add(TriggerSyncEvent(booksToSync: booksToSync));
-
-    context.read<SelectedBooksCubit>().resetSelection();
-
-    Navigator.of(context).pop();
+    snackbarKey.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        // the action is offered for a while, not until it's swiped away
+        persist: false,
+        duration: const Duration(seconds: 6),
+        content: Text(LocaleKeys.book_deleted.tr()),
+        action: SnackBarAction(
+          label: LocaleKeys.undo.tr(),
+          onPressed: () => bookCubit.setDeleted(ids, false),
+        ),
+      ));
   }
 
   @override
@@ -512,7 +458,7 @@ class MultiSelectFAB extends StatelessWidget {
                     Theme.of(context).colorScheme.surfaceContainerHighest,
                 foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
                 label: LocaleKeys.delete_books.tr(),
-                onTap: () => _showDeleteBooksDialog(context, selectedList),
+                onTap: () => _deleteBooks(context, selectedList),
               ),
             ],
           ),

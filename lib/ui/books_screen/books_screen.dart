@@ -22,6 +22,7 @@ import 'package:openreads/logic/cubit/books_tab_index_cubit.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/books_screen/widgets/filters.dart';
 import 'package:openreads/ui/books_screen/widgets/widgets.dart';
 
 class BooksScreen extends StatefulWidget {
@@ -936,6 +937,9 @@ class _BooksScreenState extends State<BooksScreen>
           final sorted = sorting != null
               ? sorting(state: sortState, list: snapshot.data!)
               : snapshot.data!;
+          if (sorted.isEmpty) {
+            return NoBooksMatchFilters(status: _statusOfList(listNumber));
+          }
           final seriesGroups = <int, SeriesGroup>{};
           final grouped = _group(
             sorted,
