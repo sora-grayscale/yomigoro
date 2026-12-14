@@ -13,6 +13,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:xdg_directories/xdg_directories.dart';
 import 'package:openreads/logic/ja/book_memos.dart';
+import 'package:openreads/logic/ja/new_volumes_checker.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/logic/ja/scan_inbox.dart';
 import 'package:openreads/core/constants/constants.dart';
@@ -92,6 +93,7 @@ void main() async {
   ReadingLog.load();
   BookMemos.load();
   ScanInbox.load();
+  NewVolumesChecker.instance.load();
 
   final localeCodes = supportedLocales.map((e) => e.locale).toList();
 

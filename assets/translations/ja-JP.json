@@ -358,10 +358,10 @@
     "unpin_book": "ピン留めを外す",
     "check_new_volumes": "新刊をチェック",
     "checking_new_volumes": "チェック中 {} / {}",
-    "new_volumes_found": "次の巻が出ています",
+    "new_volumes_found": "次の巻が見つかりました",
     "no_new_volumes": "新しい巻は見つかりませんでした",
     "new_volumes_hint": "完結していないシリーズの次の巻を NDL サーチで探します。時間がかかることがあります。",
-    "new_volumes_failed": "NDL サーチにつながりませんでした。しばらくしてからもう一度お試しください。",
+    "new_volumes_failed": "NDL サーチにつながりませんでした。チェックできたシリーズの結果は残してあり、次はその続きから探します。",
     "add_to_wanted": "ほしい本に追加",
     "series_show_all": "すべての巻（{}冊）",
     "friends": "友達",
@@ -550,5 +550,18 @@
     "memo_page": "ページ（任意）",
     "memo_text_hint": "一節、考えたこと…",
     "memo_deleted": "読書メモを削除しました",
-    "new_memo": "読書メモを追加"
+    "new_memo": "読書メモを追加",
+    "new_volumes_last_checked": "最終チェック {}",
+    "new_volumes_left": {
+        "other": "まだ探していないシリーズ: {}"
+    },
+    "new_volume_upcoming": "{} 発売予定",
+    "hide_new_volume": "表示しない",
+    "new_volume_hidden": "この巻は今後表示しません",
+    "new_volumes_some_failed": {
+        "other": "{} シリーズは NDL サーチから応答がなく、次のチェックでもう一度探します。"
+    },
+    "show_hidden_volumes": {
+        "other": "非表示にした {} 冊を戻す"
+    }
 }

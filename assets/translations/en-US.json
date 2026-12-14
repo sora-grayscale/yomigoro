@@ -385,10 +385,10 @@
     "unpin_book": "Unpin",
     "check_new_volumes": "Check for new volumes",
     "checking_new_volumes": "Checking {} / {}",
-    "new_volumes_found": "The next volumes are out",
+    "new_volumes_found": "Next volumes found",
     "no_new_volumes": "No new volumes were found",
     "new_volumes_hint": "Looks in NDL Search for the next volume of the series that aren't complete. It can take a while.",
-    "new_volumes_failed": "NDL Search couldn't be reached. Try again later.",
+    "new_volumes_failed": "Could not reach NDL Search. The series checked so far are kept, and the next check goes on from there.",
     "add_to_wanted": "Want",
     "series_show_all": "All volumes ({})",
     "friends": "Friends",
@@ -552,5 +552,21 @@
     "memo_page": "Page (optional)",
     "memo_text_hint": "A passage, a thought…",
     "memo_deleted": "Reading note deleted",
-    "new_memo": "New reading note"
+    "new_memo": "New reading note",
+    "new_volumes_last_checked": "Last checked {}",
+    "new_volumes_left": {
+        "one": "1 series not checked yet",
+        "other": "{} series not checked yet"
+    },
+    "new_volume_upcoming": "Out {}",
+    "hide_new_volume": "Hide",
+    "new_volume_hidden": "This volume won't be shown again",
+    "new_volumes_some_failed": {
+        "one": "1 series got no answer from NDL Search; it's checked again next time.",
+        "other": "{} series got no answer from NDL Search; they're checked again next time."
+    },
+    "show_hidden_volumes": {
+        "one": "Show 1 hidden volume",
+        "other": "Show {} hidden volumes"
+    }
 }

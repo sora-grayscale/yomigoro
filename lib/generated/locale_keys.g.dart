@@ -551,4 +551,11 @@ abstract class LocaleKeys {
   static const memo_text_hint = 'memo_text_hint';
   static const memo_deleted = 'memo_deleted';
   static const new_memo = 'new_memo';
+  static const new_volumes_last_checked = 'new_volumes_last_checked';
+  static const new_volumes_left = 'new_volumes_left';
+  static const new_volume_upcoming = 'new_volume_upcoming';
+  static const hide_new_volume = 'hide_new_volume';
+  static const new_volume_hidden = 'new_volume_hidden';
+  static const new_volumes_some_failed = 'new_volumes_some_failed';
+  static const show_hidden_volumes = 'show_hidden_volumes';
 }

@@ -50,7 +50,7 @@ class WantedScreen extends StatelessWidget {
           // a hint
           itemCount: 2 + (books.isEmpty ? 1 : books.length),
           itemBuilder: (context, index) {
-            if (index == 0) return const NewVolumesCard();
+            if (index == 0) return NewVolumesCard(library: library);
             if (index == 1) {
               return FriendRecommendationsCard(library: library);
             }

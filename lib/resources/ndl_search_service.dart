@@ -515,7 +515,7 @@ class NDLSearchService {
 
   /// Books with the title by the author published since [from]
   /// ("2024" or "2024-10"), e.g. the new volumes of a series.
-  /// Returns null if NDL Search can't be reached.
+  /// Returns null if NDL Search can't be reached for any page of them.
   Future<List<NDLSearchResult>?> searchSince({
     required String title,
     required String creator,
@@ -533,7 +533,9 @@ class NDLSearchService {
         count: count,
         index: page * count + 1,
       );
-      if (result == null) return page == 0 ? null : items;
+      // a page missing could leave out the very volume looked for: the
+      // search counts as not done, not as done with fewer books
+      if (result == null) return null;
 
       items.addAll(result.items);
       // sorted by title, so a long series can be on the next page

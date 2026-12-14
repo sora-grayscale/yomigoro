@@ -7,6 +7,7 @@ import 'package:openreads/model/ndl_search_result.dart';
 /// A series whose next volume can be looked for
 class SeriesToCheck {
   SeriesToCheck({
+    required this.key,
     required this.seriesKeys,
     required this.title,
     required this.author,
@@ -14,6 +15,9 @@ class SeriesToCheck {
     required this.volumesInLibrary,
     this.from,
   });
+
+  // the key of the series, as its group in the library
+  final String key;
 
   // the key of the series, and the keys of the titles of its books,
   // which differ for a series named by hand
@@ -72,6 +76,7 @@ List<SeriesToCheck> seriesToCheck(Iterable<Book> library) {
           .map((e) => e.dateAdded)
           .reduce((a, b) => a.isAfter(b) ? a : b),
       SeriesToCheck(
+        key: group.key,
         seriesKeys: {
           group.key,
           for (final info in parsed)
@@ -112,8 +117,17 @@ String? _newestYear(List<Book> books) {
 /// from the books found, preferring one with an ISBN
 NDLSearchResult? findNextVolume(
   SeriesToCheck series,
-  List<NDLSearchResult> found,
-) {
+  List<NDLSearchResult> found, {
+  bool Function(NDLSearchResult result, double volume)? skip,
+}) =>
+    findNextVolumeNumbered(series, found, skip: skip)?.value;
+
+/// As [findNextVolume], with the number of the volume
+MapEntry<double, NDLSearchResult>? findNextVolumeNumbered(
+  SeriesToCheck series,
+  List<NDLSearchResult> found, {
+  bool Function(NDLSearchResult result, double volume)? skip,
+}) {
   // books without an author are matched by the title
   final titleKeys = series.seriesKeys.map(_titlePart).toSet();
 
@@ -147,7 +161,8 @@ NDLSearchResult? findNextVolume(
         info.kind != VolumeKind.number ||
         volume == null ||
         volume <= series.latestVolume ||
-        series.volumesInLibrary.contains(volume)) {
+        series.volumesInLibrary.contains(volume) ||
+        (skip != null && skip(result, volume))) {
       continue;
     }
 
@@ -160,7 +175,7 @@ NDLSearchResult? findNextVolume(
     }
   }
 
-  return next;
+  return next == null ? null : MapEntry(nextVolume!, next);
 }
 
 String _titlePart(String seriesKey) => seriesKey.split('\u0000').first;
