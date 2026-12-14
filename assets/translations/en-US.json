@@ -532,5 +532,17 @@
     "waiting_months": "Waiting {} months",
     "waiting_years": "Waiting over {} years",
     "short_book": "Short: {} pages",
-    "next_named_volume": "Next: {}"
+    "next_named_volume": "Next: {}",
+    "scan_inbox": "Add later",
+    "scan_inbox_empty": "No books to add later",
+    "scan_not_added": {
+        "one": "{} book not added",
+        "other": "{} books not added"
+    },
+    "scan_keep_for_later_hint": "They're kept in Add later, to be looked up and added in one go, e.g. once you're online. Discard them if you don't need them.",
+    "keep_for_later": "Keep in Add later",
+    "scan_kept_offline": "Couldn't be looked up, kept in Add later. Tap to try again.",
+    "remove_from_list": "Remove",
+    "scan_inbox_count": "Add later ({})",
+    "kept_for_later": "Kept in Add later"
 }

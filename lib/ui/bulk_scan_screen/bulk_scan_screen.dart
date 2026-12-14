@@ -10,6 +10,7 @@ import 'package:openreads/core/helpers/library_lookup.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/default_book_tags_cubit.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
+import 'package:openreads/logic/ja/scan_inbox.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/ndl_search_result.dart';
@@ -19,24 +20,42 @@ import 'package:openreads/resources/ndl_search_service.dart';
 import 'package:openreads/ui/search_ol_screen/search_ol_screen.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-enum _ScanState { lookingUp, found, notFound, inLibrary, wanted }
+enum _ScanState { lookingUp, found, notFound, failed, inLibrary, wanted }
 
 class _ScannedBook {
-  _ScannedBook(this.isbn);
+  _ScannedBook(this.isbn, {this.wanted = false});
 
   final String isbn;
+
+  // scanned to be wanted (ほしい), e.g. from the wanted books
+  final bool wanted;
   _ScanState state = _ScanState.lookingUp;
   NDLSearchResult? result;
+
+  // found, with details (e.g. the pages) still to come from NDL Search:
+  // added once they've come, so they aren't left out
+  bool detailsPending = false;
+
+  bool get canBeAdded => state == _ScanState.found && !detailsPending;
 }
 
-/// Scans many books one after another and adds them all at once
+/// Scans many books one after another and adds them all at once. With
+/// [fromInbox], the books scanned to be added later (「あとで登録」) are
+/// looked up instead, without the camera.
 class BulkScanScreen extends StatefulWidget {
-  const BulkScanScreen({super.key, required this.status, this.wanted = false});
+  const BulkScanScreen({
+    super.key,
+    required this.status,
+    this.wanted = false,
+    this.fromInbox = false,
+  });
 
   final BookStatus status;
 
   // books added from the wanted books get the tag ほしい
   final bool wanted;
+
+  final bool fromInbox;
 
   @override
   State<BulkScanScreen> createState() => _BulkScanScreenState();
@@ -48,6 +67,97 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
 
   // NDL Search limits simultaneous requests, so books are looked up in turn
   Future<void> _lookups = Future.value();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.fromInbox) _openInbox();
+  }
+
+  // the books kept for later, looked up again
+  Future<void> _openInbox() async {
+    await ScanInbox.load();
+    if (!mounted) return;
+    final books = [
+      for (final entry in ScanInbox.entries.value)
+        _ScannedBook(entry.isbn, wanted: entry.wanted),
+    ];
+    setState(() => _books.addAll(books));
+    for (final book in books) {
+      await _checkAndLookUp(book);
+    }
+  }
+
+  // added meanwhile, e.g. by hand: taken off the list
+  Future<bool> _markIfInLibrary(_ScannedBook book,
+      {bool reload = false}) async {
+    // after a book was added elsewhere, the books as saved
+    if (reload) await bookCubit.getAllBooks();
+    final library = await bookCubit.allBooks.first;
+    final inLibrary = findByISBN(book.isbn, library);
+    if (inLibrary.isEmpty) return false;
+    // a wanted book is changed in the library instead of added again
+    final isWanted = inLibrary.every((e) => hasTag(e, wantTag));
+    if (mounted) {
+      setState(() =>
+          book.state = isWanted ? _ScanState.wanted : _ScanState.inLibrary);
+    }
+    await ScanInbox.remove([book.isbn]);
+    return true;
+  }
+
+  Future<void> _checkAndLookUp(_ScannedBook book) async {
+    if (await _markIfInLibrary(book)) return;
+    // removed, or let go when leaving, while the library was checked
+    if (!mounted || !_books.contains(book)) return;
+    // kept at once, until it's added or removed: a scan isn't lost if the
+    // app is closed while it's looked up
+    if (!widget.fromInbox) {
+      await ScanInbox.add([book.isbn], wanted: book.wanted);
+    }
+    // an error doesn't stop the next lookups
+    _lookups = _lookups.then((_) => _lookUp(book)).catchError((_) {
+      if (mounted && _books.contains(book)) {
+        setState(() => book.state = _ScanState.failed);
+      }
+    });
+  }
+
+  // books scanned and not added, kept for later unless they're let go
+  List<_ScannedBook> get _notAdded => _books
+      .where((e) =>
+          e.state != _ScanState.inLibrary && e.state != _ScanState.wanted)
+      .toList();
+
+  // leaving with books not added: they're kept for later, or let go
+  Future<void> _confirmLeave() async {
+    final route = ModalRoute.of(context);
+    final books = _notAdded;
+    final keep = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(LocaleKeys.scan_not_added.plural(books.length)),
+        content: Text(LocaleKeys.scan_keep_for_later_hint.tr()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(LocaleKeys.discard.tr()),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(LocaleKeys.keep_for_later.tr()),
+          ),
+        ],
+      ),
+    );
+    if (keep == null || !mounted) return;
+    // with any scanned while the dialog was open
+    if (!keep) ScanInbox.remove(_notAdded.map((e) => e.isbn));
+    // left already, e.g. by a back gesture: not closed twice
+    if (route?.isCurrent != true) return;
+    setState(() => _books.clear());
+    Navigator.of(context).pop();
+  }
 
   Future<void> _onScan(Code code) async {
     final text = code.text;
@@ -61,26 +171,15 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
 
     HapticFeedback.mediumImpact();
 
-    final book = _ScannedBook(text);
+    final book = _ScannedBook(text, wanted: widget.wanted);
     setState(() => _books.insert(0, book));
 
-    final library = await bookCubit.allBooks.first;
-    final inLibrary = findByISBN(text, library);
-    if (inLibrary.isNotEmpty) {
-      // a wanted book is changed in the library instead of added again
-      final isWanted = inLibrary.every((e) => hasTag(e, wantTag));
-      if (mounted) {
-        setState(() =>
-            book.state = isWanted ? _ScanState.wanted : _ScanState.inLibrary);
-      }
-      return;
-    }
-
-    // an error doesn't stop the next lookups
-    _lookups = _lookups.then((_) => _lookUp(book)).catchError((_) {});
+    await _checkAndLookUp(book);
   }
 
   Future<void> _lookUp(_ScannedBook book) async {
+    // left, or removed while waiting: not looked up
+    if (!mounted || !_books.contains(book)) return;
     // removed while waiting, or a book only Open Library might have
     if (!_books.contains(book) || !NDLSearchService.isJapaneseISBN(book.isbn)) {
       if (mounted) setState(() => book.state = _ScanState.notFound);
@@ -88,7 +187,14 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
     }
 
     final lookup = await JapaneseBookService().lookupISBN(isbn: book.isbn);
-    if (!mounted) return;
+    // removed while it was looked up: not kept again
+    if (!mounted || !_books.contains(book)) return;
+
+    // no signal: kept to be looked up again later
+    if (lookup.failed) {
+      setState(() => book.state = _ScanState.failed);
+      return;
+    }
 
     setState(() {
       book.result = lookup.book;
@@ -100,18 +206,35 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
     final moreDetails = lookup.moreDetails;
     if (moreDetails == null) return;
 
+    setState(() => book.detailsPending = true);
     final details = await moreDetails
         .timeout(const Duration(seconds: 25), onTimeout: () => null)
         .catchError((_) => null);
-    if (!mounted || details == null || book.result == null) return;
+    if (!mounted) return;
 
-    setState(() => book.result = book.result!.mergedWith(details));
+    setState(() {
+      book.detailsPending = false;
+      if (details != null && book.result != null) {
+        book.result = book.result!.mergedWith(details);
+      }
+    });
   }
 
-  Future<void> _addAll() async {
-    final found = _books.where((e) => e.state == _ScanState.found).toList();
-    if (found.isEmpty) return;
+  // adding, the button can't add the same books again meanwhile
+  bool _adding = false;
 
+  Future<void> _addAll() async {
+    final found = _books.where((e) => e.canBeAdded).toList();
+    if (found.isEmpty || _adding) return;
+    setState(() => _adding = true);
+    try {
+      await _add(found);
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
+  }
+
+  Future<void> _add(List<_ScannedBook> found) async {
     final defaultBookFormat = context.read<DefaultBooksFormatCubit>().state;
     final defaultTags = context.read<DefaultBookTagsCubit>().state;
     final addDate = DateTime.now();
@@ -132,7 +255,7 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
           tags: newBookTags(
             defaultTags,
             isManga: scanned.result!.isManga,
-            wanted: widget.wanted && _status == BookStatus.forLater,
+            wanted: scanned.wanted && _status == BookStatus.forLater,
           ),
           dateAdded: addDate,
           dateModified: addDate,
@@ -145,6 +268,7 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
     ];
 
     final ids = await bookCubit.importAdditionalBooks(books);
+    await ScanInbox.remove(found.map((e) => e.isbn));
     if (!mounted) return;
 
     setState(() => _books.removeWhere(found.contains));
@@ -155,17 +279,30 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
   }
 
   // e.g. a book that wasn't found is added from the search
-  void _addOne(_ScannedBook book) {
-    Navigator.push(
+  Future<void> _addOne(_ScannedBook book) async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => SearchOLScreen(
           status: _status,
           isbn: book.isbn,
-          wanted: widget.wanted,
+          wanted: book.wanted,
         ),
       ),
     );
+    // added there: done with
+    await _markIfInLibrary(book, reload: true);
+  }
+
+  void _retry(_ScannedBook book) {
+    setState(() => book.state = _ScanState.lookingUp);
+    _checkAndLookUp(book);
+  }
+
+  // e.g. scanned by mistake: not kept for later either
+  void _removeBook(_ScannedBook book) {
+    setState(() => _books.remove(book));
+    ScanInbox.remove([book.isbn]);
   }
 
   // the reader only logs camera errors (denied permission, no camera)
@@ -187,37 +324,59 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final foundCount = _books.where((e) => e.state == _ScanState.found).length;
+    final foundCount = _books.where((e) => e.canBeAdded).length;
     final isLookingUp = _books.any((e) => e.state == _ScanState.lookingUp);
 
+    // scanned books not added are kept for later, or let go, when leaving
+    final canLeave = widget.fromInbox || _notAdded.isEmpty;
+
+    return PopScope(
+      canPop: canLeave,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: _buildScaffold(context, foundCount, isLookingUp),
+    );
+  }
+
+  Widget _buildScaffold(
+    BuildContext context,
+    int foundCount,
+    bool isLookingUp,
+  ) {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          LocaleKeys.bulk_scan.tr(),
+          widget.fromInbox
+              ? LocaleKeys.scan_inbox.tr()
+              : LocaleKeys.bulk_scan.tr(),
           style: const TextStyle(fontSize: 18),
         ),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            flex: 2,
-            child: ReaderWidget(
-              onScan: _onScan,
-              onControllerCreated: _onControllerCreated,
-              codeFormat: Format.ean13,
-              showGallery: false,
-              showToggleCamera: false,
-              cropPercent: 0.8,
-              scanDelaySuccess: const Duration(milliseconds: 500),
+          if (!widget.fromInbox)
+            Expanded(
+              flex: 2,
+              child: ReaderWidget(
+                onScan: _onScan,
+                onControllerCreated: _onControllerCreated,
+                codeFormat: Format.ean13,
+                showGallery: false,
+                showToggleCamera: false,
+                cropPercent: 0.8,
+                scanDelaySuccess: const Duration(milliseconds: 500),
+              ),
             ),
-          ),
           Expanded(
             flex: 3,
             child: _books.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Text(LocaleKeys.bulk_scan_hint.tr()),
+                    child: Text(widget.fromInbox
+                        ? LocaleKeys.scan_inbox_empty.tr()
+                        : LocaleKeys.bulk_scan_hint.tr()),
                   )
                 : ListView(
                     children: [for (final book in _books) _buildRow(book)],
@@ -244,7 +403,8 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
                   ),
                   const Spacer(),
                   FilledButton(
-                    onPressed: foundCount == 0 || isLookingUp ? null : _addAll,
+                    // the books found, while the others are looked up
+                    onPressed: foundCount == 0 || _adding ? null : _addAll,
                     child: Text(
                       LocaleKeys.add_books_count.tr(args: ['$foundCount']),
                     ),
@@ -279,6 +439,10 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
         title = 'ISBN ${book.isbn}';
         subtitle = LocaleKeys.bulk_scan_not_found.tr();
         break;
+      case _ScanState.failed:
+        title = 'ISBN ${book.isbn}';
+        subtitle = LocaleKeys.scan_kept_offline.tr();
+        break;
       case _ScanState.inLibrary:
         title = 'ISBN ${book.isbn}';
         subtitle = LocaleKeys.in_library.tr();
@@ -294,11 +458,16 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
       enabled:
           book.state != _ScanState.inLibrary && book.state != _ScanState.wanted,
       title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-      onTap: book.state == _ScanState.notFound ? () => _addOne(book) : null,
+      subtitle: Text(subtitle, maxLines: 3, overflow: TextOverflow.ellipsis),
+      onTap: book.state == _ScanState.notFound
+          ? () => _addOne(book)
+          : book.state == _ScanState.failed
+              ? () => _retry(book)
+              : null,
       trailing: IconButton(
+        tooltip: LocaleKeys.remove_from_list.tr(),
         icon: const Icon(Icons.close),
-        onPressed: () => setState(() => _books.remove(book)),
+        onPressed: () => _removeBook(book),
       ),
     );
   }

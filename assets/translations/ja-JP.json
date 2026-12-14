@@ -531,5 +531,16 @@
     "waiting_months": "{}か月前から積読",
     "waiting_years": "{}年以上前から積読",
     "short_book": "{}ページで読める",
-    "next_named_volume": "続きの{}"
+    "next_named_volume": "続きの{}",
+    "scan_inbox": "あとで登録",
+    "scan_inbox_empty": "あとで登録する本はありません",
+    "scan_not_added": {
+        "other": "{}冊を登録していません"
+    },
+    "scan_keep_for_later_hint": "「あとで登録」に残しておけば、通信できるときなどにまとめて調べて登録できます。いらなければ破棄してください。",
+    "keep_for_later": "「あとで登録」に残す",
+    "scan_kept_offline": "調べられなかったので「あとで登録」に残しました。タップでもう一度調べます",
+    "remove_from_list": "リストから外す",
+    "scan_inbox_count": "あとで登録（{}冊）",
+    "kept_for_later": "「あとで登録」に残しました"
 }

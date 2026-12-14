@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
+import 'package:openreads/logic/ja/scan_inbox.dart';
 
 class AddBookSheet extends StatefulWidget {
   const AddBookSheet({
@@ -13,6 +14,7 @@ class AddBookSheet extends StatefulWidget {
     required this.scanBarcode,
     this.checkLibrary,
     this.bulkScan,
+    this.openInbox,
   });
 
   final Function() addManually;
@@ -24,6 +26,9 @@ class AddBookSheet extends StatefulWidget {
 
   // scan many books and add them all at once
   final Function()? bulkScan;
+
+  // the books scanned to be added later
+  final Function()? openInbox;
 
   @override
   State<AddBookSheet> createState() => _AddBookSheetState();
@@ -89,6 +94,21 @@ class _AddBookSheetState extends State<AddBookSheet> {
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 onTap: widget.bulkScan,
+              ),
+            if (widget.openInbox != null)
+              ValueListenableBuilder<List<InboxEntry>>(
+                valueListenable: ScanInbox.entries,
+                builder: (context, entries, _) => entries.isEmpty
+                    ? const SizedBox()
+                    : ListTile(
+                        title: Text(LocaleKeys.scan_inbox_count
+                            .tr(args: ['${entries.length}'])),
+                        leading: FaIcon(
+                          FontAwesomeIcons.inbox,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        onTap: widget.openInbox,
+                      ),
               ),
             if (widget.checkLibrary != null &&
                 (Platform.isAndroid || Platform.isIOS))

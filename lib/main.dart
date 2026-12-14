@@ -13,6 +13,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:xdg_directories/xdg_directories.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
+import 'package:openreads/logic/ja/scan_inbox.dart';
 import 'package:openreads/core/constants/constants.dart';
 import 'package:openreads/core/constants/locale.dart';
 import 'package:openreads/core/helpers/locale_delegates/locale_delegates.dart';
@@ -86,8 +87,9 @@ void main() async {
   snackbarKey = GlobalKey<ScaffoldMessengerState>();
 
   bookCubit = BookCubit(); // TODO: move to app's context
-  // the reading calendar's log, not waited for
+  // the reading calendar's log and the books to add later, not waited for
   ReadingLog.load();
+  ScanInbox.load();
 
   final localeCodes = supportedLocales.map((e) => e.locale).toList();
 

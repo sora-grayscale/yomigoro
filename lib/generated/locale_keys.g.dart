@@ -534,4 +534,13 @@ abstract class LocaleKeys {
   static const waiting_years = 'waiting_years';
   static const short_book = 'short_book';
   static const next_named_volume = 'next_named_volume';
+  static const scan_inbox = 'scan_inbox';
+  static const scan_inbox_empty = 'scan_inbox_empty';
+  static const scan_not_added = 'scan_not_added';
+  static const scan_keep_for_later_hint = 'scan_keep_for_later_hint';
+  static const keep_for_later = 'keep_for_later';
+  static const scan_kept_offline = 'scan_kept_offline';
+  static const remove_from_list = 'remove_from_list';
+  static const scan_inbox_count = 'scan_inbox_count';
+  static const kept_for_later = 'kept_for_later';
 }

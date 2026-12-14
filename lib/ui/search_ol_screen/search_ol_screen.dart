@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
+import 'package:openreads/logic/ja/scan_inbox.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/core/helpers/library_lookup.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
@@ -36,7 +37,7 @@ import 'package:openreads/ui/common/keyboard_dismissable.dart';
 import 'package:openreads/ui/search_ol_editions_screen/search_ol_editions_screen.dart';
 import 'package:openreads/ui/search_ol_screen/widgets/widgets.dart';
 
-enum _JapaneseSearchFailedChoice { searchOpenLibrary, tryAgain }
+enum _JapaneseSearchFailedChoice { searchOpenLibrary, tryAgain, keepForLater }
 
 class SearchOLScreen extends StatefulWidget {
   const SearchOLScreen({
@@ -299,6 +300,11 @@ class _SearchOLScreenState extends State<SearchOLScreen>
           action(
             _JapaneseSearchFailedChoice.tryAgain,
             LocaleKeys.try_again.tr(),
+          ),
+          // e.g. at a bookshop with no signal
+          action(
+            _JapaneseSearchFailedChoice.keepForLater,
+            LocaleKeys.keep_for_later.tr(),
           ),
         ],
       ),
@@ -592,6 +598,18 @@ class _SearchOLScreenState extends State<SearchOLScreen>
 
         if (choice == _JapaneseSearchFailedChoice.tryAgain) {
           _searchByISBN(isbn);
+          return;
+        } else if (choice == _JapaneseSearchFailedChoice.keepForLater) {
+          // the screen is closed at once, it's saved meanwhile
+          ScanInbox.add([isbn], wanted: widget.wanted);
+          if (!mounted) return;
+          snackbarKey.currentState
+            ?..hideCurrentSnackBar()
+            ..showSnackBar(
+                SnackBar(content: Text(LocaleKeys.kept_for_later.tr())));
+          if (ModalRoute.of(context)?.isCurrent == true) {
+            Navigator.of(context).pop();
+          }
           return;
         } else if (choice != _JapaneseSearchFailedChoice.searchOpenLibrary) {
           setState(() {

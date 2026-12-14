@@ -22,6 +22,7 @@ import 'package:openreads/logic/cubit/books_tab_index_cubit.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
 import 'package:openreads/logic/cubit/edit_book_cubit.dart';
 import 'package:openreads/logic/cubit/selected_books_cubit.dart';
+import 'package:openreads/logic/ja/scan_inbox.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/wanted_screen/wanted_screen.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
@@ -176,6 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
             scanBarcode: _scanBarcode,
             checkLibrary: _checkLibrary,
             bulkScan: _bulkScan,
+            openInbox: _openInbox,
           );
         },
       );
@@ -190,6 +192,7 @@ class _HomeScreenState extends State<HomeScreen> {
             scanBarcode: _scanBarcode,
             checkLibrary: _checkLibrary,
             bulkScan: _bulkScan,
+            openInbox: _openInbox,
           );
         },
       );
@@ -263,6 +266,23 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context) => BulkScanScreen(
           status: _getStatusForNewBook(),
           wanted: _addingWanted,
+        ),
+      ),
+    );
+  }
+
+  // the books scanned to be added later, e.g. with no signal
+  Future<void> _openInbox() async {
+    Navigator.pop(context);
+    await Future.delayed(const Duration(milliseconds: 100));
+    if (!mounted) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const BulkScanScreen(
+          status: BookStatus.forLater,
+          fromInbox: true,
         ),
       ),
     );
@@ -467,7 +487,24 @@ class _HomeScreenState extends State<HomeScreen> {
                 tooltip: _addingWanted
                     ? LocaleKeys.add_wanted_book.tr()
                     : LocaleKeys.add_book.tr(),
-                child: const Icon(Icons.add_rounded),
+                // the books waiting in 「あとで登録」, not to be forgotten;
+                // not red, it's not an error
+                child: ValueListenableBuilder<List<InboxEntry>>(
+                  valueListenable: ScanInbox.entries,
+                  builder: (context, entries, _) => Semantics(
+                    label: entries.isEmpty
+                        ? null
+                        : LocaleKeys.scan_inbox_count
+                            .tr(args: ['${entries.length}']),
+                    child: Badge(
+                      isLabelVisible: entries.isNotEmpty,
+                      backgroundColor: Theme.of(context).colorScheme.tertiary,
+                      textColor: Theme.of(context).colorScheme.onTertiary,
+                      label: Text('${entries.length}'),
+                      child: const Icon(Icons.add_rounded),
+                    ),
+                  ),
+                ),
               );
   }
 
