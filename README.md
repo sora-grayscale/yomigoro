@@ -131,7 +131,7 @@ cd yomigoro
 - Android のデバッグ版は別のアプリ（灰色のアイコン、「よみごろ Debug」）として入るので、普段のデータには影響しません。
 - テストは `./submodules/flutter/bin/flutter test` で実行します。
 - アイコンは `tool/make_icons.py` で作っています。
-- `v<本家のバージョン>-ja.<番号>`（例：`v2.13.0-ja.21`）のタグを push すると、GitHub Actions が APK をビルド・署名して Releases に公開します。
+- `v<本家のバージョン>-ja.<番号>`（例：`v2.13.0-ja.21`）のタグを push すると、GitHub Actions が APK をビルド・署名して Releases に公開します。タグを付ける前に `docs/releases/<タグ名>.md` をコミットしておくと、その内容がリリースの説明になります。
 
 要望や不具合は [Issues](https://github.com/sora-grayscale/yomigoro/issues) にどうぞ。
 

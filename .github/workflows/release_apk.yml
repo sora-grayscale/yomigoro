@@ -100,7 +100,13 @@ jobs:
           TAG: ${{ github.ref_name }}
           UPSTREAM_VERSION: ${{ steps.version.outputs.upstream }}
         run: |
+          NOTES="$GITHUB_WORKSPACE/docs/releases/$TAG.md"
+          if [[ -s "$NOTES" ]]; then
+            notes_args=(--notes-file "$NOTES")
+          else
+            notes_args=(--notes "よみごろ — a reading tracker for Japanese books, built on Openreads $UPSTREAM_VERSION. Use the APK for your device's ABI (usually arm64-v8a), or the one without an ABI in the name. 端末に合った APK（たいていは arm64-v8a）を入れてください。")
+          fi
           gh release create "$TAG" openreads-"$TAG"-*.apk SHA256SUMS.txt \
             --verify-tag \
             --title "$TAG" \
-            --notes "よみごろ — a reading tracker for Japanese books, built on Openreads $UPSTREAM_VERSION. Use the APK for your device's ABI (usually arm64-v8a), or the one without an ABI in the name. 端末に合った APK（たいていは arm64-v8a）を入れてください。"
+            "${notes_args[@]}"
