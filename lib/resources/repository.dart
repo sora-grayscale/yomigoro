@@ -32,6 +32,9 @@ class Repository {
 
   Future updateBook(Book book) => dbController.updateBook(book);
 
+  Future<void> updateSeries(List<Book> books, {required bool alignAuthors}) =>
+      dbController.updateSeries(books, alignAuthors: alignAuthors);
+
   Future<void> updateStatuses(List<Book> books) =>
       dbController.updateStatuses(books);
 

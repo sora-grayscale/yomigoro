@@ -65,6 +65,47 @@ void main() {
     expect(await db.query('booksTable'), before);
   });
 
+  test('series updates preserve reading progress, volume and unrelated edits',
+      () async {
+    await db.execute('ALTER TABLE booksTable ADD COLUMN series_name TEXT');
+    await db.execute(
+        'ALTER TABLE booksTable ADD COLUMN series_volume REAL DEFAULT 2.5');
+    await db.execute('ALTER TABLE booksTable ADD COLUMN date_modified TEXT');
+    final books = [
+      for (final id in [1, 2, 3])
+        Book(
+            id: id,
+            title: '巻$id',
+            author: '山田',
+            seriesName: '新シリーズ',
+            status: BookStatus.forLater,
+            readings: [],
+            dateAdded: DateTime(2025),
+            dateModified: DateTime(2026))
+    ];
+    await controller.updateSeries(books, alignAuthors: false);
+    final before = await db.query('booksTable', orderBy: 'id');
+    expect(before.map((r) => r['series_name']), ['新シリーズ', '新シリーズ', null, null]);
+    expect(before.map((r) => r['author']), ['山田', '林', '林', '林']);
+    expect(before[1]['author_reading'], 'ハヤシ');
+    expect(before[1]['date_modified'], DateTime(2026).toIso8601String());
+    await controller.updateSeries(books, alignAuthors: true);
+    final after = await db.query('booksTable', orderBy: 'id');
+    expect(after.map((r) => r['author']), ['山田', '山田', '林', '林']);
+    expect(after.map((r) => r['author_reading']), ['ヤマダ', null, 'ハヤシ', 'ハヤシ']);
+    expect(after.map((r) => r['current_page']), [42, 10, 18, 21]);
+    expect(after[1]['series_volume'], 2.5);
+    expect(after[1]['publisher'], '乙');
+    await db.execute("""CREATE TRIGGER fail_series BEFORE UPDATE ON booksTable
+      WHEN old.id = 2 BEGIN SELECT RAISE(ABORT,'test'); END""");
+    await expectLater(
+        controller.updateSeries(
+            [for (final b in books) b.copyWith(seriesName: '変更')],
+            alignAuthors: false),
+        throwsA(isA<DatabaseException>()));
+    expect(await db.query('booksTable', orderBy: 'id'), after);
+  });
+
   test('late metadata respects edits, undo and the exact edition', () async {
     final saved = Book(
         id: 10,

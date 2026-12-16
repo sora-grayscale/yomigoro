@@ -141,6 +141,7 @@ class SeriesScreen extends StatelessWidget {
     final name = await showDialog<String>(
       context: context,
       builder: (context) => SeriesNameDialog(
+        count: books.length,
         title: LocaleKeys.rename_series.tr(),
         initialName: title,
         suggestions: seriesNames(library),
@@ -162,8 +163,15 @@ class SeriesScreen extends StatelessWidget {
       author: author,
       now: DateTime.now(),
     );
-    for (final book in renamed) {
-      await bookCubit.updateBook(book);
+    try {
+      await bookCubit.updateSeries(renamed, alignAuthors: author != null);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(LocaleKeys.internal_error.tr())),
+        );
+      }
+      return;
     }
 
     // the screen is of the old series key

@@ -404,6 +404,14 @@ class BookCubit extends Cubit {
     getAllBooks();
   }
 
+  Future<void> updateSeries(List<Book> books,
+      {required bool alignAuthors}) async {
+    if (books.isEmpty) return;
+    await repository.updateSeries(books, alignAuthors: alignAuthors);
+    await getAllBooksByStatus();
+    await getAllBooks();
+  }
+
   Future<void> updateMetadata(
       Set<int> ids, BulkEditOption field, String value) async {
     if (ids.isEmpty) return;

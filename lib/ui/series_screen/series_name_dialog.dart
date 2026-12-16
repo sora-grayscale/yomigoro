@@ -28,11 +28,13 @@ Future<bool?> confirmAlignAuthors(BuildContext context, String author) {
 class SeriesNameDialog extends StatefulWidget {
   const SeriesNameDialog({
     super.key,
+    required this.count,
     required this.title,
     required this.initialName,
     required this.suggestions,
   });
 
+  final int count;
   final String title;
   final String initialName;
   final List<String> suggestions;
@@ -47,9 +49,11 @@ class _SeriesNameDialogState extends State<SeriesNameDialog> {
   @override
   Widget build(BuildContext context) {
     final name = _name.trim();
+    final count = LocaleKeys.series_books_count.tr(args: ['${widget.count}']);
 
     return AlertDialog(
-      title: Text(widget.title),
+      scrollable: true,
+      title: Text('${widget.title} · $count'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -215,6 +215,7 @@ class MultiSelectFAB extends StatelessWidget {
     final name = await showDialog<String>(
       context: context,
       builder: (context) => SeriesNameDialog(
+        count: books.length,
         title: LocaleKeys.group_into_series.tr(),
         initialName: suggestedSeriesName(books),
         suggestions: seriesNames(library),
@@ -236,8 +237,15 @@ class MultiSelectFAB extends StatelessWidget {
       author: author,
       now: DateTime.now(),
     );
-    for (final book in grouped) {
-      await bookCubit.updateBook(book);
+    try {
+      await bookCubit.updateSeries(grouped, alignAuthors: author != null);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(LocaleKeys.internal_error.tr())),
+        );
+      }
+      return;
     }
     if (!context.mounted) return;
 

@@ -482,6 +482,34 @@ class DatabaseController {
     await batch.commit(noResult: true);
   }
 
+  /// Save the series edits together. Keep the volume, progress and any
+  /// metadata downloaded while the dialog was open.
+  Future<void> updateSeries(List<Book> books,
+      {required bool alignAuthors}) async {
+    if (books.isEmpty) return;
+    final db = await dbClient.db;
+    final batch = db.batch();
+    for (final book in books) {
+      final name = book.seriesName?.trim();
+      if (book.id == null || name == null || name.isEmpty) {
+        throw ArgumentError('A saved book and a series name are required');
+      }
+      final modified = book.dateModified.toIso8601String();
+      if (alignAuthors) {
+        batch.rawUpdate(
+            'UPDATE booksTable SET series_name = ?, date_modified = ?, '
+            'author_reading = CASE WHEN author IS ? THEN author_reading ELSE NULL END, '
+            'author = ? WHERE id = ? AND deleted = 0',
+            [name, modified, book.author, book.author, book.id]);
+      } else {
+        batch.update(
+            'booksTable', {'series_name': name, 'date_modified': modified},
+            where: 'id = ? AND deleted = 0', whereArgs: [book.id]);
+      }
+    }
+    await batch.commit(noResult: true);
+  }
+
   // Only change the selected field. A cover or page saved while the sheet
   // was open must survive. Preserve readings for unchanged authors.
   Future<void> updateMetadata(
