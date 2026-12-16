@@ -23,6 +23,7 @@ import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/books_screen/widgets/filters.dart';
+import 'package:openreads/ui/books_screen/widgets/current_read.dart';
 import 'package:openreads/ui/books_screen/widgets/widgets.dart';
 
 class BooksScreen extends StatefulWidget {
@@ -829,6 +830,7 @@ class _BooksScreenState extends State<BooksScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(height: MediaQuery.of(context).padding.top),
+            const CurrentRead(),
             // tabs, as they switch the list; chips are for filters
             TabBar(
               controller: _tabController,

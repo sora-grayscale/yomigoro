@@ -4,7 +4,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/helpers.dart';
@@ -27,6 +26,7 @@ class BookCardList extends StatelessWidget {
   const BookCardList({
     super.key,
     required this.book,
+    this.showProgress = true,
     required this.onPressed,
     required this.heroTag,
     required this.addBottomPadding,
@@ -36,6 +36,7 @@ class BookCardList extends StatelessWidget {
   });
 
   final Book book;
+  final bool showProgress;
   final String heroTag;
   final bool addBottomPadding;
   final Function() onPressed;
@@ -378,8 +379,8 @@ class BookCardList extends StatelessWidget {
               book.favourite
                   ? Padding(
                       padding: const EdgeInsets.only(left: 10),
-                      child: FaIcon(
-                        FontAwesomeIcons.solidHeart,
+                      child: Icon(
+                        Icons.favorite_rounded,
                         size: 15,
                         color: Theme.of(context).colorScheme.primary,
                       ),
@@ -427,7 +428,7 @@ class BookCardList extends StatelessWidget {
                       ),
                 )
               : const SizedBox(),
-          _buildProgress(context),
+          if (showProgress) _buildProgress(context),
           const SizedBox(height: 5),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -449,12 +450,12 @@ class BookCardList extends StatelessWidget {
     return BlocBuilder<DisplayCubit, DisplayState>(builder: (context, state) {
       if (!state.bookFormatOnList) return const SizedBox();
 
-      return FaIcon(
+      return Icon(
         book.bookFormat == BookFormat.audiobook
-            ? FontAwesomeIcons.headphones
+            ? Icons.headphones_rounded
             : book.bookFormat == BookFormat.ebook
-                ? FontAwesomeIcons.tabletScreenButton
-                : FontAwesomeIcons.bookOpen,
+                ? Icons.tablet_android_rounded
+                : Icons.menu_book_rounded,
         size: 15,
         color: Theme.of(context).colorScheme.primary,
       );
@@ -467,7 +468,7 @@ class BookCardList extends StatelessWidget {
 
     return SizedBox(
       width: (coverFile != null) ? coverWidth : 0,
-      height: coverHeight,
+      height: coverFile == null ? 0 : coverHeight,
       child: (coverFile != null)
           ? Hero(
               tag: heroTag,
@@ -516,8 +517,8 @@ class BookCardList extends StatelessWidget {
             itemSize: 18,
             ignoreGestures: true,
             itemPadding: const EdgeInsets.only(right: 3),
-            itemBuilder: (context, _) => FaIcon(
-              FontAwesomeIcons.solidStar,
+            itemBuilder: (context, _) => Icon(
+              Icons.star_rounded,
               color: Theme.of(context).colorScheme.primary,
             ),
             onRatingUpdate: (_) {},
@@ -529,8 +530,8 @@ class BookCardList extends StatelessWidget {
                 (book.rating == null) ? '0' : '${(book.rating! / 10)}',
               ),
               const SizedBox(width: 5),
-              FaIcon(
-                FontAwesomeIcons.solidStar,
+              Icon(
+                Icons.star_rounded,
                 color: Theme.of(context).colorScheme.primary,
                 size: 14,
               ),

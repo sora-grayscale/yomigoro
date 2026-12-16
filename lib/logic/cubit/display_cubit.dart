@@ -29,6 +29,10 @@ class DisplayCubit extends HydratedCubit<DisplayState> {
     emit(state.copyWith(showNumberOfBooks: value));
   }
 
+  void setShowCurrentRead(bool value) {
+    emit(state.copyWith(showCurrentRead: value));
+  }
+
   void setGridSize(int value) {
     emit(state.copyWith(gridSize: value));
   }
@@ -45,6 +49,7 @@ class DisplayState extends Equatable {
   final DisplayType type;
   final bool bookFormatOnList;
   final bool showNumberOfBooks;
+  final bool showCurrentRead;
   final bool sortAttributesOnList;
   final bool showTitleOverCover;
   final bool tagsOnList;
@@ -54,6 +59,7 @@ class DisplayState extends Equatable {
     required this.type,
     required this.bookFormatOnList,
     required this.showNumberOfBooks,
+    this.showCurrentRead = true,
     required this.sortAttributesOnList,
     required this.showTitleOverCover,
     required this.tagsOnList,
@@ -76,6 +82,7 @@ class DisplayState extends Equatable {
     DisplayType? type,
     bool? bookFormatOnList,
     bool? showNumberOfBooks,
+    bool? showCurrentRead,
     bool? sortAttributesOnList,
     bool? showTitleOverCover,
     bool? tagsOnList,
@@ -85,6 +92,7 @@ class DisplayState extends Equatable {
       type: type ?? this.type,
       bookFormatOnList: bookFormatOnList ?? this.bookFormatOnList,
       showNumberOfBooks: showNumberOfBooks ?? this.showNumberOfBooks,
+      showCurrentRead: showCurrentRead ?? this.showCurrentRead,
       sortAttributesOnList: sortAttributesOnList ?? this.sortAttributesOnList,
       showTitleOverCover: showTitleOverCover ?? this.showTitleOverCover,
       tagsOnList: tagsOnList ?? this.tagsOnList,
@@ -96,6 +104,7 @@ class DisplayState extends Equatable {
         'display_state': _displayTypeToString(type),
         'book_format_on_list': bookFormatOnList,
         'show_number_of_books': showNumberOfBooks,
+        'show_current_read': showCurrentRead,
         'sort_attributes_on_list': sortAttributesOnList,
         'show_title_over_cover': showTitleOverCover,
         'tags_on_list': tagsOnList,
@@ -121,6 +130,7 @@ class DisplayState extends Equatable {
       type: type,
       bookFormatOnList: bookFormatOnList,
       showNumberOfBooks: showNumberOfBooks,
+      showCurrentRead: json['show_current_read'] as bool? ?? true,
       sortAttributesOnList: sortAttributesOnList,
       showTitleOverCover: showTitleOverCover,
       tagsOnList: tagsOnList,
@@ -161,6 +171,7 @@ class DisplayState extends Equatable {
         type,
         bookFormatOnList,
         showNumberOfBooks,
+        showCurrentRead,
         sortAttributesOnList,
         showTitleOverCover,
         tagsOnList,

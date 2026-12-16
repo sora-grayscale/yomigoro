@@ -294,6 +294,7 @@
     "compact_list": "Compact list",
     "grid": "Grid",
     "detailed_grid": "Detailed grid",
+    "show_current_read": "Show the current book above the shelf",
     "show_number_of_books": "Show number of books on top of the list",
     "show_book_format": "Show book format",
     "show_sort_attributes": "Show sort attributes",

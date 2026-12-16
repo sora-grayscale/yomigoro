@@ -25,6 +25,10 @@ class ReadingLog {
   /// The log as it's saved, loaded with [load] and kept up to date
   static final entries = ValueNotifier<List<ReadingLogEntry>>(const []);
 
+  // Log rows have day precision. Break same-day ties during this session.
+  static int? _lastPageBookId;
+  static int? get lastPageBookId => _lastPageBookId;
+
   static Future<void> load() async {
     entries.value = await _repo.getReadingLog();
   }
@@ -47,7 +51,8 @@ class ReadingLog {
     if (id == null) return updated;
 
     await _repo.savePage(id, page, _today(now));
-    await bookCubit.refreshBook(id);
+    _lastPageBookId = id;
+    await bookCubit.refreshReadingPage(id);
     await load();
     return updated;
   }

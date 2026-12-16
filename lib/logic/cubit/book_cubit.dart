@@ -26,7 +26,7 @@ import 'package:openreads/core/helpers/shelf_search.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 
 class BookCubit extends Cubit {
-  final Repository repository = Repository();
+  final Repository repository;
 
   final BehaviorSubject<List<Book>> _booksFetcher =
       BehaviorSubject<List<Book>>();
@@ -80,7 +80,9 @@ class BookCubit extends Cubit {
 
   Stream<Book?> get book => _bookFetcher.stream;
 
-  BookCubit() : super(null) {
+  BookCubit({Repository? repository})
+      : repository = repository ?? Repository(),
+        super(null) {
     BookMemos.byBook.addListener(_memosChanged);
     _initLoad();
   }
@@ -305,6 +307,31 @@ class BookCubit extends Cubit {
     await refreshBook(id);
   }
 
+  // A page entry only changes one row. Use the actual saved book, never
+  // the copy that may be displayed as a series or in a filtered list.
+  Future<void> refreshReadingPage(int id) async {
+    final book = await getBook(id);
+    final all = allBooksNow;
+    final reading = _inProgressBooksFetcher.valueOrNull;
+    final allIndex = all?.indexWhere((b) => b.id == id) ?? -1;
+    final readingIndex = reading?.indexWhere((b) => b.id == id) ?? -1;
+    if (book == null ||
+        book.deleted ||
+        book.status != BookStatus.inProgress ||
+        all == null ||
+        reading == null ||
+        allIndex < 0 ||
+        readingIndex < 0 ||
+        all[allIndex].status != BookStatus.inProgress) {
+      await getAllBooksByStatus();
+      await getAllBooks();
+      return;
+    }
+    _inProgressBooksFetcher.add(List<Book>.of(reading)..[readingIndex] = book);
+    _booksFetcher.add(List<Book>.of(all)..[allIndex] = book);
+    if (_searchQuery.isNotEmpty) await getSearchBooks(_searchQuery);
+  }
+
   /// The book and the lists after the book was changed in the database
   Future<void> refreshBook(int id) async {
     await getBook(id);
@@ -420,53 +447,20 @@ class BookCubit extends Cubit {
     return years;
   }
 
-  List<String> _getTags(List<Book> books) {
-    final tags = List<String>.empty(growable: true);
+  List<String> _getTags(List<Book> books) => <String>{
+        for (final book in books)
+          if (book.tags != null) ...book.tags!.split('|||||'),
+      }.toList()
+        ..sort();
 
-    for (var book in books) {
-      if (book.tags != null) {
-        for (var tag in book.tags!.split('|||||')) {
-          if (!tags.contains(tag)) {
-            tags.add(tag);
-          }
-        }
-      }
-    }
+  List<String> _getAuthors(List<Book> books) =>
+      books.map((book) => book.author).toSet().toList()..sort();
 
-    tags.sort((a, b) => a.compareTo(b));
-
-    return tags;
-  }
-
-  List<String> _getAuthors(List<Book> books) {
-    final authors = List<String>.empty(growable: true);
-
-    for (var book in books) {
-      if (!authors.contains(book.author)) {
-        authors.add(book.author);
-      }
-    }
-
-    authors.sort((a, b) => a.compareTo(b));
-
-    return authors;
-  }
-
-  List<String> _getPublishers(List<Book> books) {
-    final publishers = List<String>.empty(growable: true);
-
-    for (var book in books) {
-      if (book.publisher != null &&
-          book.publisher!.isNotEmpty &&
-          !publishers.contains(book.publisher)) {
-        publishers.add(book.publisher!);
-      }
-    }
-
-    publishers.sort((a, b) => a.compareTo(b));
-
-    return publishers;
-  }
+  List<String> _getPublishers(List<Book> books) => <String>{
+        for (final book in books)
+          if (book.publisher?.isNotEmpty == true) book.publisher!,
+      }.toList()
+        ..sort();
 
   Future<bool> _checkIfCoverMigrationDone() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();

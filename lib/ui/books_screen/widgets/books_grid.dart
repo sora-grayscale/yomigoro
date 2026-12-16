@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
+import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/core/helpers/series_grouping.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
@@ -58,7 +59,7 @@ class BooksGrid extends StatefulWidget {
 
 class _BooksGridState extends State<BooksGrid>
     with AutomaticKeepAliveClientMixin {
-  _onPressed(int index, bool multiSelectMode, String heroTag) {
+  void _onPressed(int index, bool multiSelectMode, String heroTag) {
     if (widget.books[index].id == null) return;
     if (_openSeries(index, multiSelectMode)) return;
 
@@ -77,7 +78,7 @@ class _BooksGridState extends State<BooksGrid>
     );
   }
 
-  onLongPressed(int index) {
+  void onLongPressed(int index) {
     if (widget.books[index].id == null) return;
     if (!widget.enableSelection) return;
     if (widget.seriesGroups?[widget.books[index].id] != null) return;
@@ -169,7 +170,7 @@ class _BooksGridState extends State<BooksGrid>
                 fit: StackFit.expand,
                 children: [
                   _buildCard(index, heroTag, multiSelectMode),
-                  _buildSeriesCount(index),
+                  _buildBadge(index),
                   _buildFormatBadge(index),
                   if (widget.books[index].pinned)
                     Positioned(
@@ -239,30 +240,42 @@ class _BooksGridState extends State<BooksGrid>
     );
   }
 
-  // the number of books of a series
-  Widget _buildSeriesCount(int index) {
+  // A representative volume cannot describe the progress of a series.
+  Widget _buildBadge(int index) {
     final group = widget.seriesGroups?[widget.books[index].id];
-    if (group == null) return const SizedBox();
+    final book = widget.books[index];
+    final progress =
+        book.status == BookStatus.inProgress ? readingProgress(book) : null;
+    if (group == null && progress == null) return const SizedBox();
 
     final colorScheme = Theme.of(context).colorScheme;
     return Positioned(
       top: 6,
       right: 6,
+      left: book.pinned ? 26 : 6,
       child: IgnorePointer(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            color: colorScheme.primary,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            '${group.books.length}',
-            style: TextStyle(
-              color: colorScheme.onPrimary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
+        child: Align(
+            alignment: Alignment.topRight,
+            child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    group != null
+                        ? '${group.books.length}'
+                        : '${(progress! * 100).round()}%',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: colorScheme.onPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ))),
       ),
     );
   }

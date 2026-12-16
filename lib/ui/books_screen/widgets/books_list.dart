@@ -55,7 +55,7 @@ class BooksList extends StatefulWidget {
 
 class _BooksListState extends State<BooksList>
     with AutomaticKeepAliveClientMixin {
-  onPressed(int index, bool multiSelectMode, String heroTag) {
+  void onPressed(int index, bool multiSelectMode, String heroTag) {
     if (widget.books[index].id == null) return;
     if (_openSeries(index, multiSelectMode)) return;
 
@@ -74,7 +74,7 @@ class _BooksListState extends State<BooksList>
     );
   }
 
-  onLongPressed(int index) {
+  void onLongPressed(int index) {
     if (widget.books[index].id == null) return;
     if (!widget.enableSelection) return;
     if (widget.seriesGroups?[widget.books[index].id] != null) return;
@@ -181,6 +181,8 @@ class _BooksListState extends State<BooksList>
             if (state.type == DisplayType.compactList) {
               return BookCardListCompact(
                 book: widget.books[index],
+                showProgress:
+                    widget.seriesGroups?[widget.books[index].id] == null,
                 heroTag: heroTag,
                 cardColor: color,
                 addBottomPadding: (widget.books.length == index + 1),
@@ -190,6 +192,8 @@ class _BooksListState extends State<BooksList>
             } else if (state.type == DisplayType.list) {
               return BookCardList(
                 book: widget.books[index],
+                showProgress:
+                    widget.seriesGroups?[widget.books[index].id] == null,
                 heroTag: heroTag,
                 cardColor: color,
                 addBottomPadding: (widget.books.length == index + 1),

@@ -17,14 +17,22 @@ class DisplayTypeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FilterChip(
-      selectedColor: Theme.of(context).colorScheme.primaryContainer,
+    return ChoiceChip(
+      avatar: Icon(
+          const {
+            DisplayType.list: Icons.view_agenda_rounded,
+            DisplayType.compactList: Icons.view_list_rounded,
+            DisplayType.grid: Icons.grid_view_rounded,
+            DisplayType.detailedGrid: Icons.dashboard_rounded,
+          }[displayType],
+          size: 18),
+      selectedColor: Theme.of(context).colorScheme.secondaryContainer,
       selected: currentDisplayType == displayType,
       label: Text(
         displayText,
         style: TextStyle(
           color: currentDisplayType == displayType
-              ? Theme.of(context).colorScheme.onPrimaryContainer
+              ? Theme.of(context).colorScheme.onSecondaryContainer
               : null,
         ),
       ),

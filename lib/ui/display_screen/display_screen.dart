@@ -9,46 +9,6 @@ import 'package:openreads/ui/display_screen/widgets/widgets.dart';
 class DisplayScreen extends StatelessWidget {
   const DisplayScreen({super.key});
 
-  void _switchBookFormatDisplay(BuildContext context) {
-    final currentState = context.read<DisplayCubit>().state;
-
-    context.read<DisplayCubit>().setShowBookFormatOnList(
-          !currentState.bookFormatOnList,
-        );
-  }
-
-  void _switchSortAttributesOnList(BuildContext context) {
-    final currentState = context.read<DisplayCubit>().state;
-
-    context.read<DisplayCubit>().setShowSortAttributesOnList(
-          !currentState.sortAttributesOnList,
-        );
-  }
-
-  void _switchTagsOnList(BuildContext context) {
-    final currentState = context.read<DisplayCubit>().state;
-
-    context.read<DisplayCubit>().setShowTagsOnList(
-          !currentState.tagsOnList,
-        );
-  }
-
-  void _switchShowTitleOverCover(BuildContext context) {
-    final currentState = context.read<DisplayCubit>().state;
-
-    context.read<DisplayCubit>().setShowTitleOverCover(
-          !currentState.showTitleOverCover,
-        );
-  }
-
-  void _switchNumberOfBooksDisplay(BuildContext context) {
-    final currentState = context.read<DisplayCubit>().state;
-
-    context.read<DisplayCubit>().setShowNumberOfBooks(
-          !currentState.showNumberOfBooks,
-        );
-  }
-
   void _setGridSize(BuildContext context, double value) {
     context.read<DisplayCubit>().setGridSize(value.toInt());
   }
@@ -81,6 +41,8 @@ class DisplayScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildDisplayModeButtons(context, state),
+              _option(LocaleKeys.show_current_read.tr(), state.showCurrentRead,
+                  context.read<DisplayCubit>().setShowCurrentRead),
               _buildShowNumberOfBooks(context, state),
               _buildListOptions(context, state),
               _buildGridOptions(context, state),
@@ -114,117 +76,48 @@ class DisplayScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildShowNumberOfBooks(BuildContext context, DisplayState state) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        children: [
-          Switch.adaptive(
-            value: state.showNumberOfBooks,
-            onChanged: (value) {
-              _switchNumberOfBooksDisplay(context);
-            },
-          ),
-          const SizedBox(width: 10),
-          Text(
-            LocaleKeys.show_number_of_books.tr(),
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _option(String title, bool value, ValueChanged<bool> onChanged) =>
+      SwitchListTile.adaptive(
+        controlAffinity: ListTileControlAffinity.leading,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+        title: Text(title,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+        value: value,
+        onChanged: onChanged,
+      );
 
-  Widget _buildShowBookFormat(BuildContext context, DisplayState state) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        children: [
-          Switch.adaptive(
-            value: state.bookFormatOnList,
-            onChanged: (value) {
-              _switchBookFormatDisplay(context);
-            },
-          ),
-          const SizedBox(width: 10),
-          Text(
-            LocaleKeys.show_book_format.tr(),
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildShowNumberOfBooks(BuildContext context, DisplayState state) =>
+      _option(LocaleKeys.show_number_of_books.tr(), state.showNumberOfBooks,
+          context.read<DisplayCubit>().setShowNumberOfBooks);
 
-  Widget _buildShowSortAttributes(BuildContext context, DisplayState state) {
-    if (!_displayIsList(state)) return const SizedBox.shrink();
+  Widget _buildShowBookFormat(BuildContext context, DisplayState state) =>
+      _option(LocaleKeys.show_book_format.tr(), state.bookFormatOnList,
+          context.read<DisplayCubit>().setShowBookFormatOnList);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        children: [
-          Switch.adaptive(
-            value: state.sortAttributesOnList,
-            onChanged: (value) {
-              _switchSortAttributesOnList(context);
-            },
-          ),
-          const SizedBox(width: 10),
-          Text(
-            LocaleKeys.show_sort_attributes.tr(),
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildShowSortAttributes(BuildContext context, DisplayState state) =>
+      _displayIsList(state)
+          ? _option(
+              LocaleKeys.show_sort_attributes.tr(),
+              state.sortAttributesOnList,
+              context.read<DisplayCubit>().setShowSortAttributesOnList)
+          : const SizedBox.shrink();
 
-  Widget _buildShowTags(BuildContext context, DisplayState state) {
-    if (!_displayIsList(state)) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        children: [
-          Switch.adaptive(
-            value: state.tagsOnList,
-            onChanged: (value) {
-              _switchTagsOnList(context);
-            },
-          ),
-          const SizedBox(width: 10),
-          Text(
-            LocaleKeys.display_tags.tr(),
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildShowTags(BuildContext context, DisplayState state) =>
+      _displayIsList(state)
+          ? _option(LocaleKeys.display_tags.tr(), state.tagsOnList,
+              context.read<DisplayCubit>().setShowTagsOnList)
+          : const SizedBox.shrink();
 
   Widget _buildGridSize(BuildContext context, DisplayState state) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         children: [
-          Row(
-            children: [
-              Text(
-                LocaleKeys.grid_size.tr(),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Text(
-                ' (${state.gridSize})',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).colorScheme.onSurface.withAlpha(200),
-                ),
-              ),
-            ],
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text('${LocaleKeys.grid_size.tr()} (${state.gridSize})',
+                style:
+                    const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
           ),
           Slider.adaptive(
             value: state.gridSize.toDouble(),
@@ -241,30 +134,13 @@ class DisplayScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildShowTitleOverCover(BuildContext context, DisplayState state) {
-    if (!_displayIsDetailedGrid(state)) {
-      return const SizedBox.shrink();
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        children: [
-          Switch.adaptive(
-            value: state.showTitleOverCover,
-            onChanged: (value) {
-              _switchShowTitleOverCover(context);
-            },
-          ),
-          const SizedBox(width: 10),
-          Text(
-            LocaleKeys.show_title_over_cover.tr(),
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildShowTitleOverCover(BuildContext context, DisplayState state) =>
+      _displayIsDetailedGrid(state)
+          ? _option(
+              LocaleKeys.show_title_over_cover.tr(),
+              state.showTitleOverCover,
+              context.read<DisplayCubit>().setShowTitleOverCover)
+          : const SizedBox.shrink();
 
   Padding _buildDisplayModeButtons(BuildContext context, DisplayState state) {
     return Padding(
@@ -273,31 +149,28 @@ class DisplayScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(
+            spacing: 8,
             children: [
               DisplayTypeChip(
                 currentDisplayType: state.type,
                 displayText: LocaleKeys.list.tr(),
                 displayType: DisplayType.list,
               ),
-              const SizedBox(width: 10),
               DisplayTypeChip(
                 currentDisplayType: state.type,
                 displayText: LocaleKeys.compact_list.tr(),
                 displayType: DisplayType.compactList,
               ),
-              const SizedBox(width: 10),
               DisplayTypeChip(
                 currentDisplayType: state.type,
                 displayText: LocaleKeys.grid.tr(),
                 displayType: DisplayType.grid,
               ),
-              const SizedBox(width: 10),
               DisplayTypeChip(
                 currentDisplayType: state.type,
                 displayText: LocaleKeys.detailed_grid.tr(),
                 displayType: DisplayType.detailedGrid,
               ),
-              const SizedBox(width: 10),
             ],
           ),
           const Divider(),

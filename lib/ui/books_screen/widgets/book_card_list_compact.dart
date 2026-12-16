@@ -1,10 +1,13 @@
 import 'dart:io';
+
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
+import 'package:openreads/core/helpers/helpers.dart';
+import 'package:openreads/core/helpers/reading_stats.dart';
+import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/rating_type_bloc/rating_type_bloc.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/model/book.dart';
@@ -13,6 +16,7 @@ class BookCardListCompact extends StatelessWidget {
   const BookCardListCompact({
     super.key,
     required this.book,
+    this.showProgress = true,
     required this.onPressed,
     required this.heroTag,
     required this.addBottomPadding,
@@ -21,6 +25,7 @@ class BookCardListCompact extends StatelessWidget {
   });
 
   final Book book;
+  final bool showProgress;
   final String heroTag;
   final bool addBottomPadding;
   final Function() onPressed;
@@ -59,6 +64,7 @@ class BookCardListCompact extends StatelessWidget {
   }
 
   Expanded _buildDetails(BuildContext context) {
+    final progress = readingProgress(book);
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,8 +87,8 @@ class BookCardListCompact extends StatelessWidget {
               book.favourite
                   ? Padding(
                       padding: const EdgeInsets.only(left: 10),
-                      child: FaIcon(
-                        FontAwesomeIcons.solidHeart,
+                      child: Icon(
+                        Icons.favorite_rounded,
                         size: 14,
                         color: Theme.of(context).colorScheme.primary,
                       ),
@@ -120,9 +126,29 @@ class BookCardListCompact extends StatelessWidget {
             overflow: TextOverflow.clip,
             style: TextStyle(
               fontSize: 13,
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: 0.8),
             ),
           ),
+          if (showProgress &&
+              book.status == BookStatus.inProgress &&
+              book.currentPage != null)
+            if (progress != null)
+              Row(children: [
+                Expanded(
+                    child: LinearProgressIndicator(
+                        value: progress,
+                        borderRadius: BorderRadius.circular(6),
+                        semanticsLabel: LocaleKeys.reading_progress.tr())),
+                const SizedBox(width: 8),
+                Text('${(progress * 100).round()}%',
+                    style: Theme.of(context).textTheme.labelSmall),
+              ])
+            else
+              Text(LocaleKeys.page_at.tr(args: ['${book.currentPage}']),
+                  style: Theme.of(context).textTheme.bodySmall),
           (book.publisher != null || book.publicationYear != null)
               ? Text(
                   '${book.publisher ?? ''}${book.publisher != null && book.publicationYear != null ? ', ' : ''}${book.publicationYear ?? ''}',
@@ -133,7 +159,7 @@ class BookCardListCompact extends StatelessWidget {
                     color: Theme.of(context)
                         .colorScheme
                         .onSurface
-                        .withOpacity(0.6),
+                        .withValues(alpha: 0.6),
                     letterSpacing: 0.05,
                   ),
                 )
@@ -157,12 +183,12 @@ class BookCardListCompact extends StatelessWidget {
     return BlocBuilder<DisplayCubit, DisplayState>(builder: (context, state) {
       if (!state.bookFormatOnList) return const SizedBox();
 
-      return FaIcon(
+      return Icon(
         book.bookFormat == BookFormat.audiobook
-            ? FontAwesomeIcons.headphones
+            ? Icons.headphones_rounded
             : book.bookFormat == BookFormat.ebook
-                ? FontAwesomeIcons.tabletScreenButton
-                : FontAwesomeIcons.bookOpen,
+                ? Icons.tablet_android_rounded
+                : Icons.menu_book_rounded,
         size: 14,
         color: Theme.of(context).colorScheme.primary,
       );
@@ -175,7 +201,7 @@ class BookCardListCompact extends StatelessWidget {
 
     return SizedBox(
       width: (coverFile != null) ? coverWidth : 0,
-      height: coverHeight,
+      height: coverFile == null ? 0 : coverHeight,
       child: (coverFile != null)
           ? Hero(
               tag: heroTag,
@@ -224,8 +250,8 @@ class BookCardListCompact extends StatelessWidget {
             itemSize: 16,
             ignoreGestures: true,
             itemPadding: const EdgeInsets.only(right: 3),
-            itemBuilder: (context, _) => FaIcon(
-              FontAwesomeIcons.solidStar,
+            itemBuilder: (context, _) => Icon(
+              Icons.star_rounded,
               color: Theme.of(context).colorScheme.primary,
             ),
             onRatingUpdate: (_) {},
@@ -237,8 +263,8 @@ class BookCardListCompact extends StatelessWidget {
                 (book.rating == null) ? '0' : '${(book.rating! / 10)}',
               ),
               const SizedBox(width: 5),
-              FaIcon(
-                FontAwesomeIcons.solidStar,
+              Icon(
+                Icons.star_rounded,
                 color: Theme.of(context).colorScheme.primary,
                 size: 14,
               ),
