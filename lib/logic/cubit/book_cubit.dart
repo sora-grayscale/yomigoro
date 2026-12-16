@@ -25,6 +25,14 @@ import 'package:openreads/core/helpers/shelf_search.dart';
 
 import 'package:openreads/core/constants/enums/enums.dart';
 
+class SearchAddition {
+  const SearchAddition(this.book, this.covers, this.enrich);
+
+  final Book book;
+  final List<String> covers;
+  final Future<Book?> Function()? enrich;
+}
+
 class BookCubit extends Cubit {
   final Repository repository;
 
@@ -222,22 +230,83 @@ class BookCubit extends Cubit {
 
   Future<Book?> addSearchBook(
       Book book, List<String> covers, Future<Book?> Function()? enrich) async {
-    final library = allBooksNow ?? await allBooks.first;
-    if (findDuplicates(book, library.followedBy(_adding)).isNotEmpty) {
-      return null;
+    final saved = await addSearchBatch([SearchAddition(book, covers, enrich)]);
+    return saved.isEmpty ? null : saved.single;
+  }
+
+  Future<List<Book>> addSearchBatch(List<SearchAddition> candidates) async {
+    if (candidates.isEmpty) return [];
+    final status = candidates.first.book.status;
+    if (candidates.any((c) => c.book.status != status)) {
+      throw ArgumentError('Choose one shelf for the selection');
     }
-    _adding.add(book);
+    final library = allBooksNow ?? await allBooks.first;
+    final existing = library.followedBy(_adding);
+    final index = candidates.length > 1 ? NewBookIndex(existing) : null;
+    final accepted = candidates
+        .where((c) =>
+            index?.reserve(c.book) ?? findDuplicates(c.book, existing).isEmpty)
+        .toList();
+    if (accepted.isEmpty) return [];
+    final books = accepted.map((c) => c.book).toList();
+    _adding.addAll(books);
     try {
-      final id = await addBook(book, refreshBooks: false);
-      final saved = book.copyWith(id: id);
-      if (covers.isNotEmpty) unawaited(CoverFetcher.instance.fetch(id, covers));
-      unawaited(_refreshSearchAdd(book));
-      if (enrich != null) unawaited(_fillSearchDetails(saved, enrich));
+      final ids = books.length == 1
+          ? [await addBook(books.single, refreshBooks: false)]
+          : await repository.insertBooks(books);
+      final saved = [
+        for (var i = 0; i < ids.length; i++) books[i].copyWith(id: ids[i])
+      ];
+      unawaited(_refreshSearchAdd(books));
+      for (var i = 0; i < saved.length; i++) {
+        _searchQueue[saved[i]] = accepted[i];
+      }
+      while (_activeWorkers < 3 && _searchQueue.isNotEmpty) {
+        unawaited(_completeSearchBooks());
+      }
       return saved;
     } catch (_) {
-      _adding.remove(book);
+      _adding.removeWhere(books.contains);
       rethrow;
     }
+  }
+
+  // Share the download limit across consecutive searches. The exact saved
+  // objects are also held by Undo, so pending work can be dropped safely.
+  final _searchQueue = <Book, SearchAddition>{};
+  int _activeWorkers = 0;
+
+  Future<void> _completeSearchBooks() async {
+    _activeWorkers++;
+    try {
+      while (_searchQueue.isNotEmpty) {
+        final book = _searchQueue.keys.first;
+        final job = _searchQueue.remove(book)!;
+        final enrich = job.enrich;
+        try {
+          await Future.wait<void>([
+            if (job.covers.isNotEmpty)
+              CoverFetcher.instance
+                  .fetch(book.id!, job.covers)
+                  .then<void>((_) {}),
+            if (enrich != null) _fillSearchDetails(book, enrich),
+          ]);
+        } catch (_) {
+          // A missing cover must not stop the rest of the queue.
+        }
+      }
+    } finally {
+      _activeWorkers--;
+    }
+  }
+
+  Future<bool> undoSearchBatch(List<Book> saved) async {
+    if (!await repository.undoSearchBatch(saved)) return false;
+    for (final book in saved) {
+      _searchQueue.remove(book);
+    }
+    await refreshAllBooks();
+    return true;
   }
 
   Future<void> _refreshSearchShelf(BookStatus status) async {
@@ -247,11 +316,11 @@ class BookCubit extends Cubit {
     ]);
   }
 
-  Future<void> _refreshSearchAdd(Book book) async {
+  Future<void> _refreshSearchAdd(List<Book> books) async {
     try {
-      await _refreshSearchShelf(book.status);
+      await _refreshSearchShelf(books.first.status);
     } finally {
-      _adding.remove(book);
+      _adding.removeWhere(books.contains);
     }
   }
 
@@ -270,6 +339,7 @@ class BookCubit extends Cubit {
 
   Future<bool> undoSearchAdd(Book saved) async {
     if (!await repository.undoSearchAdd(saved)) return false;
+    _searchQueue.remove(saved);
     await refreshAllBooks();
     return true;
   }

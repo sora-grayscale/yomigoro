@@ -130,6 +130,26 @@ void main() {
     expect(await controller.fillSearchDetails(saved, details), isFalse);
   });
 
+  test('batch undo keeps every book if one was edited', () async {
+    final books = [
+      for (final id in [1, 2])
+        Book.empty(status: BookStatus.read)
+            .copyWith(id: id, isbn: 'isbn$id', title: '第$id巻')
+    ];
+    await db.execute('DROP TABLE booksTable');
+    final columns =
+        books.first.toJSON().keys.where((key) => key != 'id').join(',');
+    await db
+        .execute('CREATE TABLE booksTable (id INTEGER PRIMARY KEY, $columns)');
+    await controller.createBooks(books);
+    await db.update('booksTable', {'current_page': 5}, where: 'id=2');
+    expect(await controller.undoSearchBatch(books), isFalse);
+    expect((await db.query('booksTable')).map((r) => r['deleted']), [0, 0]);
+    await db.update('booksTable', {'current_page': null}, where: 'id=2');
+    expect(await controller.undoSearchBatch(books), isTrue);
+    expect((await db.query('booksTable')).map((r) => r['deleted']), [1, 1]);
+  });
+
   test('batch insert returns the IDs in input order for cover assignment',
       () async {
     final books = [

@@ -7,6 +7,8 @@ import 'package:openreads/model/book_memo.dart';
 import 'package:openreads/model/reading_log_entry.dart';
 import 'package:sqflite/sqflite.dart';
 
+class _SearchAddChanged implements Exception {}
+
 class DatabaseController {
   final dbClient = DatabaseProvider.dbProvider;
 
@@ -144,19 +146,32 @@ class DatabaseController {
     return count == 1;
   }
 
-  Future<bool> undoSearchAdd(Book saved) async {
+  Future<bool> undoSearchAdd(Book saved) => undoSearchBatch([saved]);
+
+  // Roll back the entire undo if even one book has since been edited.
+  Future<bool> undoSearchBatch(List<Book> books) async {
+    if (books.isEmpty) return false;
     final db = await dbClient.db;
-    final count = await db.update('booksTable', {'deleted': 1},
-        where: 'id = ? AND isbn = ? AND deleted = 0 AND date_added = ? '
-            'AND date_modified = ? AND status = ? AND current_page IS NULL',
-        whereArgs: [
-          saved.id,
-          saved.isbn,
-          saved.dateAdded.toIso8601String(),
-          saved.dateModified.toIso8601String(),
-          saved.status.value
-        ]);
-    return count == 1;
+    try {
+      await db.transaction((txn) async {
+        for (final saved in books) {
+          final count = await txn.update('booksTable', {'deleted': 1},
+              where: 'id = ? AND isbn = ? AND deleted = 0 AND date_added = ? '
+                  'AND date_modified = ? AND status = ? AND current_page IS NULL',
+              whereArgs: [
+                saved.id,
+                saved.isbn,
+                saved.dateAdded.toIso8601String(),
+                saved.dateModified.toIso8601String(),
+                saved.status.value
+              ]);
+          if (count != 1) throw _SearchAddChanged();
+        }
+      });
+      return true;
+    } on _SearchAddChanged {
+      return false;
+    }
   }
 
   Future<int> updateBook(Book book) async {

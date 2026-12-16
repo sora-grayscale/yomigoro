@@ -47,3 +47,35 @@ String? _isbnKey(String? isbn) {
 
   return normalizeISBN(text) ?? text.replaceAll(RegExp(r'[\s-]'), '');
 }
+
+/// The same ISBN and volume rules as findDuplicates, indexed for a batch
+/// of new books. Skipped editions must not reserve a different volume.
+class NewBookIndex {
+  NewBookIndex(Iterable<Book> library) {
+    for (final book in library) {
+      _record(book);
+    }
+  }
+
+  final _isbns = <String>{};
+  final _volumes = <String, Set<double>>{};
+
+  void _record(Book book) {
+    final key = _isbnKey(book.isbn);
+    if (key != null) _isbns.add(key);
+    final info = book.seriesInfo;
+    if (info.seriesKey != null && info.volume != null) {
+      (_volumes[info.seriesKey!] ??= <double>{}).add(info.volume!);
+    }
+  }
+
+  bool reserve(Book book) {
+    final info = book.seriesInfo;
+    if (_isbns.contains(_isbnKey(book.isbn)) ||
+        _volumes[info.seriesKey]?.contains(info.volume) == true) {
+      return false;
+    }
+    _record(book);
+    return true;
+  }
+}

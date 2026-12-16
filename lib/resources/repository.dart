@@ -28,6 +28,9 @@ class Repository {
   Future<bool> fillSearchDetails(Book saved, Book enriched) =>
       dbController.fillSearchDetails(saved, enriched);
 
+  Future<bool> undoSearchBatch(List<Book> saved) =>
+      dbController.undoSearchBatch(saved);
+
   Future<bool> undoSearchAdd(Book saved) => dbController.undoSearchAdd(saved);
 
   Future updateBook(Book book) => dbController.updateBook(book);
