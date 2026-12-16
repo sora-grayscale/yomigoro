@@ -20,14 +20,17 @@ const (
 )
 
 type Book struct {
-	ID       int    `json:"id"`
-	Title    string `json:"title"`
-	Subtitle string `json:"subtitle,omitempty"`
-	Author   string `json:"author"`
-	Status   int    `json:"status"`
-	Page     int    `json:"current_page,omitempty"`
-	Pages    int    `json:"pages,omitempty"`
-	Wanted   bool   `json:"wanted,omitempty"`
+	ID            int    `json:"id"`
+	Title         string `json:"title"`
+	Subtitle      string `json:"subtitle,omitempty"`
+	Author        string `json:"author"`
+	TitleReading  string `json:"title_reading,omitempty"`
+	AuthorReading string `json:"author_reading,omitempty"`
+	ISBN          string `json:"isbn,omitempty"`
+	Status        int    `json:"status"`
+	Page          int    `json:"current_page,omitempty"`
+	Pages         int    `json:"pages,omitempty"`
+	Wanted        bool   `json:"wanted,omitempty"`
 }
 
 func content(f *zip.File, limit int64) ([]byte, error) {
@@ -89,15 +92,18 @@ func readBooks(index []byte, records *[][]byte) ([]Book, error) {
 	dec := json.NewDecoder(bytes.NewReader(index))
 	for {
 		var row struct {
-			Title    *string `json:"title"`
-			Author   *string `json:"author"`
-			Status   *int    `json:"status"`
-			Subtitle string  `json:"subtitle"`
-			Page     int     `json:"current_page"`
-			Pages    int     `json:"pages"`
-			ID       *int    `json:"id"`
-			Deleted  int     `json:"deleted"`
-			Tags     string  `json:"tags"`
+			Title         *string `json:"title"`
+			Author        *string `json:"author"`
+			TitleReading  string  `json:"title_reading"`
+			AuthorReading string  `json:"author_reading"`
+			ISBN          string  `json:"isbn"`
+			Status        *int    `json:"status"`
+			Subtitle      string  `json:"subtitle"`
+			Page          int     `json:"current_page"`
+			Pages         int     `json:"pages"`
+			ID            *int    `json:"id"`
+			Deleted       int     `json:"deleted"`
+			Tags          string  `json:"tags"`
 		}
 		if err := dec.Decode(&row); err != nil {
 			return nil, err
@@ -117,6 +123,7 @@ func readBooks(index []byte, records *[][]byte) ([]Book, error) {
 			books = append(books, Book{
 				ID: *row.ID, Title: *row.Title, Author: *row.Author, Status: *row.Status, Subtitle: row.Subtitle,
 				Page: row.Page, Pages: row.Pages, Wanted: wanted,
+				TitleReading: row.TitleReading, AuthorReading: row.AuthorReading, ISBN: row.ISBN,
 			})
 		}
 		rest := bytes.TrimSpace(index[dec.InputOffset():])

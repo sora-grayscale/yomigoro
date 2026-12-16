@@ -40,7 +40,7 @@ flutter test --dart-define=WEB_V5_SAMPLE=/path/to/sample.backup test/ui/web_back
 
 ## 本棚検索の共通テスト
 
-[検索例](../core/testdata/shelf_search.json)はモバイルとWebの双方で実行する。著者と書名の複数語検索、かな、全角文字、旧字体、書名優先の順序を確認する。Webの検索対象は書名・副題・著者。モバイルには別途、読み仮名・ISBN・メモなどの検索がある。外部APIへの書誌検索はこのテストの対象に含めない。
+[検索例](../core/testdata/shelf_search.json)はモバイルとWebの双方で実行する。著者と書名の複数語検索、かな、全角文字、旧字体、書名優先の順序を確認する。Webの検索対象は書名・副題・著者、バックアップ内の書名と著者の読み仮名、ISBN。モバイルではさらにメモや出版社なども検索できる。外部APIへの書誌検索はこのテストの対象に含めない。
 
 ```sh
 node shelfweb/search_test.mjs

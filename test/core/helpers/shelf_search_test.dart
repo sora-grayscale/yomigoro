@@ -40,7 +40,11 @@ void main() {
         jsonDecode(File('core/testdata/shelf_search.json').readAsStringSync());
     final shelf = <Book>[
       for (final row in data['books'])
-        _book(row['title'], author: row['author']),
+        _book(row['title'],
+            author: row['author'],
+            titleReading: row['title_reading'],
+            authorReading: row['author_reading'],
+            isbn: row['isbn']),
     ];
     for (final row in data['cases']) {
       expect(_titles(searchShelf(shelf, row[0])), row[1], reason: row[0]);

@@ -50,3 +50,11 @@ func TestReject(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalogSearchFields(t *testing.T) {
+	const raw = `{"id":1,"title":"本","title_reading":"ホン","author":"作家","author_reading":"サッカ","isbn":"4101001545","status":2}`
+	books, err := Read(fixture(t, "5", raw))
+	if err != nil || len(books) != 1 || books[0].TitleReading != "ホン" || books[0].AuthorReading != "サッカ" || books[0].ISBN != "4101001545" {
+		t.Fatal(books, err)
+	}
+}
