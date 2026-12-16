@@ -1,0 +1,29 @@
+* {box-sizing:border-box}
+body {margin:auto;padding:18px 18px 48px;max-width:680px;background:#f9f7f0;color:#20373b;font:16px/1.65 system-ui,sans-serif}
+header,li,nav {display:flex;align-items:center;gap:10px}
+header {font-size:19px;font-weight:bold;letter-spacing:.06em}
+img {border-radius:10px}
+small {font:600 13px system-ui;color:#426961}
+header small {margin-left:auto;border:1px solid #bccdc3;border-radius:20px;padding:4px 10px}
+h1 {font-size:29px;margin:24px 0 12px;line-height:1.45}
+#intro h1 {margin-top:12vh;font:700 clamp(32px,7vw,48px)/1.4 serif;letter-spacing:.04em}
+p {color:#516563;font-size:14px}
+#intro p {font-size:16px;margin-bottom:32px}
+button,a,input {font:inherit;font-weight:600;cursor:pointer;border:none;background:#dfede6;color:#195a51;border-radius:12px;padding:11px;width:100%;text-align:center;display:block;margin-top:8px}
+[hidden] {display:none!important}
+input {background:white;border:1px solid #d8dfd8;cursor:text;text-align:left;font-weight:400;padding-left:16px}
+#pick,[aria-pressed=true] {background:#136355;color:white}
+button:disabled {opacity:.55}
+#forget {background:transparent;color:#9a4839}
+details {background:#efeee5;border-radius:16px;padding:12px 16px;font-size:14px}
+summary {cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+nav {flex-wrap:wrap;gap:5px;margin:12px 0 18px}
+nav button {font-size:14px;width:auto;margin:0;padding:10px 9px;border-radius:24px}
+ul {padding:0}
+li {gap:14px;border-bottom:1px solid #dfe1d7;padding:17px 0}
+li:before {content:'';width:6px;border-radius:4px;align-self:stretch;background:#ce9963;flex:none}
+li:nth-child(3n+2):before {background:#62a18e}
+li:nth-child(3n):before {background:#758ba0}
+li div {flex:1;overflow-wrap:anywhere}
+li span {display:block;font-size:14px;color:#536462}
+progress {width:100%;height:7px;accent-color:#136355}

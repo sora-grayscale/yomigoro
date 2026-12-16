@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f9f7f0">
+<title>よみごろ ｜ 本棚</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon.png">
+<link rel="stylesheet" href="./style.css">
+<script defer src="./app.js"></script>
+<header><img src="./icon.png" alt="" width="36" height="36">よみごろ<small>閲覧版</small></header>
+<main>
+<section id="intro">
+<h1>いつもの本棚を、<br>手のひらに。</h1>
+<p>よみごろのバックアップを選ぶと、<br>この端末だけで本棚を検索できます。</p>
+</section>
+<section id="shelf" hidden>
+<h1>本棚 <small id="count" aria-live="polite"></small></h1>
+<input id="query" type="search" placeholder="タイトル・著者で検索" aria-label="タイトル・著者で検索">
+<nav aria-label="読書状況"></nav>
+</section>
+<details open>
+<summary id="source">バックアップを開く</summary>
+<p>現行形式（v5）の .backup ファイル、32 MiB まで。ファイルは送信されません。</p>
+<input type="file" id="file" hidden>
+<button id="pick">ファイルを選ぶ</button>
+<div id="actions" hidden>
+<button id="save">この端末に保存</button>
+<a download="Yomigoro.backup" id="download">元のファイルを書き出す</a>
+</div>
+<button hidden id="previous">前回の本棚を開く</button>
+<button hidden id="forget">端末の保存分をすべて削除</button>
+<p>サイトデータを消すと保存した本棚も消えます。元のファイルは「ファイル」アプリや別の端末にも保管してください。</p>
+</details>
+<p role="status" id="message"></p>
+<ul></ul>
+<button id="more" hidden>続きを表示</button>
+</main>
+</html>
