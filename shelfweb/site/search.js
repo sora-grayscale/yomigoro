@@ -24,7 +24,7 @@ function checkDigit(prefix) {
 }
 
 // Keep the catalog value intact. Compare equivalent valid 10/13 digit editions.
-function isbn13(value) {
+export function isbn13(value) {
   if (!value) return ''
   const digits = value.normalize('NFKC').replace(/[\s‐-―−ー-]/gu,'').toUpperCase()
   if (/^97[89]\d{10}$/.test(digits)) {

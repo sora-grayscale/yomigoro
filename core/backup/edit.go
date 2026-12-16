@@ -11,6 +11,7 @@ import (
 
 // A nil ID adds a book. A non-nil ID changes reading progress or marks the book as read.
 type Change struct {
+	ISBN   string `json:"isbn,omitempty"`
 	ID     *int   `json:"id"`
 	Title  string `json:"title"`
 	Author string `json:"author"`
@@ -195,6 +196,12 @@ func Edit(data []byte, c Change) ([]byte, error) {
 		book.set("id", id)
 		book.set("title", strings.TrimSpace(c.Title))
 		book.set("author", strings.TrimSpace(c.Author))
+		if c.ISBN != "" {
+			if !validISBN13(c.ISBN) {
+				return nil, invalid
+			}
+			book.set("isbn", c.ISBN)
+		}
 		book.set("status", 2)
 		book.set("date_added", now)
 		if c.Pages > 0 {
@@ -271,4 +278,18 @@ func Edit(data []byte, c Change) ([]byte, error) {
 		return nil, invalid
 	}
 	return buf.Bytes(), nil
+}
+
+func validISBN13(s string) bool {
+	if len(s) != 13 || (!strings.HasPrefix(s, "978") && !strings.HasPrefix(s, "979")) {
+		return false
+	}
+	sum := 0
+	for i, digit := range s {
+		if digit < '0' || digit > '9' {
+			return false
+		}
+		sum += int(digit-'0') * (1 + 2*(i%2))
+	}
+	return sum%10 == 0
 }

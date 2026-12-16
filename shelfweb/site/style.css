@@ -48,3 +48,9 @@ ol li {margin-bottom:10px}
 #closeGuide {position:sticky;bottom:0}
 #offline {font-size:12px;text-align:center}
 #message {overflow-wrap:anywhere}
+#privacy,#edition {font-size:13px;margin:6px 0 14px}
+#catalog .line {position:sticky;top:-22px;background:#f9f7f0;padding-bottom:6px}
+#catalog .line button {margin:0}
+#matches button {text-align:left;overflow-wrap:anywhere}
+#matches span {display:block;font-size:14px;font-weight:400;margin-top:4px}
+#backupStatus {margin:6px 0;font-size:13px;text-align:center}

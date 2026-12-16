@@ -146,3 +146,21 @@ func TestFinishHistory(t *testing.T) {
 		t.Fatal(book, err)
 	}
 }
+
+func TestCatalogISBN(t *testing.T) {
+	c := Change{Title: "銀河鉄道の夜", ISBN: "9784062157407", Day: "2026-12-16", Finish: "undated"}
+	data, err := Edit(nil, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	books, err := Read(data)
+	if err != nil || len(books) != 1 || books[0].ISBN != c.ISBN {
+		t.Fatal(books, err)
+	}
+	for _, bad := range []string{"9784062157400", "978406215740x", "0000000000000", "123"} {
+		c.ISBN = bad
+		if _, err := Edit(nil, c); err == nil {
+			t.Fatal(bad)
+		}
+	}
+}

@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 out=build/site
 mkdir -p "$out"
 # Never deploy stray files from a previous build or a local test.
-sources="_headers app.js index.html manifest.webmanifest reader.js search.js style.css sw.js"
+sources="_headers app.js catalog.js index.html manifest.webmanifest reader.js search.js style.css sw.js"
 allowed="$sources icon.png wasm_exec.js license.txt go-license.txt reader.wasm"
 if [ -L "$out" ]; then exit 1; fi
 for file in "$out"/* "$out"/.[!.]* "$out"/..?*; do

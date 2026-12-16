@@ -1,7 +1,8 @@
+import {lookup} from './catalog.js'
 import {indexBook, search} from './search.js'
 const $ = selector => document.querySelector(selector)
 const labels = ['読了','読書中','積読','中断','ほしい']
-let revision, editing, busy = false
+let revision, confirmed, editing, busy = false
 let books = [], archive, filter = 'すべて', limit = 50
 
 for (const label of ['すべて','読書中','積読','ほしい','読了','中断']) {
@@ -94,6 +95,7 @@ function showShelf(file, saved, rows, keepFilter = false) {
   $('#back').hidden = saved
   $('#save').hidden = saved
   $('#add').hidden = !saved
+  showCopyStatus()
   $('#files').hidden = false
   $('#source').textContent = (saved ? '保存済み' : '未保存') + ' · ' + (file.name || '本棚')
   $('details').open = false
@@ -110,7 +112,7 @@ function storage(action, file) {
     request.onerror = () => reject()
     request.onsuccess = () => {
       const db = request.result
-      const writing = action === 'save' || action === 'clear'
+      const writing = action === 'save' || action === 'clear' || action === 'confirmCopy'
       const tx = db.transaction('files', writing ? 'readwrite' : 'readonly')
       const store = tx.objectStore('files')
       let result, next, conflict = false
@@ -127,6 +129,11 @@ function storage(action, file) {
           if (next !== revision) {
             conflict = true
             tx.abort()
+            return
+          }
+          if (action === 'confirmCopy') {
+            result = {revision:next, at:Date.now()}
+            store.put(result,'confirmed')
             return
           }
           next = crypto.randomUUID()
@@ -154,7 +161,7 @@ const storageError = reason => reason === 'conflict'
 async function run(operation) {
   if (busy) return
   busy = true
-  const controls = document.querySelectorAll('details button,#save,#back,#start,#import,#add')
+  const controls = document.querySelectorAll('details button,#confirmCopy,#save,#back,#start,#import,#add')
   controls.forEach(b => b.disabled = true)
   $('#message').textContent = '処理中…'
   try { $('#message').textContent = await operation() }
@@ -174,6 +181,7 @@ $('#save').onclick = () => run(async () => {
   showDurability(await permission)
   $('#back').hidden = $('#save').hidden = true
   $('#add').hidden = false
+  showCopyStatus()
   render()
   $('#forget').hidden = false
   $('#source').textContent = '保存済み · ' + (archive.name || '本棚')
@@ -218,6 +226,7 @@ run(async () => {
   $('#files').hidden = $('#forget').hidden = false
   $('#previous').hidden = !(await storage('previous'))
   showDurability(await navigator.storage?.persisted?.().catch(() => undefined))
+  confirmed = await storage('confirmed')
   return display(file, true)
 })
 
@@ -226,16 +235,89 @@ $('#help').onclick = $('#install').onclick = () => {
   $('#guide').scrollTop = 0
 }
 $('#closeGuide').onclick = () => $('#guide').close()
+function showCopyStatus() {
+  const status = $('#backupStatus')
+  $('#confirmCopy').hidden = true
+  status.hidden = !$('#save').hidden
+  status.textContent = confirmed && confirmed.revision === revision
+    ? 'この本棚のコピーを確認した日　' + new Date(confirmed.at).toLocaleDateString('ja-JP')
+    : confirmed ? '前回のコピー確認後に変更があります。新しいコピーを残しましょう。'
+      : '端末の故障に備えて、コピーを端末の外にも残しましょう。'
+}
+$('#confirmCopy').onclick = () => run(async () => {
+  confirmed = await storage('confirmCopy')
+  showCopyStatus()
+  return 'コピーの確認日を記録しました。'
+})
 $('#download').onclick = () => {
+  $('#confirmCopy').hidden = !$('#save').hidden || busy || $('form').inert
   $('#message').textContent = '「ファイル」アプリなどで保存を確認してください。機種変更の前に、端末の外にもコピーを残しましょう。'
 }
 $('#start').onclick = $('#add').onclick = () => openEditor(null)
 $('#cancel').onclick = () => $('#editor').close()
 
+let selected, request
+function clearSelection() {
+  selected = null
+  $('#edition').hidden = true
+  $('#lookup').disabled = !$('#title').value.trim()
+}
+$('#title').oninput = clearSelection
+$('#closeCatalog').onclick = () => $('#catalog').close()
+$('#catalog').onclose = () => {
+  request?.abort()
+  request = null
+}
+$('#lookup').onclick = async () => {
+  const query = $('#title').value.trim()
+  if (!query || editing || busy) return
+  const dialog = $('#catalog')
+  const status = $('#catalogStatus')
+  const list = $('#matches')
+  list.replaceChildren()
+  status.textContent = '「' + query + '」を検索中…'
+  dialog.showModal()
+  dialog.scrollTop = 0
+  const controller = request = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 9000)
+  try {
+    const results = await lookup(query,controller.signal)
+    if (!dialog.open || request !== controller) return
+    const owned = new Set(books.map(book => book.key.isbn))
+    status.textContent = results.length
+      ? '巻数や版を確認してください。選ぶとタイトル・著者・総ページ数を置き換えます。'
+      : '候補が見つかりませんでした。短い書名で試すか、戻って手入力してください。'
+    for (const book of results) {
+      const button = document.createElement('button')
+      button.disabled = owned.has(book.isbn)
+      button.textContent = book.title + (button.disabled ? '（登録済み）' : '')
+      const info = document.createElement('span')
+      info.textContent = [book.author, book.publisher, book.date, book.pages && book.pages + '頁',
+        'ISBN ' + book.isbn].filter(Boolean).join(' · ')
+      button.append(info)
+      button.onclick = () => {
+        selected = book
+        $('#title').value = book.title
+        $('#author').value = book.author
+        $('#pages').value = book.pages
+        $('#edition').textContent = 'ISBN ' + book.isbn + '（タイトルを変えると解除）'
+        $('#edition').hidden = false
+        $('#error').textContent = ''
+        dialog.close()
+        $('#mode').focus()
+      }
+      list.append(button)
+    }
+  } catch {
+    if (request === controller) status.textContent = '検索できませんでした。通信環境を確認するか、戻って手入力してください。'
+  } finally { clearTimeout(timer) }
+}
+
 function openEditor(book) {
   if (busy) return
   editing = book
   $('form').reset()
+  clearSelection()
   $('#editTitle').textContent = book ? book.title : '本を追加'
   $('#error').textContent = ''
   $('#newBook').hidden = !!book
@@ -278,6 +360,7 @@ $('form').onsubmit = async event => {
   const now = new Date()
   const day = new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString().slice(0,10)
   const change = {id:editing?.id, title:$('#title').value, author:$('#author').value, page, pages, day, finish}
+  if (!editing && selected?.title === change.title) change.isbn = selected.isbn
   if (!archive && !$('#forget').hidden) {
     $('#error').textContent = '保存した本棚を開けません。先に「本棚の管理」で保存分をご確認ください。'
     return

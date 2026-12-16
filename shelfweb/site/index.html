@@ -28,6 +28,8 @@
 <button id="save" class="primary">この端末に保存して使う</button>
 <button id="back" hidden>保存せずに戻る</button>
 <a download="Yomigoro.backup" id="download">本棚のコピーを保存</a>
+<p id="backupStatus" hidden></p>
+<button id="confirmCopy" hidden>ファイルを確認しました</button>
 </div>
 <details id="files" hidden>
 <summary id="source">本棚の管理</summary>
@@ -62,6 +64,8 @@
 <li>新しい端末で「以前の本棚を開く」からそのファイルを選び、冊数を確認して「この端末に保存して使う」を押します。</li>
 </ol>
 <p>保存すると本棚全体が入れ替わります。別々の本棚の合体はできません。開けるのは現行形式（v5）の32 MiBまでです。</p>
+<h3>本を探す</h3>
+<p>「本を追加」でタイトルを入れ、「このタイトルで本を探す」を押します。候補を選ぶと著者やページ数が入ります。巻数や版を確認してから保存してください。本棚の検索は端末内で行います。</p>
 <h3>よみごろについて</h3>
 <p>Mateusz Bąkさんと貢献者の皆さんによる <a href="https://github.com/mateusz-bak/openreads">Openreads</a> をもとに開発しています。</p>
 <a href="./license.txt">ライセンス（GPL v2）</a>
@@ -69,11 +73,20 @@
 <a href="https://github.com/sora-grayscale/yomigoro">よみごろのソースコード</a>
 <button class="primary" id="closeGuide">閉じる</button>
 </dialog>
+<dialog id="catalog" aria-labelledby="catalogTitle">
+<div class="line"><h2 id="catalogTitle">本を選ぶ</h2><button id="closeCatalog">戻る</button></div>
+<p id="catalogStatus" role="status"></p>
+<div id="matches"></div>
+<p>出典　国立国会図書館「全国書誌」（ジャパンサーチ経由、加工して表示）</p>
+</dialog>
 <dialog id="editor" aria-labelledby="editTitle">
 <form>
 <h2 id="editTitle">本を追加</h2>
 <div id="newBook">
 <label>タイトル<input id="title" required maxlength="500" pattern=".*\S.*"></label>
+<button type="button" id="lookup" disabled>このタイトルで本を探す</button>
+<p id="privacy">押すとタイトルだけをジャパンサーチに送ります。手入力でも登録できます。</p>
+<p id="edition" hidden></p>
 <label>著者（任意）<input id="author" maxlength="300"></label>
 <label>総ページ数（任意）<input id="pages" type="number" inputmode="numeric" min="1" max="99999"></label>
 </div>
