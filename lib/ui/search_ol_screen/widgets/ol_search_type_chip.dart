@@ -34,15 +34,19 @@ class OLSearchTypeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final isSelected = searchType == activeSearchType;
 
-    return FilterChip(
-      selectedColor: Theme.of(context).colorScheme.primaryContainer,
+    final colors = Theme.of(context).colorScheme;
+    return ChoiceChip(
+      shape: const StadiumBorder(),
+      side: BorderSide.none,
+      backgroundColor: colors.surfaceContainer,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      selectedColor: colors.primary,
       selected: isSelected,
       label: Text(
         _getLabel(),
         style: TextStyle(
-          color: isSelected
-              ? Theme.of(context).colorScheme.onPrimaryContainer
-              : null,
+          color: isSelected ? colors.onPrimary : colors.onSurfaceVariant,
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
         ),
       ),
       showCheckmark: false,

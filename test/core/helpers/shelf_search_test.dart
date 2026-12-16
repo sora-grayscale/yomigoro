@@ -32,6 +32,16 @@ List<String> _titles(List<ShelfMatch> found) =>
     found.map((e) => e.book.title).toList();
 
 void main() {
+  test('an exact ISBN scan sees edited copies even after preparation',
+      () async {
+    final edited = _book('前', isbn: '9784062748681')..id = 724;
+    await prepareShelfSearch([edited]);
+    edited.isbn = '４１０－１００１５４５';
+    final copy = _book('後', isbn: '9784101001548');
+    expect(_titles(searchShelf([edited, copy], '4101001545')), ['前', '後']);
+    expect(searchShelf([edited, copy], '9784062748681'), isEmpty);
+  });
+
   final norwegian = _book('ノルウェイの森',
       author: '村上春樹',
       authorReading: 'ムラカミ ハルキ',

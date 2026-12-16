@@ -1,4 +1,8 @@
+import 'dart:async';
 import 'dart:io';
+
+import 'package:openreads/core/helpers/cover_fetcher.dart';
+import 'package:openreads/core/helpers/library_lookup.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -144,29 +148,29 @@ class BookCubit extends Cubit {
     await getUnfinishedBooks();
   }
 
-  getFinishedBooks() async {
+  Future<void> getFinishedBooks() async {
     List<Book> books = await repository.getBooks(0);
 
     _finishedBooksFetcher.sink.add(books);
     _finishedYearsFetcher.sink.add(_getFinishedYears(books));
   }
 
-  getInProgressBooks() async {
+  Future<void> getInProgressBooks() async {
     List<Book> books = await repository.getBooks(1);
     _inProgressBooksFetcher.sink.add(books);
   }
 
-  getToReadBooks() async {
+  Future<void> getToReadBooks() async {
     List<Book> books = await repository.getBooks(2);
     _toReadBooksFetcher.sink.add(books);
   }
 
-  getDeletedBooks() async {
+  Future<void> getDeletedBooks() async {
     List<Book> books = await repository.getDeletedBooks();
     _deletedBooksFetcher.sink.add(books);
   }
 
-  getUnfinishedBooks() async {
+  Future<void> getUnfinishedBooks() async {
     List<Book> books = await repository.getBooks(3);
     _unfinishedBooksFetcher.sink.add(books);
   }
@@ -180,7 +184,7 @@ class BookCubit extends Cubit {
 
   /// The books on the shelf with [query], best first. They're searched
   /// as loaded, not read again at every letter.
-  getSearchBooks(String query) async {
+  Future<void> getSearchBooks(String query) async {
     _searchQuery = query;
     final search = ++_searches;
     if (query.trim().isEmpty) {
@@ -210,17 +214,61 @@ class BookCubit extends Cubit {
     return bookID;
   }
 
-  Future<List<int>> importAdditionalBooks(List<Book> books) async {
-    final importedBookIDs = List<int>.empty(growable: true);
+  // Include inserts still waiting for a shelf refresh in duplicate checks,
+  // even if a different catalog returns the same volume under another ISBN.
+  final _adding = <Book>[];
 
-    for (var book in books) {
-      final id = await repository.insertBook(book);
-      importedBookIDs.add(id);
+  Future<Book?> addSearchBook(
+      Book book, List<String> covers, Future<Book?> Function()? enrich) async {
+    final library = allBooksNow ?? await allBooks.first;
+    if (findDuplicates(book, library.followedBy(_adding)).isNotEmpty) {
+      return null;
     }
+    _adding.add(book);
+    try {
+      final id = await addBook(book, refreshBooks: false);
+      final saved = book.copyWith(id: id);
+      unawaited(CoverFetcher.instance.fetch(id, covers));
+      unawaited(_refreshSearchAdd(book));
+      if (enrich != null) unawaited(_fillSearchDetails(saved, enrich));
+      return saved;
+    } catch (_) {
+      _adding.remove(book);
+      rethrow;
+    }
+  }
 
-    getAllBooksByStatus();
-    getAllBooks();
+  Future<void> _refreshSearchAdd(Book book) async {
+    try {
+      await Future.wait([getAllBooks(), getToReadBooks()]);
+    } finally {
+      _adding.remove(book);
+    }
+  }
 
+  Future<void> _fillSearchDetails(
+      Book saved, Future<Book?> Function() enrich) async {
+    try {
+      final enriched = await enrich();
+      if (enriched != null &&
+          await repository.fillSearchDetails(saved, enriched)) {
+        await Future.wait([getAllBooks(), getToReadBooks()]);
+      }
+    } catch (_) {
+      // Optional details do not affect the successful insert.
+    }
+  }
+
+  Future<bool> undoSearchAdd(Book saved) async {
+    if (!await repository.undoSearchAdd(saved)) return false;
+    await refreshAllBooks();
+    return true;
+  }
+
+  Future<List<int>> importAdditionalBooks(List<Book> books) async {
+    final importedBookIDs = await repository.insertBooks(books);
+    await getAllBooksByStatus();
+    await getAllBooks();
     return importedBookIDs;
   }
 
@@ -316,7 +364,7 @@ class BookCubit extends Cubit {
     await repository.updateBook(book);
     await _saveCoverToStorage(book.id!, cover);
 
-    if (context != null) {
+    if (context != null && context.mounted) {
       // This looks bad but we need to wait for cover to be saved to storage
       // before updating current book
       context.read<CurrentBookCubit>().setBook(book.copyWith());
@@ -329,16 +377,12 @@ class BookCubit extends Cubit {
     getAllBooks();
   }
 
-  bulkUpdateBookFormat(Set<int> ids, BookFormat bookFormat) async {
-    repository.bulkUpdateBookFormat(ids, bookFormat);
-    getAllBooksByStatus();
-    getAllBooks();
-  }
-
-  bulkUpdateBookAuthor(Set<int> ids, String author) async {
-    repository.bulkUpdateBookAuthor(ids, author);
-    getAllBooksByStatus();
-    getAllBooks();
+  Future<void> updateMetadata(
+      Set<int> ids, BulkEditOption field, String value) async {
+    if (ids.isEmpty) return;
+    await repository.updateMetadata(ids, field, value);
+    await getAllBooksByStatus();
+    await getAllBooks();
   }
 
   Future<void> deleteBook(int id) async {
@@ -456,7 +500,7 @@ class BookCubit extends Cubit {
     prefs.setBool(SharedPreferencesKeys.coverMigrationDone, true);
   }
 
-  getBooksWithSameTag(String tag) async {
+  Future<void> getBooksWithSameTag(String tag) async {
     _booksWithSameTagFetcher.sink.add(null);
 
     List<Book> books = await repository.getBooksWithSameTag(tag);
@@ -464,7 +508,7 @@ class BookCubit extends Cubit {
     _booksWithSameTagFetcher.sink.add(books);
   }
 
-  getBooksWithSameAuthor(String author) async {
+  Future<void> getBooksWithSameAuthor(String author) async {
     _booksWithSameAuthorFetcher.sink.add(null);
 
     List<Book> books = await repository.getBooksWithSameAuthor(author);

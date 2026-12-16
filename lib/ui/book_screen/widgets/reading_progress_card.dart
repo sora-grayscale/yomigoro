@@ -81,15 +81,17 @@ class _ReadingProgressCardState extends State<ReadingProgressCard> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(15, 10, 15, 5),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
             children: [
               Text(
                 LocaleKeys.reading_progress.tr(),
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              const Spacer(),
               // a page is typed faster than it's found with the slider
               TextButton.icon(
                 onPressed: _enterPage,

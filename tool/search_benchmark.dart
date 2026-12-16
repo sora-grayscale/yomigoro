@@ -35,6 +35,23 @@ void main() {
               dateAdded: DateTime(2026),
               dateModified: DateTime(2026),
             ));
+    // A scan before the shelf has been prepared. Change the text between
+    // samples, reusing IDs so the cache stays bounded.
+    final scans = <int>[];
+    for (var run = 0; run < 7; run++) {
+      final fresh = List.generate(
+          books.length,
+          (i) => books[i].copyWith(
+              title: '文学 $run 第$i巻',
+              isbn: i == 0 ? '9784062748681' : '9784098501809'));
+      final watch = Stopwatch()..start();
+      final matches = searchShelf(fresh, '９７８４０６２７４８６８１');
+      watch.stop();
+      expect(matches.single.book.id, 0);
+      if (run >= 2) scans.add(watch.elapsedMicroseconds);
+    }
+    scans.sort();
+    stdout.writeln('cold shelf ISBN median: ${scans[2]} us');
     await prepareShelfSearch(books);
     for (final kind in ['cold', 'repeat', 'shelf']) {
       final times = <int>[];

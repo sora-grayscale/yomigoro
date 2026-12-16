@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart' show HydratedBloc;
 import 'package:openreads/core/helpers/search_text.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:openreads/ui/search_ol_screen/widgets/edition_card.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:openreads/logic/ja/scan_inbox.dart';
@@ -35,7 +35,6 @@ import 'package:openreads/resources/japanese_quick_search.dart';
 import 'package:openreads/resources/ndl_search_service.dart';
 import 'package:openreads/resources/open_library_service.dart';
 import 'package:openreads/ui/add_book_screen/add_book_screen.dart';
-import 'package:openreads/ui/add_book_screen/widgets/widgets.dart';
 import 'package:openreads/ui/barcode_scanner_screen/barcode_scanner_screen.dart';
 import 'package:openreads/ui/common/keyboard_dismissable.dart';
 import 'package:openreads/ui/search_ol_editions_screen/search_ol_editions_screen.dart';
@@ -88,6 +87,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       );
 
   final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
   static const _previewKey = 'japanSearchTitlePreview';
   bool _onlinePreview = HydratedBloc.storage.read(_previewKey) == true;
   Timer? _typingTimer;
@@ -323,18 +323,14 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     );
   }
 
-  void _saveNDLResult({
-    required NDLSearchResult result,
-    required String? isbn,
-    Future<NDLSearchResult?>? moreDetails,
-    Future<NDLSearchResult?>? editionDetails,
-  }) {
+  Book _editionBook(NDLSearchResult result, String? isbn,
+      {bool quick = false}) {
     final defaultBookFormat = context.read<DefaultBooksFormatCubit>().state;
     final defaultTags = context.read<DefaultBookTagsCubit>().state;
 
     final addDate = DateTime.now();
 
-    final book = Book(
+    return Book(
       title: result.title,
       subtitle: result.subtitle,
       author: result.authors.join(', '),
@@ -342,11 +338,14 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       publisher: result.publisher,
       publicationYear: result.publicationYear,
       isbn: isbn != null ? normalizeISBN(isbn) ?? isbn : null,
-      status: widget.status,
+      status: quick ? BookStatus.forLater : widget.status,
       favourite: false,
       bookFormat: defaultBookFormat,
       readings: List<Reading>.empty(growable: true),
-      tags: _newBookTags(defaultTags, isManga: result.isManga),
+      tags: quick
+          ? newBookTags(defaultTags.where((tag) => tag != wantTag).toList(),
+              isManga: result.isManga, wanted: widget.wanted)
+          : _newBookTags(defaultTags, isManga: result.isManga),
       dateAdded: addDate,
       dateModified: addDate,
       description: result.description,
@@ -355,7 +354,21 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       label: result.series,
       publicationDate: result.publicationDate,
     );
+  }
 
+  List<String> _covers(NDLSearchResult result, String? isbn) => [
+        if (result.coverUrl != null) result.coverUrl!,
+        if (isbn != null) OpenBDService.getHanmotoCoverUrl(isbn),
+        if (isbn != null) OpenLibraryService.getCoverUrlByISBN(isbn),
+      ];
+
+  void _saveNDLResult({
+    required NDLSearchResult result,
+    required String? isbn,
+    Future<NDLSearchResult?>? moreDetails,
+    Future<NDLSearchResult?>? editionDetails,
+  }) {
+    final book = _editionBook(result, isbn);
     context.read<EditBookCubit>().setBook(book);
 
     Navigator.of(context).push(
@@ -364,11 +377,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
           fromOpenLibrary: true,
           // NDL Search no longer provides covers, Hanmoto has most covers
           // of Japanese books and Open Library has some
-          coverUrls: [
-            if (result.coverUrl != null) result.coverUrl!,
-            if (isbn != null) OpenBDService.getHanmotoCoverUrl(isbn),
-            if (isbn != null) OpenLibraryService.getCoverUrlByISBN(isbn),
-          ],
+          coverUrls: _covers(result, isbn),
           moreDetails: moreDetails,
           editionDetails: editionDetails,
         ),
@@ -464,44 +473,125 @@ class _SearchOLScreenState extends State<SearchOLScreen>
             : NDLSearchMode.general;
   }
 
-  Widget _matchCard(NDLSearchResult book) {
-    final source = _sources[book.isbn];
-    if (source == null) return _buildNDLResultCard(book);
-    return _editionTile(book, source);
+  final _savingISBNs = <String>{};
+
+  Future<NDLSearchResult?>? _pendingEdition(String isbn) =>
+      _ndlPending?.then((search) {
+        if (search == null) return null;
+        for (final item in search.items) {
+          if (item.result.isbn == isbn) return item.result;
+        }
+        return null;
+      });
+
+  Future<void> _quickAdd(NDLSearchResult result,
+      {required bool supplement}) async {
+    final isbn = normalizeISBN(result.isbn!)!;
+    if (_savingISBNs.contains(isbn) || _inLibrary([isbn])) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final messenger = ScaffoldMessenger.of(context);
+    final shelf = bookCubit;
+    final wanted = widget.wanted;
+    final book = _editionBook(result, isbn, quick: true);
+    final pending = supplement ? _pendingEdition(isbn) : null;
+    Future<Book?> enrich() async {
+      final details = await OpenBDService().getBookByISBN(isbn: isbn);
+      final edition = await pending;
+      if (details == null && edition == null) return null;
+      var merged = result;
+      if (edition != null) merged = merged.mergedWith(edition);
+      if (details != null) merged = merged.mergedWith(details);
+      return book.copyWith(
+        subtitle: merged.subtitle,
+        pages: merged.pages,
+        publisher: merged.publisher,
+        publicationYear: merged.publicationYear,
+        description: merged.description,
+        titleReading: merged.titleReading,
+        authorReading: merged.authorReading,
+        label: merged.series,
+        publicationDate: merged.publicationDate,
+      );
+    }
+
+    void notify(String text, {SnackBarAction? action}) {
+      if (!messenger.mounted) return;
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis),
+            action: action,
+            persist: false,
+            duration: const Duration(seconds: 6)));
+    }
+
+    setState(() => _savingISBNs.add(isbn));
+    try {
+      final saved = await shelf.addSearchBook(
+          book, _covers(result, isbn), supplement ? enrich : null);
+      if (saved == null) {
+        notify(LocaleKeys.book_already_in_library.tr());
+        return;
+      }
+      if (mounted) _libraryISBNs = {..._libraryISBNs, isbn};
+      final message =
+          (wanted ? LocaleKeys.added_to_wanted : LocaleKeys.added_to_pile).tr();
+      final title = [book.title, book.subtitle].whereType<String>().join(' ');
+      notify('$message\n$title',
+          action: SnackBarAction(
+              label: LocaleKeys.undo.tr(),
+              onPressed: () async {
+                try {
+                  if (await shelf.undoSearchAdd(saved)) return;
+                } catch (_) {
+                  // The book is still on the shelf.
+                }
+                notify(LocaleKeys.undo_add_failed.tr());
+              }));
+    } catch (_) {
+      notify(LocaleKeys.quick_add_failed.tr());
+    } finally {
+      if (mounted) setState(() => _savingISBNs.remove(isbn));
+    }
   }
 
-  Widget _editionTile(NDLSearchResult book, String source,
-      {bool suggestion = false, bool fromNDL = false}) {
-    final isbn = book.isbn!;
-    return ListTile(
-      key: ValueKey(isbn),
-      title: Text([book.title, book.subtitle].whereType<String>().join(' ')),
-      subtitle: Text('${book.authors.join('、')}\n$source · $isbn'),
-      trailing: Icon(_inLibrary([isbn]) ? Icons.check_circle : Icons.add),
-      onTap: () {
-        // Reuse the keyword request instead of queueing another NDL lookup.
+  Widget _matchCard(NDLSearchResult book) =>
+      _editionTile(book, _sources[book.isbn]);
+
+  Widget _editionTile(NDLSearchResult book, String? source,
+      {bool suggestion = false}) {
+    final isbn = book.isbn;
+    final supplement = source != null && isbn != null;
+    final eligible = isbn != null &&
+        isISBN(isbn) &&
+        book.title.trim().isNotEmpty &&
+        book.authors.any((name) => name.trim().isNotEmpty);
+    return EditionCard(
+      key: isbn == null ? null : ValueKey(isbn),
+      book: book,
+      source: source ?? 'NDL',
+      owned: isbn != null && _inLibrary([isbn]),
+      wanted: widget.wanted,
+      saving: isbn != null && _savingISBNs.contains(normalizeISBN(isbn)),
+      cover: source == null && !suggestion && isbn != null
+          ? OpenBDService.getHanmotoCoverUrl(isbn)
+          : null,
+      onQuickAdd:
+          eligible ? () => _quickAdd(book, supplement: supplement) : null,
+      onEdit: () {
         if (suggestion) {
           FocusManager.instance.primaryFocus?.unfocus();
           _typingTimer?.cancel();
           _typingTimer = null;
           _quickSearch.cancelPreview();
-          if (fromNDL) {
-            _saveNDLResult(result: book, isbn: isbn);
-            return;
-          }
         }
-        final pending = suggestion ? null : _ndlPending;
         _saveNDLResult(
           result: book,
           isbn: isbn,
-          moreDetails: OpenBDService().getBookByISBN(isbn: isbn),
-          editionDetails: pending?.then((search) {
-            if (search == null) return null;
-            for (final item in search.items) {
-              if (item.result.isbn == isbn) return item.result;
-            }
-            return null;
-          }),
+          moreDetails:
+              supplement ? OpenBDService().getBookByISBN(isbn: isbn) : null,
+          editionDetails:
+              supplement && !suggestion ? _pendingEdition(isbn) : null,
         );
       },
     );
@@ -1059,6 +1149,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     _ndlToken?.cancel();
     if (widget.quickSearch == null) _quickSearch.close();
     _ndlStatus.dispose();
+    _searchFocus.dispose();
     _searchController.dispose();
     _pagingController.dispose();
     super.dispose();
@@ -1084,36 +1175,36 @@ class _SearchOLScreenState extends State<SearchOLScreen>
               isSelected: _onlinePreview,
               onPressed: _configurePreview,
               icon: const Icon(Icons.bolt_outlined),
-              selectedIcon: const Icon(Icons.bolt),
+              selectedIcon: const Icon(Icons.bolt_rounded),
             ),
-            Opacity(
-              opacity: (Platform.isAndroid || Platform.isIOS) ? 1.0 : 0.5,
-              child: IconButton(
+            if (Platform.isAndroid || Platform.isIOS)
+              IconButton(
                 tooltip: LocaleKeys.scan_barcode.tr(),
                 onPressed: _startScanner,
-                icon: const FaIcon(FontAwesomeIcons.camera, size: 18),
+                icon: const Icon(Icons.qr_code_scanner_rounded),
               ),
-            ),
           ],
         ),
         body: Column(
           children: [
             _buildSearchField(context),
             _buildSearchTypeChips(),
-            _buildDivider(),
+            const SizedBox(height: 6),
             if (_suggestions.isNotEmpty)
               Expanded(
                   child: ListView(
                 children: [
                   for (final entry in _suggestions)
                     _editionTile(
-                        entry.book, entry.fromNDL ? 'NDL' : 'Japan Search',
-                        suggestion: true, fromNDL: entry.fromNDL),
+                        entry.book, entry.fromNDL ? null : 'Japan Search',
+                        suggestion: true),
                 ],
               ))
             else ...[
               _buildNumberOfResults(),
-              if (searchActivated)
+              if (!searchActivated)
+                Expanded(child: Builder(builder: _searchHint))
+              else
                 Expanded(
                   child: _searchingISBN
                       ? _buildFirstPageProgressIndicator(context)
@@ -1147,7 +1238,9 @@ class _SearchOLScreenState extends State<SearchOLScreen>
             firstPageProgressIndicatorBuilder: (_) =>
                 _buildFirstPageProgressIndicator(context),
             newPageProgressIndicatorBuilder: (_) =>
-                _buildNewPageProgressIndicator(context),
+                _isNDLSearch && (_ndlSearch?.next == null || _ndlStopped)
+                    ? const SizedBox.shrink()
+                    : _buildNewPageProgressIndicator(context),
             noItemsFoundIndicatorBuilder: (_) => _isNDLSearch
                 ? _buildNDLNotFound(noResults: true)
                 : _buildNoItemsFoundIndicator(),
@@ -1316,36 +1409,6 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     });
   }
 
-  Builder _buildNDLResultCard(NDLSearchResult result) {
-    final isbn = result.isbn;
-
-    // the publisher and series tell e.g. a paperback apart from the hardcover
-    final details = [
-      result.subtitle,
-      if (result.edition != null &&
-          !(result.subtitle ?? '').contains(result.edition!))
-        result.edition,
-      [result.publisher, result.series].whereType<String>().join(' · '),
-    ].whereType<String>().where((e) => e.isNotEmpty);
-
-    return Builder(builder: (context) {
-      return BookCardOL(
-        title: result.title,
-        subtitle: details.isNotEmpty ? details.join('\n') : null,
-        author: result.authors.join(', '),
-        coverKey: null,
-        customCoverUrl:
-            isbn != null ? OpenBDService.getHanmotoCoverUrl(isbn) : null,
-        editions: null,
-        pagesMedian: result.pages,
-        firstPublishYear: result.publicationYear,
-        owned: _inLibrary([if (isbn != null) isbn]),
-        onAddBookPressed: () => _saveNDLResult(result: result, isbn: isbn),
-        onChooseEditionPressed: () {},
-      );
-    });
-  }
-
   Center _buildNoItemsFoundIndicator() {
     return Center(
       child: Column(
@@ -1417,97 +1480,129 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         ),
       );
     }
-    return (numberOfResults != null && numberOfResults! != 0)
-        ? Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '$numberOfResults ${LocaleKeys.results_lowercase.tr()}',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          )
-        : const SizedBox();
-  }
-
-  Padding _buildDivider() {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(10, 0, 10, 10),
-      child: Divider(height: 3),
-    );
-  }
-
-  Padding _buildSearchTypeChips() {
+    final count = numberOfResults;
+    if (count == null || count == 0) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 5),
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
       child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: BlocBuilder<OpenLibrarySearchBloc, OpenLibrarySearchState>(
-          builder: (context, state) {
-            return Wrap(
-              spacing: 8,
-              children: [
-                for (var i = 0; i < 4; i++)
-                  OLSearchTypeChip(
-                    searchType: OLSearchType.values[i],
-                    activeSearchType: _getOLSearchTypeEnum(state),
-                    onSelected: _changeSearchType,
-                  ),
-              ],
-            );
-          },
-        ),
-      ),
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(LocaleKeys.books_found.plural(count),
+              style: Theme.of(context).textTheme.labelMedium)),
     );
   }
 
-  Padding _buildSearchField(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 10, 10, 5),
-      child: Row(
-        children: [
-          Expanded(
-            child: BookTextField(
-              controller: _searchController,
-              hintText: LocaleKeys.book_query_hint.tr(),
-              keyboardType: TextInputType.name,
-              maxLength: 99,
-              autofocus: true,
-              textInputAction: TextInputAction.search,
-              textCapitalization: TextCapitalization.sentences,
-              onSubmitted: (_) => _startNewSearch(),
-            ),
-          ),
-          const SizedBox(width: 10),
-          SizedBox(
-            height: 48,
-            child: ElevatedButton(
-              onPressed: _startNewSearch,
-              style: ElevatedButton.styleFrom(
-                elevation: 0,
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(cornerRadius),
-                ),
-              ),
-              child: Text(
-                LocaleKeys.search.tr(),
-                style: const TextStyle(fontSize: 14),
-              ),
-            ),
-          ),
-        ],
-      ),
+  Widget _searchHint(BuildContext context) {
+    final mode =
+        _getOLSearchTypeEnum(context.watch<OpenLibrarySearchBloc>().state);
+    if (mode != OLSearchType.general) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 32),
+      child: Column(children: [
+        CircleAvatar(
+            radius: 30,
+            backgroundColor: theme.colorScheme.secondaryContainer,
+            foregroundColor: theme.colorScheme.onSecondaryContainer,
+            child: const Icon(Icons.local_library_outlined, size: 30)),
+        const SizedBox(height: 14),
+        Text(LocaleKeys.search_edition_hint.tr(),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+      ]),
     );
+  }
+
+  Widget _buildSearchTypeChips() =>
+      BlocBuilder<OpenLibrarySearchBloc, OpenLibrarySearchState>(
+        builder: (context, state) => Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(children: [
+                for (final type in const [
+                  OLSearchType.general,
+                  OLSearchType.title,
+                  OLSearchType.author,
+                  OLSearchType.isbn
+                ])
+                  Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 6),
+                      child: OLSearchTypeChip(
+                          searchType: type,
+                          activeSearchType: _getOLSearchTypeEnum(state),
+                          onSelected: _changeSearchType)),
+              ]),
+            )),
+      );
+
+  Widget _buildSearchField(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final border = OutlineInputBorder(
+        borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
+      child: Row(children: [
+        Expanded(
+            child: TextField(
+          controller: _searchController,
+          focusNode: _searchFocus,
+          keyboardType: TextInputType.name,
+          maxLength: 99,
+          autofocus: true,
+          textInputAction: TextInputAction.search,
+          textCapitalization: TextCapitalization.sentences,
+          onSubmitted: (_) => _startNewSearch(),
+          style: Theme.of(context).textTheme.bodyLarge,
+          decoration: InputDecoration(
+            hintText: LocaleKeys.book_query_hint.tr(),
+            counterText: '',
+            filled: true,
+            fillColor: colors.surfaceContainerHighest,
+            enabledBorder: border,
+            border: border,
+            focusedBorder: border.copyWith(
+                borderSide: BorderSide(color: colors.primary, width: 1.5)),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            suffixIcon: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _searchController,
+              builder: (_, value, __) => value.text.isEmpty
+                  ? const SizedBox.shrink()
+                  : IconButton(
+                      tooltip: LocaleKeys.clear_field.tr(),
+                      icon: const Icon(Icons.cancel_rounded, size: 20),
+                      onPressed: _clearQuery),
+            ),
+          ),
+        )),
+        const SizedBox(width: 8),
+        IconButton.filled(
+          onPressed: _startNewSearch,
+          tooltip: LocaleKeys.search.tr(),
+          icon: const Icon(Icons.search_rounded, size: 26),
+          style: IconButton.styleFrom(minimumSize: const Size.square(52)),
+        ),
+      ]),
+    );
+  }
+
+  void _clearQuery() {
+    _searchController.clear();
+    _leaveNDLSearch(stop: true);
+    _isbnSearchId++;
+    searchTimestamp++;
+    setState(() {
+      searchActivated = false;
+      _searchTerm = null;
+      _ndlSearch = null;
+      _ndlModeChosen = null;
+      numberOfResults = null;
+      _searchingISBN = false;
+      _searchingISBNError = false;
+    });
+    _searchFocus.requestFocus();
   }
 }
 

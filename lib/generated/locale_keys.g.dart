@@ -245,6 +245,7 @@ abstract class LocaleKeys {
   static const minute = 'minute';
   static const set_custom_reading_time = 'set_custom_reading_time';
   static const select_all = 'select_all';
+  static const search_edition_hint = 'search_edition_hint';
   static const book_query_hint = 'book_query_hint';
   static const preview_on = 'preview_on';
   static const preview_off = 'preview_off';
@@ -491,6 +492,10 @@ abstract class LocaleKeys {
   static const shared_book_title = 'shared_book_title';
   static const shared_book_checking_link = 'shared_book_checking_link';
   static const shared_book_not_found = 'shared_book_not_found';
+  static const review_before_add = 'review_before_add';
+  static const added_to_pile = 'added_to_pile';
+  static const quick_add_failed = 'quick_add_failed';
+  static const undo_add_failed = 'undo_add_failed';
   static const add_to_pile = 'add_to_pile';
   static const shared_book_finish_editing = 'shared_book_finish_editing';
   static const upstream_app = 'upstream_app';

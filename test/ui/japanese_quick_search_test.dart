@@ -5,10 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:hydrated_bloc/hydrated_bloc.dart' show HydratedBloc;
 import 'package:http/testing.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/logic/bloc/open_library_search_bloc/open_library_search_bloc.dart';
 import 'package:openreads/logic/cubit/book_cubit.dart';
+import 'package:openreads/core/constants/ja_tags.dart';
+import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
+import 'package:openreads/logic/cubit/default_book_tags_cubit.dart';
+import 'package:openreads/ui/search_ol_screen/widgets/edition_card.dart';
+import 'package:openreads/model/ndl_search_result.dart';
 import 'package:openreads/main.dart' show bookCubit;
 import 'package:openreads/model/book.dart';
 import 'package:openreads/resources/japanese_quick_search.dart';
@@ -21,6 +27,34 @@ import 'harness.dart';
 class _Shelf extends Fake implements BookCubit {
   @override
   Stream<List<Book>> get allBooks => const Stream.empty();
+}
+
+class _QuickShelf extends Fake implements BookCubit {
+  final updates = StreamController<List<Book>>.broadcast();
+  final started = <Book>[];
+  final release = Completer<void>();
+  Book? undone;
+  @override
+  Stream<List<Book>> get allBooks => updates.stream;
+
+  @override
+  Future<Book?> addSearchBook(
+      Book book, List<String> covers, Future<Book?> Function()? enrich) async {
+    started.add(book);
+    expect(covers.first, contains(book.isbn!));
+    expect(enrich, isNotNull);
+    await release.future;
+    final saved = book.copyWith(id: 42);
+    updates.add([saved]);
+    return saved;
+  }
+
+  @override
+  Future<bool> undoSearchAdd(Book saved) async {
+    undone = saved;
+    updates.add([]);
+    return true;
+  }
 }
 
 http.Response candidates() => http.Response.bytes(
@@ -56,6 +90,91 @@ http.Response candidates() => http.Response.bytes(
 
 void main() {
   setUpAll(setUpUi);
+  setUp(() => HydratedBloc.storage = MemoryStorage());
+  for (final wanted in [false, true]) {
+    testWidgets('save once and undo without leaving results, wanted=$wanted',
+        (tester) async {
+      NDLSearchService.resetForTesting();
+      final shelf = _QuickShelf();
+      bookCubit = shelf;
+      addTearDown(shelf.updates.close);
+      final ndl = Completer<http.Response>();
+      await pumpAt(
+          tester,
+          MultiBlocProvider(
+              providers: [
+                BlocProvider(create: (_) => DefaultBooksFormatCubit()),
+                BlocProvider(
+                    create: (_) => DefaultBookTagsCubit()..updateTag('非公開')),
+                BlocProvider(create: (_) => OpenLibrarySearchBloc()),
+              ],
+              child: SearchOLScreen(
+                status: BookStatus.read,
+                wanted: wanted,
+                query: '葬送のフリーレン',
+                ndlSearch:
+                    NDLSearchService(client: MockClient((_) => ndl.future)),
+                quickSearch: JapaneseQuickSearch(
+                    client: MockClient((_) async => candidates())),
+              )),
+          width: 360,
+          scale: 1);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+      final button = find.text(wanted ? 'ほしい本に追加' : '積読に追加');
+      await tester.tap(button);
+      await tester.tap(button);
+      await tester.pump();
+      final book = shelf.started.single;
+      expect(book.isbn, '9784098501809');
+      expect(book.status, BookStatus.forLater);
+      expect(hasTag(book, privateTag), isTrue);
+      expect(hasTag(book, wantTag), wanted);
+      shelf.release.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+      expect(find.text('本棚にあります'), findsOneWidget);
+      expect(find.text('葬送のフリーレン 1'), findsOneWidget);
+      await tester.tap(find.text('元に戻す'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(shelf.undone?.id, 42);
+      expect(button, findsOneWidget);
+      ndl.complete(http.Response('', 503));
+      await tester.pump();
+      await tester.pump();
+    });
+  }
+
+  forEachSize('edition actions wrap and the title opens review',
+      (tester, width, scale) async {
+    var reviews = 0;
+    await pumpAt(
+        tester,
+        ListView(children: [
+          EditionCard(
+              book: NDLSearchResult(
+                  title: 'こころ',
+                  authors: ['夏目漱石'],
+                  isbn: '9784101010137',
+                  pages: 999,
+                  publicationYear: 2026,
+                  publisher: '新潮社'),
+              source: 'Japan Search',
+              owned: false,
+              wanted: false,
+              saving: false,
+              onEdit: () => reviews++,
+              onQuickAdd: () => fail('unexpected add')),
+        ]),
+        width: width,
+        scale: scale);
+    await tester.tap(find.text('こころ'));
+    expect(reviews, 1);
+  });
+
   testWidgets('title preview requires opt-in, committed text and 300 ms idle',
       (tester) async {
     bookCubit = _Shelf();

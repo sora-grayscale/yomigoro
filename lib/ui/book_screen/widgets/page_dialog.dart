@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:openreads/core/helpers/search_text.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 
 /// Asks a page number from [min] to [total], or to any page when the
@@ -68,12 +69,18 @@ class _PageDialogState extends State<_PageDialog> {
   Widget build(BuildContext context) {
     final total = widget.total;
     return AlertDialog(
+      scrollable: true,
       title: Text(widget.title),
       content: TextField(
         controller: _controller,
         autofocus: true,
         keyboardType: TextInputType.number,
         inputFormatters: [
+          // Convert full-width digits before digitsOnly discards them.
+          TextInputFormatter.withFunction((old, value) => value.copyWith(
+                text: value.text.replaceAllMapped(
+                    RegExp('[０-９]+'), (match) => foldWidth(match[0]!)),
+              )),
           FilteringTextInputFormatter.digitsOnly,
           LengthLimitingTextInputFormatter(5),
         ],

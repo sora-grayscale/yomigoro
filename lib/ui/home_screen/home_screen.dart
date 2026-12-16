@@ -4,7 +4,6 @@ import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 import 'package:openreads/core/constants/enums/book_status.dart';
 import 'package:openreads/core/helpers/helpers.dart';
@@ -446,7 +445,7 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         IconButton(
           tooltip: LocaleKeys.end_selection.tr(),
-          icon: const FaIcon(FontAwesomeIcons.xmark, size: 18),
+          icon: const Icon(Icons.close_rounded),
           onPressed: () {
             context.read<SelectedBooksCubit>().resetSelection();
           },
@@ -469,7 +468,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ? const SizedBox.shrink()
         // the selection is of the books page
         : multiSelectList.isNotEmpty && currentPageIndex == _booksPage
-            ? MultiSelectFAB()
+            ? const MultiSelectFAB()
             : FloatingActionButton(
                 onPressed: _onFabPressed,
                 tooltip: _addingWanted

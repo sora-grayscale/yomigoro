@@ -25,6 +25,11 @@ class Repository {
 
   Future<int> insertBook(Book book) => dbController.createBook(book);
 
+  Future<bool> fillSearchDetails(Book saved, Book enriched) =>
+      dbController.fillSearchDetails(saved, enriched);
+
+  Future<bool> undoSearchAdd(Book saved) => dbController.undoSearchAdd(saved);
+
   Future updateBook(Book book) => dbController.updateBook(book);
 
   Future<void> updateStatuses(List<Book> books) =>
@@ -39,11 +44,9 @@ class Repository {
   Future<void> setDeleted(Set<int> ids, bool deleted) =>
       dbController.setDeleted(ids, deleted);
 
-  Future bulkUpdateBookFormat(Set<int> ids, BookFormat bookFormat) =>
-      dbController.bulkUpdateBookFormat(ids, bookFormat);
-
-  Future bulkUpdateBookAuthor(Set<int> ids, String author) =>
-      dbController.bulkUpdateBookAuthor(ids, author);
+  Future<void> updateMetadata(
+          Set<int> ids, BulkEditOption field, String value) =>
+      dbController.updateMetadata(ids, field, value);
 
   Future deleteBook(int index) => dbController.deleteBook(index);
 

@@ -113,7 +113,7 @@ class _Fields {
           // each memo on its own: a word isn't found across two
           (memos ?? '').replaceAll('\n', _separator),
         ].join(_separator)),
-        isbn = normalizeISBN(book.isbn ?? '') ?? _digits(book.isbn ?? '');
+        isbn = _shelfISBN(book.isbn);
 
   final List<Object?> source;
   final String title;
@@ -168,6 +168,14 @@ Future<void> prepareShelfSearch(
     if (i % 100 == 99) await Future<void>.delayed(Duration.zero);
   }
 }
+
+String _shelfISBN(String? raw) {
+  if (raw == null || raw.isEmpty) return '';
+  if (_plainISBN13.hasMatch(raw)) return raw;
+  return normalizeISBN(raw) ?? _digits(raw);
+}
+
+final _plainISBN13 = RegExp(r'^\d{13}$');
 
 String _digits(String text) => text.replaceAll(RegExp(r'[^0-9Xx]'), '');
 
@@ -233,8 +241,11 @@ List<ShelfMatch> searchShelf(
     if (asked == null) return const [];
     final matches = <ShelfMatch>[];
     for (final book in books) {
-      final fields = _fieldsOf(book);
-      if (fields.isbn == asked) matches.add(ShelfMatch._(book, 120, fields));
+      // A scan can arrive before preparation has finished. Don't process
+      // titles, notes and series for thousands of unrelated books.
+      if (_shelfISBN(book.isbn) == asked) {
+        matches.add(ShelfMatch._(book, 120, _fieldsOf(book)));
+      }
     }
     return matches;
   }

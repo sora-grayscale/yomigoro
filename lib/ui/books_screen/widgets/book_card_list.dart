@@ -116,23 +116,11 @@ class BookCardList extends StatelessWidget {
 
   // the page being read now
   Widget _buildProgress(BuildContext context) {
+    if (book.status != BookStatus.inProgress) return const SizedBox();
+    final total = (book.pages ?? 0) > 0 ? book.pages : null;
+    final current = book.currentPage ?? 0;
+    final pageNow = total == null ? current : current.clamp(0, total).toInt();
     final progress = readingProgress(book);
-    if (book.status != BookStatus.inProgress || progress == null) {
-      return const SizedBox();
-    }
-
-    final bar = LinearProgressIndicator(
-      value: progress,
-      borderRadius: BorderRadius.circular(2),
-    );
-    final pages = Text(
-      LocaleKeys.page_of.tr(args: [
-        // the pages can have been edited to fewer
-        '${(progress * book.pages!).round()}',
-        '${book.pages}',
-      ]),
-      style: const TextStyle(fontSize: 12),
-    );
 
     // the page is updated from the list, without opening the book; when
     // books are being selected, a tap selects
@@ -144,36 +132,54 @@ class BookCardList extends StatelessWidget {
       final page = await askPage(
         context,
         title: LocaleKeys.page_now.tr(),
-        current: book.currentPage ?? 0,
-        total: book.pages,
+        current: pageNow,
+        total: total,
       );
       if (page != null) await ReadingLog.savePage(book, page);
     }
 
-    return InkWell(
-      onTap: enterPage,
-      borderRadius: BorderRadius.circular(4),
-      child: Padding(
-        padding: const EdgeInsets.only(top: 6, bottom: 4),
-        // large text doesn't fit beside the bar
-        child: MediaQuery.textScalerOf(context).scale(12) > 18
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [pages, const SizedBox(height: 4), bar],
-              )
-            : Row(
-                children: [
-                  Expanded(child: bar),
-                  const SizedBox(width: 8),
-                  pages,
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.edit_outlined,
-                    size: 14,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ],
-              ),
+    // A first entry and books without a page count need the same shortcut.
+    final label = book.currentPage == null
+        ? LocaleKeys.page_now.tr()
+        : total == null
+            ? LocaleKeys.page_at.tr(args: ['$pageNow'])
+            : LocaleKeys.page_of.tr(args: ['$pageNow', '$total']);
+    final edit = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: Text(label, style: const TextStyle(fontSize: 12))),
+        const SizedBox(width: 4),
+        Icon(Icons.edit_outlined,
+            size: 14, color: Theme.of(context).colorScheme.primary),
+      ],
+    );
+    final bar = progress == null
+        ? null
+        : LinearProgressIndicator(
+            value: progress,
+            borderRadius: BorderRadius.circular(2),
+          );
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: enterPage,
+        borderRadius: BorderRadius.circular(4),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: bar == null
+              ? Align(alignment: AlignmentDirectional.centerStart, child: edit)
+              : MediaQuery.textScalerOf(context).scale(12) > 18
+                  ? Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [edit, const SizedBox(height: 4), bar],
+                    )
+                  : Row(children: [
+                      Expanded(child: bar),
+                      const SizedBox(width: 8),
+                      Flexible(flex: 2, child: edit),
+                    ]),
+        ),
       ),
     );
   }

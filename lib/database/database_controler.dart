@@ -105,6 +105,60 @@ class DatabaseController {
     return count ?? 0;
   }
 
+  // Late catalog replies may only fill missing fields of the original
+  // edition. Do not replace user edits or revive a book after undo.
+  Future<bool> fillSearchDetails(Book saved, Book enriched) async {
+    if (saved.isbn == null || saved.isbn != enriched.isbn) return false;
+    final before = saved.toJSON();
+    final after = enriched.toJSON();
+    const fields = [
+      'subtitle',
+      'pages',
+      'publisher',
+      'publication_year',
+      'description',
+      'title_reading',
+      'author_reading',
+      'label',
+      'publication_date'
+    ];
+    final keys = fields
+        .where((key) => before[key] == null && after[key] != null)
+        .toList();
+    if (keys.isEmpty) return false;
+    final db = await dbClient.db;
+    final assignments =
+        keys.map((key) => '$key = COALESCE($key, ?)').join(', ');
+    final count = await db.rawUpdate(
+        'UPDATE booksTable SET $assignments WHERE id = ? AND isbn = ? AND deleted = 0 '
+        'AND date_added = ? AND date_modified = ? AND title = ? AND author = ?',
+        [
+          for (final key in keys) after[key],
+          saved.id,
+          saved.isbn,
+          before['date_added'],
+          before['date_modified'],
+          saved.title,
+          saved.author
+        ]);
+    return count == 1;
+  }
+
+  Future<bool> undoSearchAdd(Book saved) async {
+    final db = await dbClient.db;
+    final count = await db.update('booksTable', {'deleted': 1},
+        where: 'id = ? AND isbn = ? AND deleted = 0 AND date_added = ? '
+            'AND date_modified = ? AND status = ? AND current_page IS NULL',
+        whereArgs: [
+          saved.id,
+          saved.isbn,
+          saved.dateAdded.toIso8601String(),
+          saved.dateModified.toIso8601String(),
+          saved.status.value
+        ]);
+    return count == 1;
+  }
+
   Future<int> updateBook(Book book) async {
     final db = await dbClient.db;
 
@@ -428,43 +482,37 @@ class DatabaseController {
     await batch.commit(noResult: true);
   }
 
-  Future<List<Object?>> bulkUpdateBookFormat(
-    Set<int> ids,
-    BookFormat bookFormat,
-  ) async {
-    final db = await dbClient.db;
-    var batch = db.batch();
-
-    String bookFormatString = bookFormat == BookFormat.audiobook
-        ? 'audiobook'
-        : bookFormat == BookFormat.ebook
-            ? 'ebook'
-            : bookFormat == BookFormat.paperback
-                ? 'paperback'
-                : bookFormat == BookFormat.hardcover
-                    ? 'hardcover'
-                    : 'paperback';
-
-    for (int id in ids) {
-      batch.update("booksTable", {"book_type": bookFormatString},
-          where: "id = ?", whereArgs: [id]);
+  // Only change the selected field. A cover or page saved while the sheet
+  // was open must survive. Preserve readings for unchanged authors.
+  Future<void> updateMetadata(
+      Set<int> ids, BulkEditOption field, String value) async {
+    final text = value.trim();
+    if (text.isEmpty) throw ArgumentError.value(value);
+    final Map<String, Object?> changes;
+    switch (field) {
+      case BulkEditOption.author:
+        changes = {'author': text, 'author_reading': null};
+        break;
+      case BulkEditOption.publisher:
+        changes = {'publisher': text};
+        break;
+      case BulkEditOption.format:
+        changes = {'book_type': BookFormat.values.byName(text).name};
+        break;
+      case BulkEditOption.delete:
+        throw ArgumentError.value(field);
     }
-    return await batch.commit();
-  }
-
-  Future<List<Object?>> bulkUpdateBookAuthor(
-    Set<int> ids,
-    String author,
-  ) async {
     final db = await dbClient.db;
-    var batch = db.batch();
-
-    for (int id in ids) {
-      // the reading is of the old author
-      batch.update("booksTable", {"author": author, "author_reading": null},
-          where: "id = ?", whereArgs: [id]);
+    final batch = db.batch();
+    for (final id in ids) {
+      final author = field == BulkEditOption.author;
+      batch.update('booksTable', changes,
+          where: author
+              ? 'id = ? AND deleted = 0 AND author IS NOT ?'
+              : 'id = ? AND deleted = 0',
+          whereArgs: [id, if (author) text]);
     }
-    return await batch.commit();
+    await batch.commit(noResult: true);
   }
 
   Future<List<Book>> getBooksWithSameTag(String tag) async {
