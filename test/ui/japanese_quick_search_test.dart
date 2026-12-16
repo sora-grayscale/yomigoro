@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -111,6 +112,40 @@ void main() {
     await tester.pump();
     expect(find.text('葬送のフリーレン'), findsWidgets);
     expect(requests, 0);
+  });
+
+  testWidgets('a 220 ms reply is selectable within 300 ms of submission',
+      (tester) async {
+    NDLSearchService.resetForTesting();
+    bookCubit = _Shelf();
+    final slow = Completer<http.Response>();
+    await pumpAt(
+        tester,
+        BlocProvider(
+          create: (_) => OpenLibrarySearchBloc(),
+          child: SearchOLScreen(
+            status: BookStatus.forLater,
+            ndlSearch: NDLSearchService(client: MockClient((_) => slow.future)),
+            quickSearch:
+                JapaneseQuickSearch(client: MockClient((request) async {
+              if (request.url.host != 'openlibrary.org') return slow.future;
+              await Future<void>.delayed(const Duration(milliseconds: 220));
+              return candidates();
+            })),
+          ),
+        ),
+        width: 360,
+        scale: 1.3);
+    await tester.enterText(find.byType(TextField), '葬送のフリーレン');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    // 18 frames at 16 ms, with the two other catalogs still waiting.
+    for (var frame = 0; frame < 18; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(find.text('葬送のフリーレン 1').hitTestable(), findsOneWidget);
+    slow.complete(http.Response('', 503));
+    await tester.pump();
+    await tester.pump();
   });
 
   testWidgets('Japanese candidates appear before NDL and survive an NDL outage',

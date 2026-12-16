@@ -221,8 +221,9 @@ NDLScoredResult scoreNDLResult(
 /// editions in the results come first, as a sign that they're read more.
 List<NDLScoredResult> rankNDLResults(
   List<NDLSearchResult> results,
-  SearchQuery query,
-) {
+  SearchQuery query, {
+  Map<String, int> confirmations = const {},
+}) {
   var scored = [
     for (var i = 0; i < results.length; i++)
       scoreNDLResult(results[i], query, index: i),
@@ -284,6 +285,12 @@ List<NDLScoredResult> rankNDLResults(
   scored.sort((a, b) {
     var c = totals[b]!.compareTo(totals[a]!);
     if (c != 0) return c;
+    // Agreement between catalogs only breaks ties, never a better match.
+    if (confirmations.isNotEmpty) {
+      c = (confirmations[b.result.isbn] ?? 0)
+          .compareTo(confirmations[a.result.isbn] ?? 0);
+      if (c != 0) return c;
+    }
     c = (a.result.isbn == null ? 1 : 0)
         .compareTo(b.result.isbn == null ? 1 : 0);
     if (c != 0) return c;

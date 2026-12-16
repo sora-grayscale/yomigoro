@@ -168,7 +168,7 @@
     "changelog_description": "Check what's new in Yomigoro",
     "licence": "Licence",
     "book_data_sources": "Book data sources",
-    "book_data_sources_description": "Open Library and, for Japanese books, NDL Search API (National Diet Library, Japan, CC BY 4.0), openBD and Hanmoto covers",
+    "book_data_sources_description": "Open Library and, for Japanese books, NDL Search API (National Diet Library, Japan, CC BY 4.0), Japan Search (National Bibliography), openBD and Hanmoto covers",
     "support_the_project": "Support the development",
     "support_the_project_description": "Say thank you by buying the dev a cup of coffee",
     "support_option_1": "Become a GitHub Sponsor",

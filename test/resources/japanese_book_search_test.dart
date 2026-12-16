@@ -1,0 +1,262 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:openreads/core/helpers/ndl_ranking.dart';
+import 'package:openreads/core/helpers/search_text.dart';
+import 'package:openreads/model/ndl_search_result.dart';
+import 'package:openreads/resources/japanese_book_search.dart';
+import 'package:openreads/resources/japanese_quick_search.dart';
+import 'package:openreads/resources/ndl_search_service.dart';
+
+const _title = '葬送のフリーレン';
+const _one = '9784098501809';
+const _two = '9784098501816';
+const _special = '9784099430962';
+
+NDLSearchResult book(String isbn,
+        {String? title, int? pages, String? edition}) =>
+    NDLSearchResult(
+        title: title ?? _title,
+        authors: ['山田鐘人'],
+        isbn: isbn,
+        pages: pages,
+        edition: edition);
+
+http.Response json(Object data) =>
+    http.Response.bytes(utf8.encode(jsonEncode(data)), 200);
+
+http.Response japan() => json({
+      'list': [
+        for (final isbn in [_one, _two])
+          {
+            'bibnl-rdf:RDF': {
+              'dcndl:BibResource': {
+                'dcndl:materialType_rdfs:label-s': '図書',
+                'rdfs:seeAlso_rdf:resource-u': [
+                  'http://iss.ndl.go.jp/isbn/$isbn'
+                ],
+                'dc:title': {
+                  'rdf:Description': {'rdf:value-s': _title}
+                },
+                'dcndl:volume': {
+                  'rdf:Description': {
+                    'rdf:value-s': isbn == _one ? 'VOL.1' : 'VOL.2'
+                  }
+                },
+                'dc:creator-s': '山田鐘人 原作',
+                'dcterms:extent-s': '177p ; 18cm',
+                'dcterms:date-s': '2020.8',
+              }
+            }
+          }
+      ]
+    });
+
+http.Response open() => json({
+      'docs': [
+        {
+          'author_name': ['山田鐘人'],
+          'editions': {
+            'docs': [
+              {
+                'title': '$_title 1',
+                'language': ['jpn'],
+                'isbn': ['4098501805']
+              }
+            ]
+          }
+        }
+      ]
+    });
+
+http.Response ndl() => http.Response.bytes(utf8.encode('''
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/"
+     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+     xmlns:dcndl="http://ndl.go.jp/dcndl/terms/">
+  <channel><item><dc:title>$_title</dc:title>
+  <dc:identifier xsi:type="dcndl:ISBN">$_one</dc:identifier>
+  <dc:creator>山田鐘人</dc:creator><dc:publisher>小学館</dc:publisher>
+  <dcndl:volume>1</dcndl:volume></item></channel>
+</rss>'''), 200);
+
+void main() {
+  setUp(NDLSearchService.resetForTesting);
+  test(
+      'an extra catalog breaks a tie but cannot promote a weaker title or special edition',
+      () {
+    final query = SearchQuery.parse(_title);
+    final books = [
+      book(_two),
+      book(_one),
+      book(_special, edition: '特装版'),
+      book('9784061848931', title: '$_title 関連書')
+    ];
+    final first = NDLRankedSearch(
+        items: rankNDLResults(books, query),
+        total: 300,
+        next: const NDLSearchParams(title: _title));
+    final merged = JapaneseMatches.merge(query,
+        ndl: first,
+        japan: [book('4098501805', pages: 177), books.last, books[2]],
+        open: [books.last, books[2]]);
+    expect(merged.items.map((e) => e.result.isbn),
+        [_one, _two, _special, '9784061848931']);
+    expect(merged.items.first.result.pages, 177);
+    expect(merged.ndl, same(first));
+    expect(merged.sources, isEmpty);
+  });
+
+  for (final japanFirst in [true, false]) {
+    test(
+        'overlapping requests, incremental display and cached union (Japan first: $japanFirst)',
+        () async {
+      final primary = Completer<http.Response>();
+      final a = Completer<http.Response>();
+      final b = Completer<http.Response>();
+      final both = Completer<void>();
+      final hosts = <String>{};
+      final client = MockClient((req) async {
+        final host = req.url.host;
+        hosts.add(host);
+        if (hosts.length == 3 && !both.isCompleted) both.complete();
+        if (host == 'jpsearch.go.jp') return a.future;
+        if (host == 'openlibrary.org') return b.future;
+        return primary.future;
+      });
+      final service = JapaneseBookSearch(NDLSearchService(client: client),
+          JapaneseQuickSearch(client: client));
+      final updates = <JapaneseMatches>[];
+      final first = Completer<void>();
+      Future<JapaneseMatches?> run() => service.search(
+          text: _title,
+          mode: NDLSearchMode.general,
+          token: NDLSearchToken(),
+          onStatus: (_) {},
+          onPreview: (matches) {
+            updates.add(matches);
+            if (!first.isCompleted) first.complete();
+          });
+      final pending = run();
+      await both.future.timeout(const Duration(seconds: 2));
+      if (japanFirst) {
+        a.complete(japan());
+      } else {
+        b.complete(open());
+      }
+      await first.future.timeout(const Duration(seconds: 2));
+      expect(updates.first.items.length, japanFirst ? 2 : 1);
+      primary.complete(ndl());
+      if (japanFirst) {
+        b.complete(open());
+      } else {
+        a.complete(japan());
+      }
+      final result = (await pending)!;
+      expect(result.items.map((e) => e.result.isbn), [_one, _two]);
+      expect(result.items.first.result.publisher, '小学館');
+      expect(result.items.first.result.pages, 177);
+      expect(result.items.first.result.publicationDate, '2020-08');
+      expect(result.sources, {_two: 'Japan Search'});
+      expect(await run(), same(result));
+    });
+  }
+
+  test(
+      'volume filter is applied before previews even when NDL and Open Library fail',
+      () async {
+    final client = MockClient((req) async =>
+        req.url.host == 'jpsearch.go.jp' ? japan() : http.Response('', 503));
+    final result = await JapaneseBookSearch(NDLSearchService(client: client),
+            JapaneseQuickSearch(client: client))
+        .search(
+            text: '$_title 2巻',
+            mode: NDLSearchMode.general,
+            token: NDLSearchToken(),
+            onStatus: (_) {},
+            onPreview: (p) => expect(p.items.single.result.isbn, _two));
+    expect(result!.ndl, isNull);
+    expect(result.items.single.result.volume, 'VOL.2');
+  });
+
+  testWidgets('no fixed delay for a new title or a volume refinement',
+      (tester) async {
+    NDLSearchService.resetForTesting();
+    final pending = Completer<http.Response>();
+    final hosts = <String>[];
+    final client = MockClient((request) async {
+      hosts.add(request.url.host);
+      if (request.url.host == 'jpsearch.go.jp') return japan();
+      return pending.future;
+    });
+    final quick = JapaneseQuickSearch(client: client);
+    final search = JapaneseBookSearch(NDLSearchService(client: client), quick);
+    final previews = <JapaneseMatches>[];
+    Future<JapaneseMatches?> run(String text, NDLSearchToken token) =>
+        search.search(
+            text: text,
+            mode: NDLSearchMode.general,
+            token: token,
+            onStatus: (_) {},
+            onPreview: previews.add);
+
+    final token = NDLSearchToken();
+    final first = run(_title, token);
+    // Flush asynchronous work without advancing the test clock.
+    await tester.pump(Duration.zero);
+    await tester.pump();
+    expect(
+        hosts,
+        containsAll(
+            ['ndlsearch.ndl.go.jp', 'jpsearch.go.jp', 'openlibrary.org']));
+    expect(previews.single.items, hasLength(2));
+    token.cancel();
+    await tester.pump();
+    expect(await first, isNull);
+
+    previews.clear();
+    final secondToken = NDLSearchToken();
+    final second = run('$_title 2巻', secondToken);
+    await tester.pump(Duration.zero);
+    await tester.pump();
+    expect(previews.single.items.single.result.isbn, _two);
+    expect(hosts.where((host) => host == 'jpsearch.go.jp'), hasLength(1));
+    expect(
+        quick.cachedVolume(
+            SearchQuery.parse('$_title 12巻'), NDLSearchMode.general),
+        isEmpty);
+    expect(
+        quick.cachedVolume(
+            SearchQuery.parse('$_title 2巻'), NDLSearchMode.author),
+        isEmpty);
+    secondToken.cancel();
+    pending.complete(http.Response('', 503));
+    await tester.pump();
+    expect(await second, isNull);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  test('cancel stops waiting and late responses cannot update the screen',
+      () async {
+    final token = NDLSearchToken();
+    final waiting = Completer<http.Response>();
+    final client = MockClient((req) async {
+      if (req.url.host == 'jpsearch.go.jp') token.cancel();
+      return waiting.future;
+    });
+    final result = await JapaneseBookSearch(NDLSearchService(client: client),
+            JapaneseQuickSearch(client: client))
+        .search(
+            text: _title,
+            mode: NDLSearchMode.general,
+            token: token,
+            onStatus: (_) {},
+            onPreview: (_) => fail('late update'))
+        .timeout(const Duration(seconds: 1));
+    expect(result, isNull);
+    waiting.complete(japan());
+    await Future<void>.delayed(Duration.zero);
+  });
+}

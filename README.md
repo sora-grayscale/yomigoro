@@ -39,6 +39,7 @@
 
 ### 🔎 日本の本を、探しやすく
 
+- **検索中でも本を選べます**。NDL サーチの応答を待つ間にジャパンサーチの全国書誌と Open Library でも探し、届いた候補から表示します。同じ ISBN の本はまとめ、別の巻や版は分けて表示します。
 - **あいまい検索**：[国立国会図書館サーチ（NDL サーチ）](https://ndlsearch.ndl.go.jp/)の結果を、探している本に近い順に並べ直します。全角と半角、旧字体、ひらがなとカタカナ、句読点、「上・下」や「13 巻」などの巻数、「書名 著者名」の順番の違いを気にせず探せます。
 - **バーコード**：1 冊ずつのほか、続けて何冊も読み取ってまとめて登録できます。
 - **ほかのアプリから共有して追加**（Android）：Amazon アプリやブラウザで本のページを共有し、「本を追加」を選ぶと、ほしい本か積読として登録できます。
@@ -86,9 +87,10 @@ Openreads の「設定 › バックアップ」でバックアップを作り�
 | 問い合わせ先 | 送るもの | いつ |
 |---|---|---|
 | [NDL サーチ](https://ndlsearch.ndl.go.jp/) | 検索語、ISBN | 本を探すとき、新刊を確認するとき |
-| [openBD](https://openbd.jp/) | ISBN | ISBN で探すとき、Open Library の日本語版候補を選んだとき、表紙を探すとき |
+| [ジャパンサーチ](https://jpsearch.go.jp/) | 検索語 | 日本語の本を探すとき、全国書誌の候補を取得するため |
+| [openBD](https://openbd.jp/) | ISBN | ISBN で探すとき、ジャパンサーチや Open Library の日本語版候補を選んだとき、表紙を探すとき |
 | [版元ドットコム](https://www.hanmoto.com/) | ISBN | 表紙を探すとき |
-| [Open Library](https://openlibrary.org/) | 検索語、ISBN | 日本語の検索で NDL の応答を待つ間に候補を探すとき、日本語を含まない言葉で探すとき、ほかで見つからないとき、表紙を探すとき |
+| [Open Library](https://openlibrary.org/) | 検索語、ISBN | 日本語の検索で候補を補うとき、日本語を含まない言葉で探すとき、ほかで見つからないとき、表紙を探すとき |
 | amzn.asia・amzn.to・a.co | 共有された短縮リンク | 短縮リンクを共有されたとき（転送先のアドレスだけを読み、Amazon の商品ページは読み込みません。amzn.to は Bitly のサービスです） |
 | Nostr のリレー（`nos.lol`、`yabu.me`、`relay.damus.io`） | 暗号化した読書カード | 読書カードの自動交換をオンにしたときだけ |
 
@@ -99,6 +101,7 @@ Openreads の「設定 › バックアップ」でバックアップを作り�
 | 提供元 | 使うもの |
 |---|---|
 | [国立国会図書館サーチ](https://ndlsearch.ndl.go.jp/help/api) | 書誌情報（書名・著者・巻数・読みがななど） |
+| [ジャパンサーチ](https://jpsearch.go.jp/database/bibnl) | 国立国会図書館の全国書誌（検索用に加工） |
 | [openBD](https://openbd.jp/) | 書誌情報、表紙 |
 | [版元ドットコム](https://www.hanmoto.com/) | 表紙 |
 | [Open Library](https://openlibrary.org/) | 書誌情報、表紙 |

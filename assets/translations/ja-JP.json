@@ -281,7 +281,7 @@
     "general_search": "全般",
     "try_again": "もう一度試す",
     "book_data_sources": "書誌データの出典",
-    "book_data_sources_description": "Open Library、日本の本は国立国会図書館サーチ（NDLサーチ）の API（CC BY 4.0）、openBD、版元ドットコムの書影",
+    "book_data_sources_description": "Open Library、日本の本は国立国会図書館サーチ（NDLサーチ）の API（CC BY 4.0）、ジャパンサーチ（全国書誌）、openBD、版元ドットコムの書影",
     "japanese_book_search_failed": "NDLサーチに接続できませんでした",
     "japanese_book_search_failed_description": "NDLサーチが混み合っているか、つながりません。何度か試しましたが答えがありませんでした。少し待ってからもう一度試してください。Open Library には日本の本がローマ字でしか登録されていないことがよくあります。",
     "search_open_library": "Open Library で探す",

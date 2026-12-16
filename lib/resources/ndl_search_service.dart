@@ -77,6 +77,7 @@ class NDLSearchToken {
   final _whenCancelled = Completer<void>();
 
   bool get cancelled => _cancelled;
+  Future<void> get whenCancelled => _whenCancelled.future;
 
   void cancel() {
     if (_cancelled) return;
@@ -468,8 +469,17 @@ class NDLSearchService {
 
   /// The same book in two requests is shown once
   static String resultKey(NDLSearchResult r) =>
+      (r.isbn == null ? null : normalizeISBN(r.isbn!)) ??
       r.isbn ??
-      [r.title, r.subtitle, r.authors.join(','), r.publicationYear].join('/');
+      [
+        r.title,
+        r.subtitle,
+        r.authors.join(','),
+        r.publicationYear,
+        r.volume,
+        r.edition,
+        r.publisher
+      ].join('/');
 
   /// The [block]th 100 results of a search (from 1), ranked among
   /// themselves, for scrolling past the first ones. Null if NDL Search
