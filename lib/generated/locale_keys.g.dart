@@ -182,6 +182,8 @@ abstract class LocaleKeys {
   static const support_option_2 = 'support_option_2';
   static const need_storage_permission = 'need_storage_permission';
   static const open_settings = 'open_settings';
+  static const backup_empty_shelf = 'backup_empty_shelf';
+  static const backup_invalid_data = 'backup_invalid_data';
   static const backup_successfull = 'backup_successfull';
   static const choose_backup_folder = 'choose_backup_folder';
   static const save_file_to_this_folder = 'save_file_to_this_folder';

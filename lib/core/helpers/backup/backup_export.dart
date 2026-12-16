@@ -14,6 +14,7 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/core/helpers/backup/book_records.dart';
+import 'package:openreads/core/helpers/backup/restore_plan.dart';
 import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
 import 'package:share_plus/share_plus.dart';
@@ -81,6 +82,10 @@ class BackupExport {
     try {
       // the deleted books too, they can be restored after a restore
       final books = await bookCubit.getAllBooksIncludingDeleted();
+      if (books.isEmpty) {
+        BackupGeneral.showInfoSnackbar(LocaleKeys.backup_empty_shelf.tr());
+        return null;
+      }
       final listOfBookJSONs = List<String>.empty(growable: true);
       final coverFiles = List<File>.empty(growable: true);
 
@@ -91,7 +96,9 @@ class BackupExport {
         // a cover file that's missing isn't in the backup: the book is
         // saved without it, so that it's restored and not skipped
         final coverFile = File('${appDocumentsDirectory.path}/${book.id}.jpg');
-        if (book.hasCover && await coverFile.exists()) {
+        if (book.hasCover &&
+            await coverFile.exists() &&
+            await coverFile.length() > 0) {
           coverFiles.add(coverFile);
         } else {
           bookWithCoverNull.hasCover = false;
@@ -162,9 +169,12 @@ class BackupExport {
         ),
       );
 
-      await File(tmpFilePath).writeAsBytes(encodedArchive);
+      await File(tmpFilePath).writeAsBytes(encodedArchive, flush: true);
 
       return tmpFilePath;
+    } on FormatException {
+      BackupGeneral.showInfoSnackbar(LocaleKeys.backup_invalid_data.tr());
+      return null;
     } catch (e) {
       BackupGeneral.showInfoSnackbar(e.toString());
 
@@ -215,6 +225,13 @@ class _BackupContents {
 // reading_log.backup, book_memos.backup, <id>.jpg covers and info.txt in
 // a zip
 List<int> _encodeBackup(_BackupContents contents) {
+  final plan = RestorePlan.parse(
+    records: contents.books,
+    readingLog: contents.readingLog,
+    bookMemos: contents.memos,
+    readCover: (id) => contents.covers['$id.jpg'],
+  );
+  if (plan.missingCovers != 0) throw const FormatException('Incomplete covers');
   final archive = Archive();
 
   void add(String name, List<int> bytes) =>

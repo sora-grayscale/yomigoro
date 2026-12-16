@@ -19,6 +19,22 @@ void main() {
     addTearDown(() => folder.deleteSync(recursive: true));
     write('books', book);
   });
+  test('in-memory export validation uses the same book and record IDs', () {
+    RestorePlan check(String records, String logs) => RestorePlan.parse(
+          records: records,
+          readingLog: logs,
+          bookMemos: '[$memo]',
+          readCover: (_) => null,
+        );
+    final plan = check(book, '[$log]');
+    expect(plan.memos, hasLength(1));
+    expect(plan.log, hasLength(1));
+    expect(plan.missingCovers, 1);
+    expect(() => check('', '[]'), throwsFormatException);
+    expect(
+        () => check(book, '[${log.replaceFirst('book_id":1', 'book_id":2')}]'),
+        throwsFormatException);
+  });
   test('old backups can omit optional records and missing covers are reported',
       () {
     final plan = RestorePlan.read(folder);

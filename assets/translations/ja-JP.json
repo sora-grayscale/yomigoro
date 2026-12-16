@@ -118,6 +118,8 @@
     "delete_permanently": "本を永久に削除",
     "default_locale": "システム言語",
     "support_option_2": "buymeacoffee.com でコーヒーを買う",
+    "backup_empty_shelf": "本棚が空です。本を登録してからバックアップしてください。",
+    "backup_invalid_data": "本棚と読書記録の整合性を確認できなかったため、バックアップを中止しました。",
     "backup_successfull": "バックアップ成功",
     "books_unfinished": "中断",
     "enter_description": "説明文を入力",

@@ -20,11 +20,33 @@ class RestorePlan {
   int missingCovers = 0;
 
   static RestorePlan read(Directory directory) {
-    final plan = RestorePlan._();
     File file(String name) => File('${directory.path}/$name');
+    String? optional(String name) {
+      final source = file(name);
+      return source.existsSync() ? source.readAsStringSync() : null;
+    }
+
+    return parse(
+      records: file('books.backup').readAsStringSync(),
+      readingLog: optional('reading_log.backup'),
+      bookMemos: optional('book_memos.backup'),
+      readCover: (id) {
+        final cover = file('$id.jpg');
+        return cover.existsSync() ? cover.readAsBytesSync() : null;
+      },
+    );
+  }
+
+  // Use the same checks on export, before a file is offered for sharing.
+  static RestorePlan parse({
+    required String records,
+    required String? readingLog,
+    required String? bookMemos,
+    required Uint8List? Function(int id) readCover,
+  }) {
+    final plan = RestorePlan._();
     final ids = <int>{};
-    for (final row
-        in splitBookRecords(file('books.backup').readAsStringSync())) {
+    for (final row in splitBookRecords(records)) {
       if (row.trim().isEmpty) continue;
       final book = Book.fromJSON(jsonDecode(row));
       final id = book.id;
@@ -34,10 +56,9 @@ class RestorePlan {
       Uint8List? bytes;
       if (book.hasCover) {
         book.cover = null;
-        final cover = file('$id.jpg');
-        if (cover.existsSync() && cover.lengthSync() > 0) {
-          bytes = cover.readAsBytesSync();
-        } else {
+        bytes = readCover(id);
+        if (bytes == null || bytes.isEmpty) {
+          bytes = null;
           book.hasCover = false;
           plan.missingCovers++;
         }
@@ -49,10 +70,9 @@ class RestorePlan {
 
     // Openreads archives can omit these files. A corrupt file must not
     // be mistaken for an empty collection.
-    Iterable<Map<String, dynamic>> rows(String name) sync* {
-      final source = file(name);
-      if (!source.existsSync()) return;
-      final data = jsonDecode(source.readAsStringSync());
+    Iterable<Map<String, dynamic>> rows(String name, String? source) sync* {
+      if (source == null) return;
+      final data = jsonDecode(source);
       if (data is! List) throw FormatException(name);
       for (final row in data) {
         if (row is! Map<String, dynamic> || !ids.contains(row['book_id'])) {
@@ -63,7 +83,7 @@ class RestorePlan {
     }
 
     final days = <String>{};
-    for (final row in rows('reading_log.backup')) {
+    for (final row in rows('reading_log.backup', readingLog)) {
       final entry = ReadingLogEntry.fromJSON(row);
       if (entry == null ||
           !days.add('${entry.bookId}/${ReadingLogEntry.dayKey(entry.day)}')) {
@@ -71,7 +91,7 @@ class RestorePlan {
       }
       plan.log.add(entry);
     }
-    for (final row in rows('book_memos.backup')) {
+    for (final row in rows('book_memos.backup', bookMemos)) {
       final memo = BookMemo.fromJSON(row);
       if (memo == null) throw const FormatException('Invalid memo');
       plan.memos.add(memo);

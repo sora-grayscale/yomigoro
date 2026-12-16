@@ -177,6 +177,8 @@
     "support_option_2": "Buy a coffee at buymeacoffee.com",
     "need_storage_permission": "You need to grant storage permission",
     "open_settings": "Open settings",
+    "backup_empty_shelf": "Add a book before backing up your empty library.",
+    "backup_invalid_data": "Backup stopped because the library data could not be verified.",
     "backup_successfull": "Backup successful",
     "choose_backup_folder": "Choose backup folder",
     "save_file_to_this_folder": "Save file to this folder",
