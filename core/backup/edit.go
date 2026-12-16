@@ -11,16 +11,17 @@ import (
 	"yomigoro/core/isbn"
 )
 
-// A nil ID adds a book. A non-nil ID changes reading progress or marks the book as read.
+// A nil ID adds a book. With an ID, edit details or record reading progress.
 type Change struct {
-	ISBN   string `json:"isbn,omitempty"`
-	ID     *int   `json:"id"`
-	Title  string `json:"title"`
-	Author string `json:"author"`
-	Pages  int    `json:"pages"`
-	Page   int    `json:"page"`
-	Day    string `json:"day"`
-	Finish string `json:"finish,omitempty"` // "today" or "undated"
+	Details *Details `json:"details,omitempty"`
+	ISBN    string   `json:"isbn,omitempty"`
+	ID      *int     `json:"id"`
+	Title   string   `json:"title"`
+	Author  string   `json:"author"`
+	Pages   int      `json:"pages"`
+	Page    int      `json:"page"`
+	Day     string   `json:"day"`
+	Finish  string   `json:"finish,omitempty"` // "today" or "undated"
 }
 
 var invalid = errors.New("invalid shelf change")
@@ -127,6 +128,9 @@ func Edit(data []byte, c Change) ([]byte, error) {
 	if c.Finish != "" && (c.Page != 0 || (c.Finish != "today" && c.Finish != "undated")) {
 		return nil, invalid
 	}
+	if c.Details != nil && (c.ID == nil || c.Finish != "" || c.Page != 0 || c.Pages != 0 || c.ISBN != "" || c.Title != "" || c.Author != "") {
+		return nil, invalid
+	}
 	var z *zip.Reader
 	var records [][]byte
 	var log []byte
@@ -179,7 +183,7 @@ func Edit(data []byte, c Change) ([]byte, error) {
 				id = meta.ID
 			}
 		} else if *c.ID == meta.ID {
-			if meta.Deleted != 0 || (meta.Status != 1 && meta.Status != 2) || json.Unmarshal(raw, &book) != nil {
+			if meta.Deleted != 0 || (c.Details == nil && meta.Status != 1 && meta.Status != 2) || json.Unmarshal(raw, &book) != nil {
 				return nil, invalid
 			}
 			pos, id, from, c.Pages = i, meta.ID, meta.Page, meta.Pages
@@ -209,13 +213,17 @@ func Edit(data []byte, c Change) ([]byte, error) {
 		if c.Pages > 0 {
 			book.set("pages", c.Pages)
 		}
-	} else if pos < 0 || (c.Page == from && c.Finish == "") {
+	} else if pos < 0 || (c.Details == nil && c.Page == from && c.Finish == "") {
 		return nil, invalid
 	}
 	if c.Pages > 0 && c.Page > c.Pages {
 		return nil, invalid
 	}
-	if c.Finish != "" {
+	if c.Details != nil {
+		if err := c.Details.apply(book, from); err != nil {
+			return nil, err
+		}
+	} else if c.Finish != "" {
 		if c.Finish == "today" {
 			if err := finishToday(book, c.Day); err != nil {
 				return nil, err

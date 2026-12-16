@@ -64,6 +64,7 @@
     "select_start_date": "Select reading start date",
     "select_finish_date": "Select reading finish date",
     "title_cannot_be_empty": "Title cannot be empty",
+    "pages_below_progress": "You have recorded page {}. Enter at least that many pages or leave the total blank.",
     "author_cannot_be_empty": "Author cannot be empty",
     "finish_date_before_start": "Finish date cannot be before start date",
     "title": "Title",

@@ -4,6 +4,7 @@ import 'package:archive/archive_io.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/core/constants/enums/book_status.dart';
 import 'package:openreads/core/helpers/backup/restore_plan.dart';
+import 'package:openreads/core/helpers/book_validation.dart';
 
 void main() {
   test('WebAssembly export restores both books and one merged daily log', () {
@@ -20,6 +21,21 @@ void main() {
     expect(plan.log.single.toPage, 55);
   });
 
+  test('Web corrections keep progress and the finished shelf on mobile', () {
+    final plan = restore('core/testdata/web_details.backup');
+    final book = plan.books.first;
+    expect(book.title, '銀河鉄道の夜 新版');
+    expect(book.author, '宮澤賢治');
+    expect(book.pages, 200);
+    expect(book.currentPage, 15);
+    expect(book.status, BookStatus.inProgress);
+    expect(plan.log.single.bookId, book.id);
+    expect(plan.log.single.toPage, 15);
+    expect(plan.books.last.author, '川端康成');
+    expect(plan.books.last.status, BookStatus.read);
+    expect(plan.books.last.readings, isEmpty);
+  });
+
   test('Web export keeps dated and undated finishes separate', () {
     final plan = restore('core/testdata/web_finished.backup');
     expect(plan.books, hasLength(3));
@@ -29,6 +45,8 @@ void main() {
     expect(today.readings.single.finishDate, DateTime(2026, 12, 16));
     expect(plan.books.last.status, BookStatus.read);
     expect(plan.books.last.readings, isEmpty);
+    expect(plan.books.last.author, isEmpty);
+    expect(validateBook(plan.books.last, originallyAnonymous: true), isNull);
     expect(plan.log.single.toPage, 55);
   });
 }

@@ -2,7 +2,7 @@ import {lookup} from './catalog.js'
 import {indexBook, search} from './search.js'
 const $ = selector => document.querySelector(selector)
 const labels = ['読了','読書中','積読','中断','ほしい']
-let revision, confirmed, editing, busy = false
+let revision, confirmed, editing, correcting, busy = false
 let books = [], archive, filter = 'すべて', limit = 50
 
 for (const label of ['すべて','読書中','積読','ほしい','読了','中断']) {
@@ -47,6 +47,13 @@ function render(more = false) {
       record.textContent = 'ページを記録・読了'
       record.onclick = () => openEditor(b)
       body.append(record)
+    }
+    if ($('#save').hidden) {
+      const edit = document.createElement('button')
+      edit.textContent = '編集'
+      edit.setAttribute('aria-label', title.textContent + 'を編集')
+      edit.onclick = () => openEditor(b, true)
+      body.append(edit)
     }
     const label = document.createElement('small')
     label.textContent = b.label
@@ -313,27 +320,42 @@ $('#lookup').onclick = async () => {
   } finally { clearTimeout(timer) }
 }
 
-function openEditor(book) {
+function openEditor(book, details = false) {
   if (busy) return
   editing = book
+  correcting = details
   $('form').reset()
   clearSelection()
-  $('#editTitle').textContent = book ? book.title : '本を追加'
+  $('#editTitle').textContent = details ? '本の情報を編集' : book ? book.title : '本を追加'
   $('#error').textContent = ''
-  $('#newBook').hidden = !!book
-  $('#title').required = !book
+  $('#newBook').hidden = !!book && !details
+  $('#title').required = !book || details
+  $('#lookup').hidden = $('#privacy').hidden = $('#modeInput').hidden = details
+  if (details) {
+    $('#title').value = book.title
+    $('#author').value = book.author
+    $('#pages').value = book.pages || ''
+    $('#edition').hidden = !book.isbn
+    $('#edition').textContent = 'ISBN ' + book.isbn
+  }
   $('#page').value = book?.current_page || 0
   $('#page').max = book?.pages > 0 ? book.pages : 99999
   updateMode()
   $('#editor').showModal()
-  if (book) $('#page').select()
+  if (book && !details) $('#page').select()
 }
 
 $('#mode').onchange = updateMode
 function updateMode() {
   const mode = $('#mode').value
-  $('#progressInput').hidden = $('#page').disabled = !!mode
+  $('#progressInput').hidden = $('#page').disabled = correcting || !!mode
   $('#error').textContent = ''
+  if (correcting) {
+    $('button[type=submit]').textContent = '変更を保存'
+    $('#hint').textContent = (editing.current_page ? editing.current_page + ' ページまで記録済みです。' : '') +
+      '読書記録やメモ、ISBNはそのまま残ります。'
+    return
+  }
   $('button[type=submit]').textContent = mode ? '読了として保存' : 'この端末に保存'
   $('#hint').textContent = mode === 'today'
     ? '今日を読了日にします。残りのページは今日の読書量に加えません。'
@@ -349,17 +371,28 @@ $('form').onsubmit = async event => {
   const finish = $('#mode').value
   const page = finish ? 0 : Number($('#page').value)
   const pages = Number($('#pages').value)
+  if (correcting && pages && pages < (editing.current_page || 0)) {
+    $('#error').textContent = '総ページ数は記録済みの ' + editing.current_page + ' ページ以上にするか、空欄にしてください。'
+    return
+  }
   if (!editing && pages && page > pages) {
     $('#error').textContent = '総ページ数を超えています。ページ数を確認してください。'
     return
   }
-  if (!finish && editing && page === (editing.current_page || 0)) {
+  if (!correcting && !finish && editing && page === (editing.current_page || 0)) {
     $('#editor').close()
     return
   }
   const now = new Date()
   const day = new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString().slice(0,10)
-  const change = {id:editing?.id, title:$('#title').value, author:$('#author').value, page, pages, day, finish}
+  const fields = {title:$('#title').value.trim(), author:$('#author').value.trim(), pages}
+  if (correcting && fields.title === editing.title.trim() &&
+      fields.author === editing.author.trim() && pages === (editing.pages || 0)) {
+    $('#editor').close()
+    return
+  }
+  const change = correcting ? {id:editing.id, day, details:fields}
+    : {id:editing?.id, ...fields, page, day, finish}
   if (!editing && selected?.title === change.title) change.isbn = selected.isbn
   if (!archive && !$('#forget').hidden) {
     $('#error').textContent = '保存した本棚を開けません。先に「本棚の管理」で保存分をご確認ください。'
@@ -375,9 +408,10 @@ $('form').onsubmit = async event => {
     $('#previous').hidden = !(await storage('save',file))
     $('#forget').hidden = false
     if (!archive) showDurability(await permission)
-    const keep = editing && (finish || filter !== '積読')
+    const keep = editing && (correcting || finish || filter !== '積読')
     showShelf(file,true,rows,keep)
-    $('#message').textContent = finish
+    $('#message').textContent = correcting ? '「' + fields.title + '」の情報を更新しました。'
+      : finish
       ? '「' + (editing?.title || change.title) + '」を読了にしました。' + (finish === 'today' ? '読了日は ' + day + ' です。' : '読了日は空欄です。')
       : editing ? page + ' ページまで記録しました。' : change.title + ' を本棚に追加しました。'
     $('#editor').close()

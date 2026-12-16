@@ -107,6 +107,7 @@
     "backup_not_valid": "よみごろ・Openreads のバックアップではありません",
     "backup": "バックアップ",
     "slowest_book": "最も時間がかかった本",
+    "pages_below_progress": "{}ページまで記録済みです。総ページ数をそれ以上にするか、空欄にしてください。",
     "author_cannot_be_empty": "著者は空白にできません",
     "about": "アプリについて",
     "support_the_project": "開発者をサポート",

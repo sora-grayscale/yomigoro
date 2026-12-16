@@ -9,6 +9,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 
 import 'package:openreads/core/constants/ja_tags.dart';
+import 'package:openreads/core/helpers/book_validation.dart';
 import 'package:openreads/core/helpers/series_grouping.dart';
 import 'package:openreads/core/helpers/series_merge.dart';
 import 'package:openreads/core/constants/constants.dart';
@@ -107,6 +108,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
           );
 
   // the cover when the screen opened
+  late final bool _originallyAnonymous;
   late final bool _hadCover;
   late final String? _blurHashAtStart;
 
@@ -199,25 +201,24 @@ class _AddBookScreenState extends State<AddBookScreen> {
 
     final book = context.read<EditBookCubit>().state;
 
-    if (book.title.isEmpty) {
-      _showSnackbar(LocaleKeys.title_cannot_be_empty.tr());
-      return false;
+    final issue = validateBook(book, originallyAnonymous: _originallyAnonymous);
+    if (issue == null) return true;
+    switch (issue) {
+      case BookIssue.missingTitle:
+        _showSnackbar(LocaleKeys.title_cannot_be_empty.tr());
+        break;
+      case BookIssue.missingAuthor:
+        _showSnackbar(LocaleKeys.author_cannot_be_empty.tr());
+        break;
+      case BookIssue.shortTotal:
+        _showSnackbar(
+            LocaleKeys.pages_below_progress.tr(args: ['${book.currentPage}']));
+        break;
+      case BookIssue.datesReversed:
+        _showSnackbar(LocaleKeys.finish_date_before_start.tr());
+        break;
     }
-
-    if (book.author.isEmpty) {
-      _showSnackbar(LocaleKeys.author_cannot_be_empty.tr());
-      return false;
-    }
-    for (final reading in book.readings) {
-      if (reading.startDate != null && reading.finishDate != null) {
-        if (reading.finishDate!.isBefore(reading.startDate!)) {
-          _showSnackbar(LocaleKeys.finish_date_before_start.tr());
-          return false;
-        }
-      }
-    }
-
-    return true;
+    return false;
   }
 
   void _saveNewBook(Book book) async {
@@ -681,6 +682,8 @@ class _AddBookScreenState extends State<AddBookScreen> {
     context
         .read<EditBookCubit>()
         .setTodayForNewBook(fill: !widget.duplicatingBook);
+    _originallyAnonymous =
+        widget.editingExistingBook && book.author.trim().isEmpty;
     _hadCover = book.hasCover;
     _blurHashAtStart = book.blurHash;
     _prefillBookDetails(book);

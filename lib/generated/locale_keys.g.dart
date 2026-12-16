@@ -68,6 +68,7 @@ abstract class LocaleKeys {
   static const select_start_date = 'select_start_date';
   static const select_finish_date = 'select_finish_date';
   static const title_cannot_be_empty = 'title_cannot_be_empty';
+  static const pages_below_progress = 'pages_below_progress';
   static const author_cannot_be_empty = 'author_cannot_be_empty';
   static const finish_date_before_start = 'finish_date_before_start';
   static const title = 'title';

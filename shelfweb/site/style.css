@@ -54,3 +54,4 @@ ol li {margin-bottom:10px}
 #matches button {text-align:left;overflow-wrap:anywhere}
 #matches span {display:block;font-size:14px;font-weight:400;margin-top:4px}
 #backupStatus {margin:6px 0;font-size:13px;text-align:center}
+li button + button {margin-inline-start:6px;background:transparent;text-decoration:underline}
