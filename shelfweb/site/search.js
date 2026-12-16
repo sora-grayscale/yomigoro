@@ -1,3 +1,5 @@
+import {isbn13} from './isbn.js'
+
 // Keep the indexed fields separate so a word cannot span title and author.
 const oldForms = '齋齊斉國櫻學會體澤邊邉髙﨑濱廣圓鐵實氣與寶黑廳靜讀變樂賣聲壽藝澁眞將當'
 const newForms = '斎斎斎国桜学会体沢辺辺高崎浜広円鉄実気与宝黒庁静読変楽売声寿芸渋真将当'
@@ -15,29 +17,6 @@ function fold(text) {
 function spoken(text) {
   return text.replaceAll('ー','').replaceAll('わ','は').replaceAll('を','お')
     .replaceAll('え','へ').replaceAll('ぢ','じ').replaceAll('づ','ず')
-}
-
-function checkDigit(prefix) {
-  let sum = 0
-  for (let i = 0; i < 12; i++) sum += Number(prefix[i]) * (i % 2 ? 3 : 1)
-  return (10 - sum % 10) % 10
-}
-
-// Keep the catalog value intact. Compare equivalent valid 10/13 digit editions.
-export function isbn13(value) {
-  if (!value) return ''
-  const digits = value.normalize('NFKC').replace(/[\s‐-―−ー-]/gu,'').toUpperCase()
-  if (/^97[89]\d{10}$/.test(digits)) {
-    return checkDigit(digits) === Number(digits[12]) ? digits : ''
-  }
-  if (!/^\d{9}[\dX]$/.test(digits)) return ''
-  let sum = 0
-  for (let i = 0; i < 10; i++) {
-    sum += (digits[i] === 'X' ? 10 : Number(digits[i])) * (10-i)
-  }
-  if (sum % 11) return ''
-  const prefix = '978' + digits.slice(0,9)
-  return prefix + checkDigit(prefix)
 }
 
 export function indexBook(book) {

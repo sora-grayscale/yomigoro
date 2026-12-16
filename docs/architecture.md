@@ -46,3 +46,9 @@ flutter test --dart-define=WEB_V5_SAMPLE=/path/to/sample.backup test/ui/web_back
 node shelfweb/search_test.mjs
 flutter test test/core/helpers/shelf_search_test.dart
 ```
+
+## ISBNの扱い
+
+[共通のISBN例](../core/testdata/isbn.json) の各行は入力と保存用ISBN-13の組。空文字は無効な入力を表す。[Flutter](../lib/core/helpers/isbn.dart) と [Web](../shelfweb/site/isbn.js) は入力時に全角数字やハイフンを処理し、検査数字を確認してISBN-10をISBN-13に変換する。Flutterの既存の `normalizeISBN` は書式の変換のみなので、登録候補には先に `isISBN` を使う。[Go](../core/isbn) は新規登録時の保存境界で正規のISBN-13だけを受け取る。既存のバックアップ内の値は読み込み時に書き換えない。
+
+上記のGoとNodeのテストに加えて `flutter test test/core/helpers/isbn_test.dart` で同じ例を検証する。

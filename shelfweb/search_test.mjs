@@ -1,3 +1,4 @@
+import {isbn13} from './site/isbn.js'
 import {candidates} from './site/catalog.js'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -33,3 +34,7 @@ assert.deepEqual(found.map(book => book.isbn),['9784062157407','9784591088562'])
 assert.equal(found[0].pages,210)
 assert.equal(found[0].author,'著者、翻訳者')
 assert.throws(() => candidates({},'本'))
+
+for (const [raw, expected] of JSON.parse(readFileSync(new URL('../core/testdata/isbn.json', import.meta.url)))) {
+  assert.equal(isbn13(raw),expected,raw)
+}

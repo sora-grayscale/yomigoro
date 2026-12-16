@@ -1,4 +1,5 @@
-import {indexBook, isbn13, search} from './search.js'
+import {isbn13} from './isbn.js'
+import {indexBook, search} from './search.js'
 
 const text = value => typeof value === 'string' ? value.trim() : ''
 const strings = value => [value].flat().map(text).filter(Boolean)
