@@ -132,8 +132,9 @@ $('#file').onchange = event => {
 }
 $('#save').onclick = () => run(async () => {
   if (!$('#forget').hidden && !confirm('保存中の本棚を前回分に移します。それより古い保存分は削除されます。続けますか？')) return ''
-  navigator.storage?.persist?.().catch(() => {})
+  const permission = navigator.storage?.persist?.().catch(() => undefined)
   $('#previous').hidden = !(await storage('save'))
+  showDurability(await permission)
   $('#save').hidden = true
   $('#forget').hidden = false
   $('#source').textContent = '保存済み · ' + (archive.name || '本棚')
@@ -149,11 +150,30 @@ $('#forget').onclick = () => run(async () => {
   location.reload()
   return ''
 })
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {})
+function showDurability(granted) {
+  const status = $('#durability')
+  status.hidden = false
+  status.textContent = granted ? 'ブラウザの永続ストレージが有効です。'
+    : '永続保存を確認できません。空き容量が不足すると本棚が消える場合があります。'
+}
+
+async function prepareOffline() {
+  const status = $('#offline')
+  try {
+    await navigator.serviceWorker.register('./sw.js')
+    const registration = await navigator.serviceWorker.ready
+    if (!registration.active) throw new Error()
+    status.textContent = 'オフライン閲覧の準備ができました。'
+  } catch {
+    status.textContent = 'オフライン閲覧を準備できません。通信環境とブラウザの設定をご確認ください。'
+  }
+}
+prepareOffline()
 run(async () => {
   const file = await storage('current')
   if (!file) return ''
   $('#forget').hidden = false
   $('#previous').hidden = !(await storage('previous'))
+  showDurability(await navigator.storage?.persisted?.().catch(() => undefined))
   return display(file, true)
 })
