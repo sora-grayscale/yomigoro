@@ -54,6 +54,51 @@ class _PageDialogState extends State<_PageDialog> {
     return total == null || page <= total ? page : null;
   }
 
+  void _setPage(int value) {
+    final text = '$value';
+    setState(() => _controller.value = TextEditingValue(
+        text: text, selection: TextSelection.collapsed(offset: text.length)));
+  }
+
+  Widget _shortcuts() {
+    final value = _page;
+    final base = _controller.text.isEmpty ? 0 : value;
+    final max = (widget.total ?? 99999).clamp(0, 99999);
+    final delta = (value ?? widget.current) - widget.current;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 8),
+      Wrap(spacing: 4, children: [
+        for (final step in [1, 10, 30])
+          FilledButton.tonal(
+            style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 9),
+                minimumSize: const Size(44, 40)),
+            onPressed: base == null || base + step > max
+                ? null
+                : () => _setPage(base + step),
+            child: Text('+$step'),
+          ),
+        IconButton(
+          tooltip: LocaleKeys.page_reset.tr(),
+          onPressed:
+              value == widget.current ? null : () => _setPage(widget.current),
+          icon: const Icon(Icons.undo_rounded),
+        ),
+      ]),
+      if (value != null)
+        Text(
+            [
+              if (delta != 0)
+                LocaleKeys.page_delta
+                    .tr(args: ['${delta > 0 ? '+' : ''}$delta']),
+              if (widget.total != null)
+                LocaleKeys.page_remaining
+                    .tr(args: ['${widget.total! - value}']),
+            ].join('  ·  '),
+            style: Theme.of(context).textTheme.bodyMedium),
+    ]);
+  }
+
   void _save() {
     final page = _page;
     if (page != null) Navigator.of(context).pop(page);
@@ -71,31 +116,37 @@ class _PageDialogState extends State<_PageDialog> {
     return AlertDialog(
       scrollable: true,
       title: Text(widget.title),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        inputFormatters: [
-          // Convert full-width digits before digitsOnly discards them.
-          TextInputFormatter.withFunction((old, value) => value.copyWith(
-                text: value.text.replaceAllMapped(
-                    RegExp('[０-９]+'), (match) => foldWidth(match[0]!)),
-              )),
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(5),
-        ],
-        decoration: InputDecoration(
-          suffixText: total != null
-              ? LocaleKeys.of_pages.tr(args: ['$total'])
-              : LocaleKeys.page_unit.tr(),
-          // e.g. a book can't have fewer pages than the page it's at
-          helperText: widget.min > 0
-              ? LocaleKeys.at_least_pages.tr(args: ['${widget.min}'])
-              : null,
-        ),
-        onChanged: (_) => setState(() {}),
-        onSubmitted: (_) => _save(),
-      ),
+      content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                // Convert full-width digits before digitsOnly discards them.
+                TextInputFormatter.withFunction((old, value) => value.copyWith(
+                      text: value.text.replaceAllMapped(
+                          RegExp('[０-９]+'), (match) => foldWidth(match[0]!)),
+                    )),
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(5),
+              ],
+              decoration: InputDecoration(
+                suffixText: total != null
+                    ? LocaleKeys.of_pages.tr(args: ['$total'])
+                    : LocaleKeys.page_unit.tr(),
+                // e.g. a book can't have fewer pages than the page it's at
+                helperText: widget.min > 0
+                    ? LocaleKeys.at_least_pages.tr(args: ['${widget.min}'])
+                    : null,
+              ),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _save(),
+            ),
+            if (widget.min == 0) _shortcuts(),
+          ]),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),

@@ -512,6 +512,9 @@ abstract class LocaleKeys {
   static const discard_changes = 'discard_changes';
   static const keep_editing = 'keep_editing';
   static const discard = 'discard';
+  static const page_remaining = 'page_remaining';
+  static const page_reset = 'page_reset';
+  static const page_delta = 'page_delta';
   static const page_now = 'page_now';
   static const of_pages = 'of_pages';
   static const marked_finished = 'marked_finished';

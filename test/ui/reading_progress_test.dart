@@ -54,6 +54,39 @@ void main() {
     expect(find.textContaining('523'), findsOneWidget);
   });
 
+  testWidgets('page shortcuts preview changes, reset and respect the last page',
+      (tester) async {
+    final saved = <int>[];
+    await pumpAt(
+        tester,
+        ReadingProgressCard(
+            book: _reading()..currentPage = 1189,
+            onChanged: saved.add,
+            onPagesChanged: (_) {}),
+        width: 320,
+        scale: 1.3);
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+10'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('残り1ページ'), findsOneWidget);
+    expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, '+10'))
+            .onPressed,
+        isNull);
+    await tester.ensureVisible(find.byIcon(Icons.undo_rounded));
+    await tester.tap(find.byIcon(Icons.undo_rounded));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('残り11ページ'), findsOneWidget);
+    expect(saved, isEmpty);
+    await tester.tap(find.text('+1'));
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(saved, [1190]);
+  });
+
   for (final total in [null, 0, 1200]) {
     testWidgets('first shelf entry with total $total and selection mode',
         (tester) async {
