@@ -245,6 +245,11 @@ abstract class LocaleKeys {
   static const minute = 'minute';
   static const set_custom_reading_time = 'set_custom_reading_time';
   static const select_all = 'select_all';
+  static const book_query_hint = 'book_query_hint';
+  static const preview_on = 'preview_on';
+  static const preview_off = 'preview_off';
+  static const title_preview = 'title_preview';
+  static const title_preview_description = 'title_preview_description';
   static const general_search = 'general_search';
   static const no_search_results = 'no_search_results';
   static const click_to_add_book_manually = 'click_to_add_book_manually';

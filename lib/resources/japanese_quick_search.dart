@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart';
 import 'package:openreads/core/helpers/search_text.dart';
+import 'package:openreads/core/helpers/ndl_ranking.dart';
 import 'package:openreads/model/ndl_search_result.dart';
 import 'package:openreads/model/japan_search.dart';
 import 'package:openreads/resources/ndl_search_service.dart';
@@ -21,6 +22,7 @@ class JapaneseQuickSearch {
   // Keep connections alive between searches on this screen. An injected
   // client belongs to its caller.
   void close() {
+    cancelPreview();
     _owned?.close();
     _owned = null;
   }
@@ -47,6 +49,58 @@ class JapaneseQuickSearch {
         .toList();
   }
 
+  // Only titles are suggested while typing. Keep edition and volume identity
+  // so tapping a suggestion can open that book without a second search.
+  List<NDLSearchResult> titleSuggestions(String text,
+      {Iterable<NDLSearchResult> recent = const []}) {
+    final query = SearchQuery.parse(text);
+    final books = <String, NDLSearchResult>{};
+    for (final book in [
+      ...recent.take(50),
+      for (final entry in _cache.entries)
+        if (entry.key.host == 'jpsearch.go.jp') ...entry.value,
+    ]) {
+      if (book.isbn != null) books.putIfAbsent(book.isbn!, () => book);
+    }
+    final matches = _matches(books.values.toList(), query, NDLSearchMode.title);
+    return rankNDLResults(matches, query).take(6).map((s) => s.result).toList();
+  }
+
+  // An explicit search for the same URI can adopt a pending preview.
+  // Refilter the raw page because general search also accepts author matches.
+  _TitlePreview? _preview;
+
+  void cancelPreview() {
+    _preview?.token.cancel();
+    _preview = null;
+  }
+
+  static const _spacing = Duration(seconds: 1);
+
+  Duration get previewDelay {
+    const debounce = Duration(milliseconds: 300);
+    final last = _last['jpsearch.go.jp'];
+    if (last == null) return debounce;
+    final elapsed = _now().difference(last);
+    if (elapsed.isNegative) return debounce;
+    final remaining = _spacing - elapsed;
+    return remaining > debounce ? remaining : debounce;
+  }
+
+  static String _term(SearchQuery query) =>
+      query.volume == null ? query.normalized : '${query.core} ${query.volume}';
+
+  Future<void> previewTitle(String text) async {
+    cancelPreview();
+    final token = NDLSearchToken();
+    final uri = _japanUri(_term(SearchQuery.parse(text)));
+    final pending =
+        search(text, NDLSearchMode.title, japanSearch: true, token: token);
+    _preview = _TitlePreview(uri, token, pending);
+    await pending;
+    if (identical(_preview?.token, token)) _preview = null;
+  }
+
   Future<List<NDLSearchResult>> search(String text, NDLSearchMode mode,
       {bool japanSearch = false, NDLSearchToken? token}) async {
     if (mode == NDLSearchMode.fuzzy || token?.cancelled == true) {
@@ -54,9 +108,7 @@ class JapaneseQuickSearch {
     }
     final query = SearchQuery.parse(text);
     if (foldTitle(query.core).isEmpty) return const [];
-    final term = query.volume == null
-        ? query.normalized
-        : '${query.core} ${query.volume}';
+    final term = _term(query);
     final uri = japanSearch
         ? _japanUri(term)
         : Uri.parse('${OpenLibraryService.baseUrl}/search.json').replace(
@@ -67,13 +119,30 @@ class JapaneseQuickSearch {
                   'key,title,author_name,editions,editions.key,editions.title,editions.isbn,editions.language',
             },
           );
+    final preview = _preview;
+    if (preview != null && uri == preview.uri) {
+      _preview = null;
+      if (token != null) {
+        unawaited(token.whenCancelled.then((_) => preview.token.cancel()));
+      }
+      await preview.pending;
+      if (token?.cancelled == true) return const [];
+    }
     final cached = _cache[uri];
     if (cached != null) return _matches(cached, query, mode);
 
     // Skip rather than queue a speculative lookup for a rapidly changing query.
     final now = _now();
     final last = _last[uri.host];
-    if (last != null && now.difference(last) < const Duration(seconds: 1)) {
+    if (last != null &&
+        !now.isBefore(last) &&
+        now.difference(last) < _spacing) {
+      // A completed prefix may already contain the submitted title. Never
+      // make the other catalogs wait for the Japan Search rate limit.
+      if (japanSearch &&
+          (mode == NDLSearchMode.general || mode == NDLSearchMode.title)) {
+        return titleSuggestions(text);
+      }
       return const [];
     }
     _last[uri.host] = now;
@@ -172,4 +241,11 @@ class JapaneseQuickSearch {
           .where((s) => s.isNotEmpty)
           .toList()
       : const [];
+}
+
+class _TitlePreview {
+  _TitlePreview(this.uri, this.token, this.pending);
+  final Uri uri;
+  final NDLSearchToken token;
+  final Future<List<NDLSearchResult>> pending;
 }

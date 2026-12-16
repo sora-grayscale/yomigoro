@@ -138,6 +138,8 @@ class JapaneseBookSearch {
           await quick.search(text, mode, japanSearch: fromJapan, token: token);
       if (finished || token.cancelled || books.isEmpty) return;
       if (fromJapan) {
+        // A cached prefix can contain the exact volume already shown.
+        if (books.every(japan.contains)) return;
         japan = [...books, ...japan];
       } else {
         open = books;

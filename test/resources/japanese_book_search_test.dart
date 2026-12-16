@@ -11,6 +11,8 @@ import 'package:openreads/resources/japanese_book_search.dart';
 import 'package:openreads/resources/japanese_quick_search.dart';
 import 'package:openreads/resources/ndl_search_service.dart';
 
+import '../japan_search_fixture.dart';
+
 const _title = '葬送のフリーレン';
 const _one = '9784098501809';
 const _two = '9784098501816';
@@ -27,33 +29,6 @@ NDLSearchResult book(String isbn,
 
 http.Response json(Object data) =>
     http.Response.bytes(utf8.encode(jsonEncode(data)), 200);
-
-http.Response japan() => json({
-      'list': [
-        for (final isbn in [_one, _two])
-          {
-            'bibnl-rdf:RDF': {
-              'dcndl:BibResource': {
-                'dcndl:materialType_rdfs:label-s': '図書',
-                'rdfs:seeAlso_rdf:resource-u': [
-                  'http://iss.ndl.go.jp/isbn/$isbn'
-                ],
-                'dc:title': {
-                  'rdf:Description': {'rdf:value-s': _title}
-                },
-                'dcndl:volume': {
-                  'rdf:Description': {
-                    'rdf:value-s': isbn == _one ? 'VOL.1' : 'VOL.2'
-                  }
-                },
-                'dc:creator-s': '山田鐘人 原作',
-                'dcterms:extent-s': '177p ; 18cm',
-                'dcterms:date-s': '2020.8',
-              }
-            }
-          }
-      ]
-    });
 
 http.Response open() => json({
       'docs': [
@@ -83,6 +58,59 @@ http.Response ndl() => http.Response.bytes(utf8.encode('''
 </rss>'''), 200);
 
 void main() {
+  test('a submitted refinement uses the prefix during the preview cooldown',
+      () async {
+    var now = DateTime(2026);
+    var calls = 0;
+    final quick = JapaneseQuickSearch(
+        clock: () => now,
+        client: MockClient((_) async {
+          calls++;
+          return japan();
+        }));
+    await quick.previewTitle('葬送');
+    now = now.add(const Duration(milliseconds: 100));
+    expect(quick.previewDelay, const Duration(milliseconds: 900));
+    final matches = await quick.search('葬送のフリーレン 2', NDLSearchMode.general,
+        japanSearch: true);
+    expect(matches.single.isbn, _two);
+    expect(await quick.search('別の本', NDLSearchMode.general, japanSearch: true),
+        isEmpty);
+    expect(calls, 1);
+    now = now.add(const Duration(milliseconds: 900));
+    expect(quick.previewDelay, const Duration(milliseconds: 300));
+  });
+
+  test('submit adopts a pending title preview and restores author matches',
+      () async {
+    final response = Completer<http.Response>();
+    var sent = 0;
+    final quick = JapaneseQuickSearch(client: MockClient((_) {
+      sent++;
+      return response.future;
+    }));
+    final typing = quick.previewTitle('山田鐘人');
+    final submitted =
+        quick.search('山田鐘人', NDLSearchMode.general, japanSearch: true);
+    response.complete(japan());
+    await typing;
+    expect(await submitted, hasLength(2));
+    expect(sent, 1);
+    expect(quick.titleSuggestions('山田鐘人'), isEmpty);
+    expect(quick.titleSuggestions('葬送のフリーレン ２巻').single.isbn, _two);
+  });
+
+  test('a late cancelled preview does not populate the cache', () async {
+    final response = Completer<http.Response>();
+    final quick =
+        JapaneseQuickSearch(client: MockClient((_) => response.future));
+    final typing = quick.previewTitle('葬送');
+    quick.cancelPreview();
+    response.complete(japan());
+    await typing;
+    expect(quick.titleSuggestions('葬送'), isEmpty);
+  });
+
   setUp(NDLSearchService.resetForTesting);
   test(
       'an extra catalog breaks a tie but cannot promote a weaker title or special edition',

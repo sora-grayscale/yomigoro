@@ -6,6 +6,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:hydrated_bloc/hydrated_bloc.dart' show HydratedBloc;
+import 'package:openreads/core/helpers/search_text.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
@@ -86,6 +88,88 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       );
 
   final _searchController = TextEditingController();
+  static const _previewKey = 'japanSearchTitlePreview';
+  bool _onlinePreview = HydratedBloc.storage.read(_previewKey) == true;
+  Timer? _typingTimer;
+  String _typed = '';
+  List<_TitleSuggestion> _suggestions = const [];
+
+  void _stopTyping({bool submitting = false}) {
+    _typingTimer?.cancel();
+    _typingTimer = null;
+    if (!submitting) _quickSearch.cancelPreview();
+    _suggestions = const [];
+  }
+
+  void _onTyping({bool force = false}) {
+    final value = _searchController.value;
+    final text = value.composing.isCollapsed ? value.text.trim() : '';
+    if (!force && text == _typed) return;
+    _typed = text;
+    final hadSuggestions = _suggestions.isNotEmpty;
+    _stopTyping();
+    final type =
+        _getOLSearchTypeEnum(context.read<OpenLibrarySearchBloc>().state);
+    if ((type != OLSearchType.general && type != OLSearchType.title) ||
+        !NDLSearchService.isJapaneseQuery(text) ||
+        foldTitle(SearchQuery.parse(text).core).runes.length < 2) {
+      if (hadSuggestions) setState(() {});
+      return;
+    }
+
+    void showTitles() {
+      final recent =
+          _ndlSearch?.items.take(50).map((item) => item.result).toSet() ??
+              <NDLSearchResult>{};
+      final books = _quickSearch.titleSuggestions(text, recent: recent);
+      if (hadSuggestions || books.isNotEmpty) {
+        setState(() => _suggestions = [
+              for (final book in books)
+                _TitleSuggestion(book, recent.contains(book)),
+            ]);
+      }
+    }
+
+    showTitles();
+    if (!_onlinePreview) return;
+    _typingTimer = Timer(_quickSearch.previewDelay, () async {
+      if (!mounted ||
+          !_onlinePreview ||
+          ModalRoute.of(context)?.isCurrent == false) {
+        return;
+      }
+      final timer = _typingTimer;
+      await _quickSearch.previewTitle(text);
+      if (mounted && identical(timer, _typingTimer)) showTitles();
+    });
+  }
+
+  Future<void> _configurePreview() async {
+    final enabled = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(LocaleKeys.title_preview.tr()),
+        content: Text(LocaleKeys.title_preview_description.tr()),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(LocaleKeys.cancel.tr())),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, !_onlinePreview),
+              child: Text((_onlinePreview
+                      ? LocaleKeys.preview_off
+                      : LocaleKeys.preview_on)
+                  .tr())),
+        ],
+      ),
+    );
+    if (!mounted || enabled == null) return;
+    setState(() => _onlinePreview = enabled);
+    if (!enabled || _typed != _searchTerm) _onTyping(force: true);
+    await HydratedBloc.storage.write(_previewKey, enabled);
+  }
+
   int offset = 0;
   final _pageSize = 10;
   String? _searchTerm;
@@ -383,6 +467,11 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   Widget _matchCard(NDLSearchResult book) {
     final source = _sources[book.isbn];
     if (source == null) return _buildNDLResultCard(book);
+    return _editionTile(book, source);
+  }
+
+  Widget _editionTile(NDLSearchResult book, String source,
+      {bool suggestion = false, bool fromNDL = false}) {
     final isbn = book.isbn!;
     return ListTile(
       key: ValueKey(isbn),
@@ -391,7 +480,17 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       trailing: Icon(_inLibrary([isbn]) ? Icons.check_circle : Icons.add),
       onTap: () {
         // Reuse the keyword request instead of queueing another NDL lookup.
-        final pending = _ndlPending;
+        if (suggestion) {
+          FocusManager.instance.primaryFocus?.unfocus();
+          _typingTimer?.cancel();
+          _typingTimer = null;
+          _quickSearch.cancelPreview();
+          if (fromNDL) {
+            _saveNDLResult(result: book, isbn: isbn);
+            return;
+          }
+        }
+        final pending = suggestion ? null : _ndlPending;
         _saveNDLResult(
           result: book,
           isbn: isbn,
@@ -593,6 +692,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   // set for it is in the bloc's state
   void _startNewSearch({bool asWords = false}) {
     if (_searchController.text.trim().isEmpty) return;
+    _typed = _searchController.text.trim();
+    _stopTyping(submitting: true);
     _leaveNDLSearch();
 
     numberOfResults = null;
@@ -783,6 +884,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     }
 
     FocusManager.instance.primaryFocus?.unfocus();
+    _stopTyping();
     context.read<OpenLibrarySearchBloc>().add(const OpenLibrarySearchSetISBN());
 
     final isbn = await Navigator.push<String>(
@@ -830,6 +932,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       _startNewSearch();
       return;
     }
+    _stopTyping();
     final changed = openLibrarySearchBloc.stream.first;
 
     switch (value) {
@@ -926,6 +1029,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   @override
   void initState() {
     super.initState();
+    _searchController.addListener(_onTyping);
     _librarySubscription = bookCubit.allBooks.listen((books) {
       if (mounted) setState(() => _libraryISBNs = isbnKeysOf(books));
     });
@@ -950,6 +1054,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
 
   @override
   void dispose() {
+    _stopTyping();
     _librarySubscription?.cancel();
     _ndlToken?.cancel();
     if (widget.quickSearch == null) _quickSearch.close();
@@ -974,6 +1079,13 @@ class _SearchOLScreenState extends State<SearchOLScreen>
             style: const TextStyle(fontSize: 18),
           ),
           actions: [
+            IconButton(
+              tooltip: LocaleKeys.title_preview.tr(),
+              isSelected: _onlinePreview,
+              onPressed: _configurePreview,
+              icon: const Icon(Icons.bolt_outlined),
+              selectedIcon: const Icon(Icons.bolt),
+            ),
             Opacity(
               opacity: (Platform.isAndroid || Platform.isIOS) ? 1.0 : 0.5,
               child: IconButton(
@@ -989,16 +1101,27 @@ class _SearchOLScreenState extends State<SearchOLScreen>
             _buildSearchField(context),
             _buildSearchTypeChips(),
             _buildDivider(),
-            _buildNumberOfResults(),
-            (searchActivated)
-                ? Expanded(
-                    child: _searchingISBN
-                        ? _buildFirstPageProgressIndicator(context)
-                        : _searchingISBNError
-                            ? _buildNoItemsFoundIndicator()
-                            : _buildSearchResults(),
-                  )
-                : const SizedBox.shrink(),
+            if (_suggestions.isNotEmpty)
+              Expanded(
+                  child: ListView(
+                children: [
+                  for (final entry in _suggestions)
+                    _editionTile(
+                        entry.book, entry.fromNDL ? 'NDL' : 'Japan Search',
+                        suggestion: true, fromNDL: entry.fromNDL),
+                ],
+              ))
+            else ...[
+              _buildNumberOfResults(),
+              if (searchActivated)
+                Expanded(
+                  child: _searchingISBN
+                      ? _buildFirstPageProgressIndicator(context)
+                      : _searchingISBNError
+                          ? _buildNoItemsFoundIndicator()
+                          : _buildSearchResults(),
+                ),
+            ],
           ],
         ),
       ),
@@ -1354,6 +1477,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
           Expanded(
             child: BookTextField(
               controller: _searchController,
+              hintText: LocaleKeys.book_query_hint.tr(),
               keyboardType: TextInputType.name,
               maxLength: 99,
               autofocus: true,
@@ -1385,4 +1509,10 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       ),
     );
   }
+}
+
+class _TitleSuggestion {
+  const _TitleSuggestion(this.book, this.fromNDL);
+  final NDLSearchResult book;
+  final bool fromNDL;
 }

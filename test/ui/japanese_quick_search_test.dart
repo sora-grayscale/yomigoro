@@ -15,6 +15,7 @@ import 'package:openreads/resources/japanese_quick_search.dart';
 import 'package:openreads/resources/ndl_search_service.dart';
 import 'package:openreads/ui/search_ol_screen/search_ol_screen.dart';
 
+import '../japan_search_fixture.dart';
 import 'harness.dart';
 
 class _Shelf extends Fake implements BookCubit {
@@ -55,6 +56,74 @@ http.Response candidates() => http.Response.bytes(
 
 void main() {
   setUpAll(setUpUi);
+  testWidgets('title preview requires opt-in, committed text and 300 ms idle',
+      (tester) async {
+    bookCubit = _Shelf();
+    final requests = <Uri>[];
+    await pumpAt(
+        tester,
+        BlocProvider(
+            create: (_) => OpenLibrarySearchBloc(),
+            child: SearchOLScreen(
+              status: BookStatus.forLater,
+              quickSearch:
+                  JapaneseQuickSearch(client: MockClient((request) async {
+                requests.add(request.url);
+                return japan();
+              })),
+            )),
+        width: 360,
+        scale: 1);
+    final field = find.byType(TextField);
+    await tester.enterText(field, '葬送');
+    await tester.pump(const Duration(seconds: 1));
+    expect(requests, isEmpty);
+    await tester.enterText(field, '');
+    await tester.tap(find.byTooltip('タイトルの先読み'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('オンにする'));
+    await tester.pumpAndSettle();
+    for (final label in ['著者', 'ISBN']) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.enterText(field, '山田鐘人');
+      await tester.pump(const Duration(seconds: 1));
+      expect(requests, isEmpty);
+      await tester.enterText(field, '');
+      await tester.pump();
+    }
+    await tester.tap(find.text('すべて'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field, '葬');
+    await tester.pump(const Duration(seconds: 1));
+    tester.testTextInput.updateEditingValue(const TextEditingValue(
+        text: '葬送', composing: TextRange(start: 0, end: 2)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(requests, isEmpty);
+    await tester.enterText(field, '葬送');
+    await tester.pump(const Duration(milliseconds: 220));
+    await tester.enterText(field, '葬送の');
+    await tester.pump(const Duration(milliseconds: 299));
+    expect(requests, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+    expect(requests.single.host, 'jpsearch.go.jp');
+    expect(requests.single.queryParameters['keyword'], '葬送の');
+    expect(find.text('葬送のフリーレン VOL.1').hitTestable(), findsOneWidget);
+    await tester.enterText(field, '葬送のフリーレン 2');
+    await tester.pump();
+    expect(find.text('葬送のフリーレン VOL.1'), findsNothing);
+    expect(find.text('葬送のフリーレン VOL.2'), findsOneWidget);
+    await tester.tap(find.byTooltip('タイトルの先読み'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('オフにする'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field, '別の本');
+    await tester.pump(const Duration(seconds: 1));
+    expect(requests, hasLength(1));
+    expect(find.text('葬送のフリーレン VOL.2'), findsNothing);
+  });
+
   test('uses a unique Japanese edition ISBN and respects mode and volume',
       () async {
     var calls = 0;

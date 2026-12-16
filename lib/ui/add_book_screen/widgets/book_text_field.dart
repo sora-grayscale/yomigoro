@@ -12,6 +12,7 @@ class BookTextField extends StatefulWidget {
     super.key,
     required this.controller,
     this.hint,
+    this.hintText,
     this.icon,
     required this.keyboardType,
     required this.maxLength,
@@ -28,6 +29,7 @@ class BookTextField extends StatefulWidget {
 
   final TextEditingController controller;
   final String? hint;
+  final String? hintText;
   final IconData? icon;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
@@ -77,7 +79,7 @@ class _BookTextFieldState extends State<BookTextField> {
           color: Theme.of(context)
               .colorScheme
               .surfaceContainerHighest
-              .withOpacity(0.5),
+              .withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(cornerRadius),
         ),
         child: Scrollbar(
@@ -145,6 +147,7 @@ class _BookTextFieldState extends State<BookTextField> {
       onSubmitted: widget.onSubmitted ?? (_) {},
       decoration: InputDecoration(
         labelText: widget.hint,
+        hintText: widget.hintText,
         labelStyle: const TextStyle(fontSize: 14),
         icon: (widget.icon != null)
             ? Icon(
