@@ -509,6 +509,13 @@ abstract class LocaleKeys {
   static const added_as_read = 'added_as_read';
   static const search_next = 'search_next';
   static const search_added_count = 'search_added_count';
+  static const batch_choose = 'batch_choose';
+  static const batch_selected = 'batch_selected';
+  static const batch_scope = 'batch_scope';
+  static const batch_read_note = 'batch_read_note';
+  static const batch_skipped = 'batch_skipped';
+  static const batch_series = 'batch_series';
+  static const batch_series_clear = 'batch_series_clear';
   static const add_to_pile = 'add_to_pile';
   static const shared_book_finish_editing = 'shared_book_finish_editing';
   static const upstream_app = 'upstream_app';

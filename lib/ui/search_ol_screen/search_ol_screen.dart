@@ -22,6 +22,8 @@ import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/open_library_search_bloc/open_library_search_bloc.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
+import 'package:openreads/logic/cubit/book_cubit.dart' show SearchAddition;
+import 'package:openreads/ui/search_ol_screen/widgets/search_batch_sheet.dart';
 import 'package:openreads/logic/cubit/default_book_tags_cubit.dart';
 import 'package:openreads/logic/cubit/edit_book_cubit.dart';
 import 'package:openreads/model/ol_edition_result.dart';
@@ -486,15 +488,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         return null;
       });
 
-  Future<void> _quickAdd(NDLSearchResult result,
-      {required bool supplement, bool read = false}) async {
-    final isbn = normalizeISBN(result.isbn!)!;
-    if (_savingISBNs.containsKey(isbn) || _inLibrary([isbn])) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    final messenger = ScaffoldMessenger.of(context);
-    final shelf = bookCubit;
-    final query = _searchController.text;
-    final wanted = widget.wanted;
+  SearchAddition _prepareAddition(NDLSearchResult result, String isbn,
+      {required bool read, required bool supplement}) {
     // Backfilling a shelf must not count earlier reads towards today's goal.
     final book = _editionBook(result, isbn,
         quickStatus: read ? BookStatus.read : BookStatus.forLater);
@@ -519,23 +514,38 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       );
     }
 
-    void notify(String text, {SnackBarAction? action}) {
-      if (!messenger.mounted) return;
-      messenger
-        ..removeCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-            content: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis),
-            action: action,
-            persist: false,
-            duration: const Duration(seconds: 6)));
-    }
+    return SearchAddition(
+        book, _covers(result, isbn), supplement ? enrich : null);
+  }
 
-    setState(() => _savingISBNs[isbn] = book.status);
+  void _notify(ScaffoldMessengerState messenger, String text,
+      {SnackBarAction? action}) {
+    if (!messenger.mounted) return;
+    messenger
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis),
+          action: action,
+          persist: false,
+          duration: const Duration(seconds: 6)));
+  }
+
+  Future<void> _quickAdd(NDLSearchResult result,
+      {required bool supplement, bool read = false}) async {
+    final isbn = normalizeISBN(result.isbn!)!;
+    if (_savingISBNs.containsKey(isbn) || _inLibrary([isbn])) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final messenger = ScaffoldMessenger.of(context);
+    final shelf = bookCubit;
+    final query = _searchController.text;
+    final wanted = widget.wanted;
+    final job =
+        _prepareAddition(result, isbn, read: read, supplement: supplement);
+    setState(() => _savingISBNs[isbn] = job.book.status);
     try {
-      final saved = await shelf.addSearchBook(
-          book, _covers(result, isbn), supplement ? enrich : null);
+      final saved = await shelf.addSearchBook(job.book, job.covers, job.enrich);
       if (saved == null) {
-        notify(LocaleKeys.book_already_in_library.tr());
+        _notify(messenger, LocaleKeys.book_already_in_library.tr());
         return;
       }
       if (mounted) {
@@ -549,8 +559,9 @@ class _SearchOLScreenState extends State<SearchOLScreen>
                   ? LocaleKeys.added_to_wanted
                   : LocaleKeys.added_to_pile)
           .tr();
-      final title = [book.title, book.subtitle].whereType<String>().join(' ');
-      notify('$message\n$title',
+      final title =
+          [job.book.title, job.book.subtitle].whereType<String>().join(' ');
+      _notify(messenger, '$message\n$title',
           action: SnackBarAction(
               label: LocaleKeys.undo.tr(),
               onPressed: () async {
@@ -562,13 +573,103 @@ class _SearchOLScreenState extends State<SearchOLScreen>
                 } catch (_) {
                   // The book is still on the shelf.
                 }
-                notify(LocaleKeys.undo_add_failed.tr());
+                _notify(messenger, LocaleKeys.undo_add_failed.tr());
               }));
     } catch (_) {
-      notify(LocaleKeys.quick_add_failed.tr());
+      _notify(messenger, LocaleKeys.quick_add_failed.tr());
     } finally {
       if (mounted) setState(() => _savingISBNs.remove(isbn));
     }
+  }
+
+  bool _eligible(NDLSearchResult book) =>
+      book.isbn != null &&
+      isISBN(book.isbn!) &&
+      book.title.trim().isNotEmpty &&
+      book.authors.any((name) => name.trim().isNotEmpty);
+
+  // Only offer the current search, never a stale preview or a hidden page.
+  Iterable<NDLSearchResult> _batchCandidates() sync* {
+    if (!searchActivated ||
+        !_isNDLSearch ||
+        _searchingISBN ||
+        _suggestions.isNotEmpty) {
+      return;
+    }
+    final results = _ndlResults.isEmpty ? _preview : _ndlResults.values;
+    final seen = <String>{};
+    for (final book in results) {
+      if (!_eligible(book)) continue;
+      final isbn = normalizeISBN(book.isbn!)!;
+      if (seen.add(isbn) &&
+          !_libraryISBNs.contains(isbn) &&
+          !_savingISBNs.containsKey(isbn)) {
+        yield book;
+      }
+    }
+  }
+
+  Future<void> _chooseBatch() async {
+    final books = _batchCandidates().toList();
+    if (books.isEmpty) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final sources = _sources;
+    final messenger = ScaffoldMessenger.of(context);
+    final shelf = bookCubit;
+    final query = _searchController.text;
+    var requested = 0;
+    final saved = await showModalBottomSheet<List<Book>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      enableDrag: false,
+      builder: (_) => SearchBatchSheet(
+        books: books,
+        wanted: widget.wanted,
+        save: (selected, status) {
+          requested = selected.length;
+          return shelf.addSearchBatch([
+            for (final result in selected)
+              _prepareAddition(result, normalizeISBN(result.isbn!)!,
+                  read: status == BookStatus.read,
+                  supplement: sources.containsKey(result.isbn)),
+          ]);
+        },
+      ),
+    );
+    if (saved == null) return;
+    if (saved.isEmpty) {
+      _notify(messenger, LocaleKeys.book_already_in_library.tr());
+      return;
+    }
+    final isbns = isbnKeysOf(saved);
+    if (mounted) {
+      setState(() {
+        _libraryISBNs = {..._libraryISBNs, ...isbns};
+        _addedISBNs.addAll(isbns);
+        if (_searchController.text == query) _addedQuery = query;
+      });
+    }
+    final skipped = requested - saved.length;
+    _notify(
+        messenger,
+        [
+          LocaleKeys.search_added_count.tr(args: ['${saved.length}']),
+          if (skipped > 0) LocaleKeys.batch_skipped.tr(args: ['$skipped']),
+        ].join('\n'),
+        action: SnackBarAction(
+            label: LocaleKeys.undo.tr(),
+            onPressed: () async {
+              try {
+                if (await shelf.undoSearchBatch(saved)) {
+                  if (mounted) setState(() => _addedISBNs.removeAll(isbns));
+                  return;
+                }
+              } catch (_) {
+                // The transaction rolled back.
+              }
+              _notify(messenger, LocaleKeys.undo_add_failed.tr());
+            }));
   }
 
   Widget _matchCard(NDLSearchResult book) =>
@@ -578,10 +679,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       {bool suggestion = false}) {
     final isbn = book.isbn;
     final supplement = source != null && isbn != null;
-    final eligible = isbn != null &&
-        isISBN(isbn) &&
-        book.title.trim().isNotEmpty &&
-        book.authors.any((name) => name.trim().isNotEmpty);
+    final eligible = _eligible(book);
     return EditionCard(
       key: isbn == null ? null : ValueKey(isbn),
       book: book,
@@ -746,6 +844,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       _ndlNextBlock = block + 1;
 
       final items = _ndlItems(more.map((e) => e.result));
+      if (items.isNotEmpty) setState(() {});
       if (items.isNotEmpty || more.isEmpty) return items;
     }
   }
@@ -1182,6 +1281,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final canChooseBatch = _batchCandidates().take(2).length == 2;
 
     return KeyboardDismissible(
       child: Scaffold(
@@ -1240,7 +1340,29 @@ class _SearchOLScreenState extends State<SearchOLScreen>
                 ],
               ))
             else ...[
-              _buildNumberOfResults(),
+              if (canChooseBatch)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (numberOfResults != null &&
+                            !_ndlUnavailable &&
+                            _ndlSearch?.truncated != true)
+                          Text(LocaleKeys.books_found.plural(numberOfResults!),
+                              style: Theme.of(context).textTheme.labelMedium),
+                        TextButton.icon(
+                          icon: const Icon(Icons.checklist_rounded),
+                          onPressed: _chooseBatch,
+                          label: Text(LocaleKeys.batch_choose.tr()),
+                        )
+                      ]),
+                ),
+              if (_ndlUnavailable ||
+                  _ndlSearch?.truncated == true ||
+                  !canChooseBatch)
+                _buildNumberOfResults(),
               if (!searchActivated)
                 Expanded(child: Builder(builder: _searchHint))
               else

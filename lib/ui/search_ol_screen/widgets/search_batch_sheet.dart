@@ -1,0 +1,230 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:openreads/core/constants/enums/book_status.dart';
+import 'package:openreads/generated/locale_keys.g.dart';
+import 'package:openreads/core/helpers/series_parser.dart';
+import 'package:openreads/model/book.dart';
+import 'package:openreads/model/ndl_search_result.dart';
+
+/// A snapshot keeps the user's selection stable when another catalog replies.
+class SearchBatchSheet extends StatefulWidget {
+  const SearchBatchSheet({
+    super.key,
+    required this.books,
+    required this.wanted,
+    required this.save,
+  });
+
+  final List<NDLSearchResult> books;
+  final bool wanted;
+  final Future<List<Book>> Function(List<NDLSearchResult>, BookStatus) save;
+
+  @override
+  State<SearchBatchSheet> createState() => _SearchBatchSheetState();
+}
+
+class _SearchBatchSheetState extends State<SearchBatchSheet> {
+  final _selected = <int>{};
+  final _order = <int>[];
+  final _groups = <int, List<int>>{};
+
+  @override
+  void initState() {
+    super.initState();
+    // Preserve the first appearance of each series, then sort its volumes.
+    final series = [
+      for (final b in widget.books)
+        parseSeriesInfo(
+            title: b.title, subtitle: b.subtitle, author: b.authors.join(', ')),
+    ];
+    final grouped = <Object, List<int>>{};
+    for (var i = 0; i < series.length; i++) {
+      final Object key = series[i].seriesKey ?? i;
+      (grouped[key] ??= <int>[]).add(i);
+    }
+    for (final group in grouped.values) {
+      if (group.length > 1) {
+        group.sort((a, b) {
+          final byVolume = series[a].volume!.compareTo(series[b].volume!);
+          return byVolume != 0 ? byVolume : a.compareTo(b);
+        });
+        if (grouped.length > 1) _groups[group.first] = group;
+      }
+      _order.addAll(group);
+    }
+  }
+
+  bool _saving = false;
+  bool _failed = false;
+
+  Future<void> _save(BookStatus status) async {
+    if (_saving || _selected.isEmpty) return;
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      final selected = [
+        for (final i in _order)
+          if (_selected.contains(i)) widget.books[i],
+      ];
+      final saved = await widget.save(selected, status);
+      if (mounted) Navigator.pop(context, saved);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _failed = true;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final all = _selected.length == widget.books.length;
+    final disabled = _selected.isEmpty || _saving;
+    final theme = Theme.of(context);
+    return PopScope(
+        canPop: !_saving,
+        child: SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * .9),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 4, 0),
+                    child: Row(children: [
+                      Expanded(
+                          child: Text(
+                              LocaleKeys.batch_selected.tr(args: [
+                                '${_selected.length}',
+                                '${widget.books.length}'
+                              ]),
+                              style: theme.textTheme.titleMedium)),
+                      IconButton(
+                          tooltip: LocaleKeys.cancel.tr(),
+                          onPressed:
+                              _saving ? null : () => Navigator.pop(context),
+                          icon: const Icon(Icons.close_rounded)),
+                    ])),
+                const Divider(height: 1),
+                Flexible(
+                    child: ListView.builder(
+                  shrinkWrap: _order.length < 6,
+                  itemCount: _order.length + 1,
+                  itemBuilder: (context, row) {
+                    if (row == 0) {
+                      return CheckboxListTile(
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: all,
+                        onChanged: _saving
+                            ? null
+                            : (value) => setState(() {
+                                  _selected.clear();
+                                  if (value == true) _selected.addAll(_order);
+                                }),
+                        title: Text(LocaleKeys.select_all.tr()),
+                        subtitle: Text(LocaleKeys.batch_scope.tr(),
+                            style: theme.textTheme.bodySmall),
+                      );
+                    }
+                    final i = _order[row - 1];
+                    final book = widget.books[i];
+                    final selected = _selected.contains(i);
+                    final tile = CheckboxListTile(
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: selected,
+                      tileColor: selected
+                          ? theme.colorScheme.primary.withValues(alpha: .07)
+                          : null,
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() {
+                                if (value == true) {
+                                  _selected.add(i);
+                                } else {
+                                  _selected.remove(i);
+                                }
+                              }),
+                      title: Text([book.title, book.subtitle]
+                          .whereType<String>()
+                          .join(' ')),
+                      subtitle: Text([
+                        book.authors.join(', '),
+                        book.publisher,
+                        book.publicationYear?.toString(),
+                        book.isbn
+                      ].whereType<String>().join(' · ')),
+                    );
+                    final group = _groups[i];
+                    if (group == null) return tile;
+                    final checked = _selected.containsAll(group);
+                    return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Divider(height: 1),
+                          TextButton.icon(
+                            icon: Icon(checked
+                                ? Icons.deselect_rounded
+                                : Icons.library_books_outlined),
+                            onPressed: _saving
+                                ? null
+                                : () => setState(() {
+                                      if (checked) {
+                                        _selected.removeAll(group);
+                                      } else {
+                                        _selected.addAll(group);
+                                      }
+                                    }),
+                            label: Text((checked
+                                    ? LocaleKeys.batch_series_clear
+                                    : LocaleKeys.batch_series)
+                                .tr(args: ['${group.length}'])),
+                          ),
+                          tile,
+                        ]);
+                  },
+                )),
+                const Divider(height: 1),
+                Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(children: [
+                      if (_failed)
+                        Text(LocaleKeys.quick_add_failed.tr(),
+                            style: TextStyle(color: theme.colorScheme.error)),
+                      if (!widget.wanted)
+                        Text(LocaleKeys.batch_read_note.tr(),
+                            style: theme.textTheme.bodySmall),
+                      if (_saving)
+                        const LinearProgressIndicator()
+                      else
+                        Wrap(
+                            spacing: 8,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              FilledButton.icon(
+                                  icon: Icon(widget.wanted
+                                      ? Icons.favorite_border_rounded
+                                      : Icons.bookmark_add_outlined),
+                                  label: Text((widget.wanted
+                                          ? LocaleKeys.add_to_wanted
+                                          : LocaleKeys.add_to_pile)
+                                      .tr()),
+                                  onPressed: disabled
+                                      ? null
+                                      : () => _save(BookStatus.forLater)),
+                              if (!widget.wanted)
+                                FilledButton.tonalIcon(
+                                    icon: const Icon(Icons.task_alt_rounded),
+                                    label: Text(LocaleKeys.add_as_read.tr()),
+                                    onPressed: disabled
+                                        ? null
+                                        : () => _save(BookStatus.read)),
+                            ]),
+                    ])),
+              ]),
+            )));
+  }
+}
