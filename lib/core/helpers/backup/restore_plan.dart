@@ -1,0 +1,112 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:openreads/core/helpers/backup/book_records.dart';
+import 'package:openreads/generated/locale_keys.g.dart';
+import 'package:openreads/model/book.dart';
+import 'package:openreads/model/book_memo.dart';
+import 'package:openreads/model/reading_log_entry.dart';
+
+/// Read the complete v5 shelf before making any changes to the database.
+class RestorePlan {
+  RestorePlan._();
+  final books = <Book>[];
+  final covers = <Uint8List?>[];
+  final log = <ReadingLogEntry>[];
+  final memos = <BookMemo>[];
+  int missingCovers = 0;
+
+  static RestorePlan read(Directory directory) {
+    final plan = RestorePlan._();
+    File file(String name) => File('${directory.path}/$name');
+    final ids = <int>{};
+    for (final row
+        in splitBookRecords(file('books.backup').readAsStringSync())) {
+      if (row.trim().isEmpty) continue;
+      final book = Book.fromJSON(jsonDecode(row));
+      final id = book.id;
+      if (id == null || !ids.add(id)) {
+        throw const FormatException('Invalid book ID');
+      }
+      Uint8List? bytes;
+      if (book.hasCover) {
+        book.cover = null;
+        final cover = file('$id.jpg');
+        if (cover.existsSync() && cover.lengthSync() > 0) {
+          bytes = cover.readAsBytesSync();
+        } else {
+          book.hasCover = false;
+          plan.missingCovers++;
+        }
+      }
+      plan.books.add(book);
+      plan.covers.add(bytes);
+    }
+    if (ids.isEmpty) throw const FormatException('Empty backup');
+
+    // Openreads archives can omit these files. A corrupt file must not
+    // be mistaken for an empty collection.
+    Iterable<Map<String, dynamic>> rows(String name) sync* {
+      final source = file(name);
+      if (!source.existsSync()) return;
+      final data = jsonDecode(source.readAsStringSync());
+      if (data is! List) throw FormatException(name);
+      for (final row in data) {
+        if (row is! Map<String, dynamic> || !ids.contains(row['book_id'])) {
+          throw FormatException(name);
+        }
+        yield row;
+      }
+    }
+
+    final days = <String>{};
+    for (final row in rows('reading_log.backup')) {
+      final entry = ReadingLogEntry.fromJSON(row);
+      if (entry == null ||
+          !days.add('${entry.bookId}/${ReadingLogEntry.dayKey(entry.day)}')) {
+        throw const FormatException('Invalid reading log');
+      }
+      plan.log.add(entry);
+    }
+    for (final row in rows('book_memos.backup')) {
+      final memo = BookMemo.fromJSON(row);
+      if (memo == null) throw const FormatException('Invalid memo');
+      plan.memos.add(memo);
+    }
+    return plan;
+  }
+
+  Future<bool> confirm(BuildContext context) async {
+    final deleted = books.where((book) => book.deleted).length;
+    return await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+                  scrollable: true,
+                  title: Text(LocaleKeys.restore_backup.tr()),
+                  content: Text([
+                    LocaleKeys.restore_summary.tr(args: [
+                      '${books.length - deleted}',
+                      '$deleted',
+                      '${log.length}',
+                      '${memos.length}'
+                    ]),
+                    if (missingCovers > 0)
+                      LocaleKeys.restore_missing_covers
+                          .tr(args: ['$missingCovers']),
+                    LocaleKeys.restore_backup_alert_content.tr(),
+                  ].join('\n\n')),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: Text(LocaleKeys.cancel.tr())),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: Text(LocaleKeys.restore_backup.tr())),
+                  ],
+                )) ??
+        false;
+  }
+}

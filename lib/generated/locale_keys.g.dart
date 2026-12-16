@@ -197,6 +197,9 @@ abstract class LocaleKeys {
   static const create_cloud_backup = 'create_cloud_backup';
   static const create_cloud_backup_description =
       'create_cloud_backup_description';
+  static const restore_summary = 'restore_summary';
+  static const restore_missing_covers = 'restore_missing_covers';
+  static const restore_invalid_data = 'restore_invalid_data';
   static const restore_backup = 'restore_backup';
   static const restore_backup_description_1 = 'restore_backup_description_1';
   static const restore_backup_description_2 = 'restore_backup_description_2';

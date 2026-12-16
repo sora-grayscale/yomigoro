@@ -18,6 +18,7 @@ import 'package:openreads/core/helpers/helpers.dart';
 
 import 'package:openreads/core/helpers/backup/backup.dart';
 import 'package:openreads/core/helpers/backup/book_records.dart';
+import 'package:openreads/core/helpers/backup/restore_plan.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/main.dart';
@@ -38,44 +39,6 @@ class BackupImport {
     final message = _restoreMessage ?? LocaleKeys.restore_successfull.tr();
     _restoreMessage = null;
     return message;
-  }
-
-  // the reading log of a backup of よみごろ, none in other backups or a
-  // log that can't be read: the books are restored still
-  static List<ReadingLogEntry> _readLog(Directory tmpPath) {
-    final file = File('${tmpPath.path}/reading_log.backup');
-    if (!file.existsSync()) return const [];
-    try {
-      final rows = jsonDecode(file.readAsStringSync());
-      if (rows is! List) return const [];
-      // a row that can't be read is left out, not the whole log
-      return rows
-          .whereType<Map<String, dynamic>>()
-          .map(ReadingLogEntry.fromJSON)
-          .whereType<ReadingLogEntry>()
-          .toList();
-    } catch (_) {
-      return const [];
-    }
-  }
-
-  // the notes on books (読書メモ) of a backup of よみごろ, none in other
-// backups; unlike the log, memos that can't be read stop the restore
-  static List<BookMemo> _readMemos(Directory tmpPath) {
-    final file = File('${tmpPath.path}/book_memos.backup');
-    if (!file.existsSync()) return const [];
-    try {
-      final rows = jsonDecode(file.readAsStringSync());
-      if (rows is List) {
-        return rows
-            .whereType<Map<String, dynamic>>()
-            .map(BookMemo.fromJSON)
-            .whereType<BookMemo>()
-            .toList();
-      }
-    } catch (_) {}
-    // what was written can't be lost: the library is left as it was
-    throw Exception(LocaleKeys.backup_not_valid.tr());
   }
 
   /// The library replaced by the books read from a backup, only once all
@@ -136,11 +99,10 @@ class BackupImport {
         final infoFileVersion =
             _checkInfoFileVersion(File(archivePath).readAsBytesSync(), tmpDir);
         if (infoFileVersion == 5) {
-          await _restoreBackupVersion5(
-            context,
-            File(archivePath).readAsBytesSync(),
-            tmpDir,
-          );
+          if (!await _restoreBackupVersion5(
+              context, File(archivePath).readAsBytesSync(), tmpDir)) {
+            return;
+          }
         } else {
           BackupGeneral.showInfoSnackbar(LocaleKeys.backup_not_valid.tr());
           return;
@@ -191,7 +153,9 @@ class BackupImport {
           // backups v5 is recognized by the info.txt file
           final infoFileVersion = _checkInfoFileVersion(file, tmpDir);
           if (infoFileVersion == 5) {
-            await _restoreBackupVersion5(context, file, tmpDir);
+            if (!await _restoreBackupVersion5(context, file, tmpDir)) {
+              return;
+            }
           } else {
             BackupGeneral.showInfoSnackbar(LocaleKeys.backup_not_valid.tr());
             return;
@@ -212,7 +176,9 @@ class BackupImport {
           return;
         }
         if (infoFileVersion == 5) {
-          await _restoreBackupVersion5(context, file, tmpDir);
+          if (!await _restoreBackupVersion5(context, file, tmpDir)) {
+            return;
+          }
         } else {
           BackupGeneral.showInfoSnackbar(LocaleKeys.backup_not_valid.tr());
           return;
@@ -232,61 +198,28 @@ class BackupImport {
     }
   }
 
-  static Future<void> _restoreBackupVersion5(
+  static Future<bool> _restoreBackupVersion5(
     BuildContext context,
     Uint8List archiveBytes,
     Directory tmpPath,
   ) async {
-    final decoder = ZipDecoder();
-    final archive = decoder.decodeBytes(archiveBytes, throwOnError: true);
-
-    extractArchiveToDiskSync(archive, tmpPath.path, throwOnError: true);
-
-    final bookStrings = splitBookRecords(
-        await File('${tmpPath.path}/books.backup').readAsString());
-    if (!context.mounted) return;
-
-    // every book is read before the library is replaced
-    final books = <Book>[];
-    final covers = <Uint8List?>[];
-    var skipped = 0;
-    for (var bookString in bookStrings) {
-      if (bookString.trim().isEmpty) continue;
-      try {
-        final newBook = Book.fromJSON(jsonDecode(bookString));
-        Uint8List? cover;
-
-        if (newBook.hasCover) {
-          // Making sure cover is not stored in the Book object
-          newBook.cover = null;
-
-          // a cover missing from the backup loses only the cover
-          final coverFile = File('${tmpPath.path}/${newBook.id}.jpg');
-          if (coverFile.existsSync()) {
-            cover = coverFile.readAsBytesSync();
-          } else {
-            newBook.hasCover = false;
-          }
-        }
-
-        books.add(newBook);
-        covers.add(cover);
-      } catch (e) {
-        skipped++;
-      }
+    final RestorePlan plan;
+    try {
+      final archive =
+          ZipDecoder().decodeBytes(archiveBytes, throwOnError: true);
+      extractArchiveToDiskSync(archive, tmpPath.path, throwOnError: true);
+      plan = await compute(RestorePlan.read, tmpPath);
+    } catch (_) {
+      BackupGeneral.showInfoSnackbar(LocaleKeys.restore_invalid_data.tr());
+      return false;
     }
-
-    await _replaceLibrary(
-      books,
-      covers,
-      skipped,
-      log: _readLog(tmpPath),
-      memos: _readMemos(tmpPath),
-    );
-
-    // No changes in challenges since v4 so we can use the v4 method
-    // ignore: use_build_context_synchronously
-    await _restoreChallengeTargetsV4(context, tmpPath);
+    if (!context.mounted || !await plan.confirm(context) || !context.mounted) {
+      return false;
+    }
+    await _replaceLibrary(plan.books, plan.covers, 0,
+        log: plan.log, memos: plan.memos);
+    if (context.mounted) await _restoreChallengeTargetsV4(context, tmpPath);
+    return true;
   }
 
   static Future<void> _restoreBackupVersion4(
@@ -557,11 +490,9 @@ class BackupImport {
     final infoFileContent = infoFile.readAsStringSync();
     final infoFileContentSplitted = infoFileContent.split('\n');
 
-    if (infoFileContentSplitted.isEmpty) return null;
-
-    final infoFileVersion = infoFileContentSplitted[1].split(': ')[1];
-
-    return int.tryParse(infoFileVersion);
+    if (infoFileContentSplitted.length < 2) return null;
+    final parts = infoFileContentSplitted[1].split(': ');
+    return parts.length == 2 ? int.tryParse(parts.last.trim()) : null;
   }
 
   // an empty folder for every restore: covers or a reading log left by
