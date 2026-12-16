@@ -4,10 +4,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
+import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/display_screen/widgets/display_preview.dart';
 import 'package:openreads/ui/display_screen/widgets/widgets.dart';
 
 class DisplayScreen extends StatelessWidget {
-  const DisplayScreen({super.key});
+  const DisplayScreen({super.key, this.library = const []});
+
+  final List<Book> library;
 
   void _setGridSize(BuildContext context, double value) {
     context.read<DisplayCubit>().setGridSize(value.toInt());
@@ -41,6 +45,7 @@ class DisplayScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildDisplayModeButtons(context, state),
+              DisplayPreview(library: library, state: state),
               _option(LocaleKeys.show_current_read.tr(), state.showCurrentRead,
                   context.read<DisplayCubit>().setShowCurrentRead),
               _buildShowNumberOfBooks(context, state),
@@ -173,8 +178,6 @@ class DisplayScreen extends StatelessWidget {
               ),
             ],
           ),
-          const Divider(),
-          const SizedBox(height: 20),
         ],
       ),
     );

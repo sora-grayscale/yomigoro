@@ -214,24 +214,24 @@ class _BooksGridState extends State<BooksGrid>
         final colorScheme = Theme.of(context).colorScheme;
         return Positioned(
           left: 6,
-          bottom: 6,
+          top: widget.books[index].pinned ? 27 : 6,
           child: IgnorePointer(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
                 color: colorScheme.tertiaryContainer,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(5),
               ),
-              child: Text(
-                (format == BookFormat.ebook
+              child: Icon(
+                format == BookFormat.ebook
+                    ? Icons.tablet_android_rounded
+                    : Icons.headphones_rounded,
+                semanticLabel: (format == BookFormat.ebook
                         ? LocaleKeys.ebook_badge
                         : LocaleKeys.audiobook_badge)
                     .tr(),
-                style: TextStyle(
-                  fontSize: 11,
-                  color: colorScheme.onTertiaryContainer,
-                  fontWeight: FontWeight.bold,
-                ),
+                size: 14,
+                color: colorScheme.onTertiaryContainer,
               ),
             ),
           ),
@@ -252,7 +252,11 @@ class _BooksGridState extends State<BooksGrid>
     return Positioned(
       top: 6,
       right: 6,
-      left: book.pinned ? 26 : 6,
+      left: book.pinned ||
+              book.bookFormat == BookFormat.ebook ||
+              book.bookFormat == BookFormat.audiobook
+          ? 26
+          : 6,
       child: IgnorePointer(
         child: Align(
             alignment: Alignment.topRight,

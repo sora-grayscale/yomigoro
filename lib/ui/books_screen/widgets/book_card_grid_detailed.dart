@@ -1,10 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/books_screen/widgets/grid_book_label.dart';
+import 'package:openreads/ui/books_screen/widgets/grid_cover.dart';
 
 class BookCardGridDetailed extends StatelessWidget {
   const BookCardGridDetailed({
@@ -24,201 +23,63 @@ class BookCardGridDetailed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final coverFile = book.getCoverFile();
-
-    return Card.filled(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          onTap: onPressed,
-          onLongPress: onLongPressed,
-          borderRadius: BorderRadius.circular(8),
-          child: Column(
-            children: [
-              Expanded(
-                child: coverFile != null
-                    ? _buildCardWithCover(coverFile)
-                    : _buildCardWithoutCover(context),
-              ),
-              _buildBottomTitle(),
-              _buildBottomAuthor(),
-            ],
-          ),
-        ),
-      ),
+    final overlay =
+        context.select((DisplayCubit c) => c.state.showTitleOverCover);
+    final file = book.getCoverFile();
+    final colors = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(8);
+    final cover = ClipRRect(
+      borderRadius: radius,
+      child: Stack(fit: StackFit.expand, children: [
+        if (file != null)
+          GridCover(heroTag: heroTag, file: file)
+        else
+          ColoredBox(
+              color: colors.primaryContainer.withAlpha(48),
+              child: Align(
+                  alignment: const Alignment(0, -0.45),
+                  child: Icon(Icons.auto_stories_rounded,
+                      color: colors.primary.withAlpha(110)))),
+        if (overlay)
+          Padding(
+              padding: const EdgeInsets.fromLTRB(4, 28, 4, 4),
+              child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    decoration: BoxDecoration(
+                        color: colors.surfaceContainerHigh.withAlpha(242),
+                        borderRadius: BorderRadius.circular(8)),
+                    child: GridBookLabel(book: book, compact: true),
+                  ))),
+      ]),
     );
-  }
-
-  Widget _buildCardWithCover(File file) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.only(
-        topLeft: Radius.circular(8),
-        topRight: Radius.circular(8),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Hero(
-            tag: heroTag,
-            transitionOnUserGestures: true,
-            flightShuttleBuilder: buildCoverHeroFlight,
-            child: ClipRRect(
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(8),
-                topRight: Radius.circular(8),
-              ),
-              child: Image.file(
-                file,
-                fit: BoxFit.cover,
-                frameBuilder: (
-                  BuildContext context,
-                  Widget child,
-                  int? frame,
-                  bool wasSynchronouslyLoaded,
-                ) {
-                  if (wasSynchronouslyLoaded) {
-                    return child;
-                  }
-                  return AnimatedOpacity(
-                    opacity: frame == null ? 0 : 1,
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOut,
-                    child: child,
-                  );
-                },
-              ),
-            ),
-          ),
-          _buildTitleOverlay(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomTitle() {
-    return BlocBuilder<DisplayCubit, DisplayState>(builder: (context, state) {
-      if (state.showTitleOverCover) return const SizedBox.shrink();
-
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(5, 5, 5, 0),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                book.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    });
-  }
-
-  Widget _buildBottomAuthor() {
-    return BlocBuilder<DisplayCubit, DisplayState>(builder: (context, state) {
-      if (state.showTitleOverCover) return const SizedBox.shrink();
-
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(5, 0, 5, 5),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                book.author,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12),
-              ),
-            ),
-          ],
-        ),
-      );
-    });
-  }
-
-  Widget _buildTitleOverlay() {
-    return BlocBuilder<DisplayCubit, DisplayState>(
-      builder: (context, state) {
-        if (!state.showTitleOverCover) return const SizedBox.shrink();
-
-        return Align(
-          alignment: Alignment.bottomLeft,
-          child: Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.black.withAlpha(15),
-                  Colors.black.withAlpha(100),
-                  Colors.black.withAlpha(150),
-                  Colors.black.withAlpha(220),
-                ],
-                stops: const [0.0, 0.1, 0.4, 1.0],
-              ),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(2, 10, 2, 5),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    book.title,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  book.subtitle != null && book.subtitle!.isNotEmpty
-                      ? Text(
-                          book.subtitle!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                          ),
-                        )
-                      : const SizedBox(),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildCardWithoutCover(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.primaryContainer.withAlpha(50),
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(8),
-              topRight: Radius.circular(8),
-            ),
-          ),
-        ),
-        _buildTitleOverlay(),
-      ],
+    return InkWell(
+      borderRadius: radius,
+      onTap: onPressed,
+      onLongPress: onLongPressed,
+      child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: overlay
+              ? cover
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: cover),
+                    const SizedBox(height: 4),
+                    Text(book.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.bold)),
+                    Text(book.author,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11, color: colors.onSurfaceVariant)),
+                  ],
+                )),
     );
   }
 }

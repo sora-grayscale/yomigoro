@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/books_screen/widgets/grid_book_label.dart';
+import 'package:openreads/ui/books_screen/widgets/grid_cover.dart';
 
 class BookCardGrid extends StatelessWidget {
   const BookCardGrid({
@@ -36,7 +35,7 @@ class BookCardGrid extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
           child: coverFile != null
-              ? _buildCardWithCover(
+              ? GridCover(
                   heroTag: heroTag,
                   file: coverFile,
                 )
@@ -54,97 +53,13 @@ class BookCardGrid extends StatelessWidget {
     required BuildContext context,
   }) {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.fromLTRB(6, 28, 6, 6),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.secondaryContainer.withAlpha(120),
         borderRadius: BorderRadius.circular(cornerRadius),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          Flexible(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    book.title,
-                    softWrap: true,
-                    maxLines: 5,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.start,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          book.subtitle != null && book.subtitle!.isNotEmpty
-              ? Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        book.subtitle!,
-                        softWrap: true,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.start,
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ),
-                  ],
-                )
-              : const SizedBox(),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  book.author,
-                  softWrap: true,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.start,
-                  maxLines: 2,
-                  style: const TextStyle(fontSize: 13),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCardWithCover({required String heroTag, required File file}) {
-    return Hero(
-      tag: heroTag,
-      transitionOnUserGestures: true,
-      flightShuttleBuilder: buildCoverHeroFlight,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Image.file(
-          file,
-          fit: BoxFit.cover,
-          frameBuilder: (
-            BuildContext context,
-            Widget child,
-            int? frame,
-            bool wasSynchronouslyLoaded,
-          ) {
-            if (wasSynchronouslyLoaded) {
-              return child;
-            }
-            return AnimatedOpacity(
-              opacity: frame == null ? 0 : 1,
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOut,
-              child: child,
-            );
-          },
-        ),
-      ),
+      alignment: Alignment.bottomLeft,
+      child: GridBookLabel(book: book),
     );
   }
 }

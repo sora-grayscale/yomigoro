@@ -298,6 +298,7 @@ abstract class LocaleKeys {
   static const compact_list = 'compact_list';
   static const grid = 'grid';
   static const detailed_grid = 'detailed_grid';
+  static const shelf_preview = 'shelf_preview';
   static const show_current_read = 'show_current_read';
   static const show_number_of_books = 'show_number_of_books';
   static const show_book_format = 'show_book_format';
