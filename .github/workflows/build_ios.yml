@@ -6,9 +6,6 @@ name: Build iOS
 # there is no signed iPhone version yet.
 
 on:
-  push:
-    tags:
-      - 'v*-ja.*'
   workflow_dispatch:
 
 concurrency:

@@ -7,7 +7,7 @@
 | [App Store](https://developer.apple.com/jp/programs/whats-included/) | iPhoneだけでインストール・更新できる | 無料アプリでも通常は年99米ドル相当。審査とライセンスの確認が必要 |
 | [TestFlight](https://developer.apple.com/jp/help/app-store-connect/test-a-beta-version/testflight-overview/) | iPhoneで招待リンクから参加できる | Apple Developer Programの登録と継続的なビルド更新が必要。各ビルドの有効期間は90日 |
 | [日本の代替マーケットプレイス](https://developer.apple.com/jp/support/app-distribution-in-japan/) | 対応するマーケットプレイスを導入する | Apple Developer Programと公証が前提。未署名のIPAを直接配布する方法とは異なる |
-| [SideStore](https://docs.sidestore.io/docs/installation/prerequisites) | 初回にPCが必要 | [既存の検討案](https://github.com/sora-grayscale/yomigoro/issues/31)。現在のCI成果物は未署名のIPA |
+| [SideStore](https://docs.sidestore.io/docs/installation/prerequisites) | 初回にPCが必要 | [既存の検討案](https://github.com/sora-grayscale/yomigoro/issues/31)。GitHub Actionsの「Build iOS」を手動実行した場合だけ未署名のIPAを作成する |
 | [SafariのWebアプリ](https://support.apple.com/ja-jp/guide/iphone/iphea86e5236/ios) | URLを開き、共有メニューからホーム画面に追加できる | Appleの年間登録料は不要。別途Web対応とHTTPSでの公開が必要。運用費はホスティングや検索中継の有無による |
 
 Appleの[登録料免除](https://developer.apple.com/jp/help/account/membership/fee-waivers/)には組織の条件がある。個人の無料OSSという理由だけでは対象にならない。
