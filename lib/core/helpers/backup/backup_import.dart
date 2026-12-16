@@ -17,6 +17,7 @@ import 'package:path/path.dart' as path;
 import 'package:openreads/core/helpers/helpers.dart';
 
 import 'package:openreads/core/helpers/backup/backup.dart';
+import 'package:openreads/core/helpers/backup/book_records.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/main.dart';
@@ -109,22 +110,21 @@ class BackupImport {
             .tr(args: ['${books.length}', '$skipped']);
   }
 
-  static restoreLocalBackupLegacyStorage(BuildContext context) async {
+  static Future<void> restoreLocalBackupLegacyStorage(
+      BuildContext context) async {
     final tmpDir = _freshTmpDir();
 
     try {
       final archivePath = await BackupGeneral.openFilePicker(context);
-      if (archivePath == null) return;
+      if (archivePath == null || !context.mounted) return;
 
       if (archivePath.contains('Openreads-4-')) {
-        // ignore: use_build_context_synchronously
         await _restoreBackupVersion4(
           context,
           archivePath: archivePath,
           tmpPath: tmpDir,
         );
       } else if (archivePath.contains('openreads_3_')) {
-        // ignore: use_build_context_synchronously
         await _restoreBackupVersion3(
           context,
           archivePath: archivePath,
@@ -136,7 +136,6 @@ class BackupImport {
         final infoFileVersion =
             _checkInfoFileVersion(File(archivePath).readAsBytesSync(), tmpDir);
         if (infoFileVersion == 5) {
-          // ignore: use_build_context_synchronously
           await _restoreBackupVersion5(
             context,
             File(archivePath).readAsBytesSync(),
@@ -172,17 +171,16 @@ class BackupImport {
         if (pickedFile == null) return;
 
         final file = await safStream.readFileBytes(pickedFile.uri);
+        if (!context.mounted) return;
 
         // Backups v3 and v4 are recognized by their file name
         if (pickedFile.name.contains('Openreads-4-')) {
-          // ignore: use_build_context_synchronously
           await _restoreBackupVersion4(
             context,
             archiveFile: file,
             tmpPath: tmpDir,
           );
         } else if (pickedFile.name.contains('openreads_3_')) {
-          // ignore: use_build_context_synchronously
           await _restoreBackupVersion3(
             context,
             archiveFile: file,
@@ -193,7 +191,6 @@ class BackupImport {
           // backups v5 is recognized by the info.txt file
           final infoFileVersion = _checkInfoFileVersion(file, tmpDir);
           if (infoFileVersion == 5) {
-            // ignore: use_build_context_synchronously
             await _restoreBackupVersion5(context, file, tmpDir);
           } else {
             BackupGeneral.showInfoSnackbar(LocaleKeys.backup_not_valid.tr());
@@ -206,6 +203,7 @@ class BackupImport {
         if (pickedFile == null) return;
 
         final file = await pickedFile.readAsBytes();
+        if (!context.mounted) return;
 
         // app was ported to other platforms after backup 5 was introduced
         final infoFileVersion = _checkInfoFileVersion(file, tmpDir);
@@ -214,7 +212,6 @@ class BackupImport {
           return;
         }
         if (infoFileVersion == 5) {
-          // ignore: use_build_context_synchronously
           await _restoreBackupVersion5(context, file, tmpDir);
         } else {
           BackupGeneral.showInfoSnackbar(LocaleKeys.backup_not_valid.tr());
@@ -235,7 +232,7 @@ class BackupImport {
     }
   }
 
-  static _restoreBackupVersion5(
+  static Future<void> _restoreBackupVersion5(
     BuildContext context,
     Uint8List archiveBytes,
     Directory tmpPath,
@@ -245,15 +242,9 @@ class BackupImport {
 
     extractArchiveToDiskSync(archive, tmpPath.path, throwOnError: true);
 
-    String? booksData;
-    booksData = File('${tmpPath.path}/books.backup').readAsStringSync();
-
-    // First backups of v2 used ||||| as separation between books,
-    // That caused problems because this is as well a separator for tags
-    // Now @@@@@ is a separator for books but some backups may need below line
-    booksData = booksData.replaceAll('}|||||{', '}@@@@@{');
-
-    final bookStrings = booksData.split('@@@@@');
+    final bookStrings = splitBookRecords(
+        await File('${tmpPath.path}/books.backup').readAsString());
+    if (!context.mounted) return;
 
     // every book is read before the library is replaced
     final books = <Book>[];
@@ -298,7 +289,7 @@ class BackupImport {
     await _restoreChallengeTargetsV4(context, tmpPath);
   }
 
-  static _restoreBackupVersion4(
+  static Future<void> _restoreBackupVersion4(
     BuildContext context, {
     String? archivePath,
     Uint8List? archiveFile,
@@ -317,14 +308,10 @@ class BackupImport {
     final archive = ZipDecoder().decodeBytes(archiveBytes, throwOnError: true);
     extractArchiveToDiskSync(archive, tmpPath.path, throwOnError: true);
 
-    var booksData = File('${tmpPath.path}/books.backup').readAsStringSync();
+    final books = splitBookRecords(
+        await File('${tmpPath.path}/books.backup').readAsString());
+    if (!context.mounted) return;
 
-    // First backups of v2 used ||||| as separation between books,
-    // That caused problems because this is as well a separator for tags
-    // Now @@@@@ is a separator for books but some backups may need below line
-    booksData = booksData.replaceAll('}|||||{', '}@@@@@{');
-
-    final books = booksData.split('@@@@@');
     final booksCount = books.length;
     int restoredBooks = 0;
 
@@ -366,7 +353,7 @@ class BackupImport {
     await _restoreChallengeTargetsV4(context, tmpPath);
   }
 
-  static _restoreBackupVersion3(
+  static Future<void> _restoreBackupVersion3(
     BuildContext context, {
     String? archivePath,
     Uint8List? archiveFile,
@@ -429,7 +416,7 @@ class BackupImport {
     }
   }
 
-  static _restoreChallengeTargetsFromBackup3(
+  static Future<void> _restoreChallengeTargetsFromBackup3(
       BuildContext context, Directory tmpPath) async {
     if (!context.mounted) return;
     if (!File(path.join(tmpPath.path, 'years.sql')).existsSync()) return;
@@ -508,7 +495,7 @@ class BackupImport {
     );
   }
 
-  static _restoreChallengeTargetsV4(
+  static Future<void> _restoreChallengeTargetsV4(
     BuildContext context,
     Directory tmpPath,
   ) async {

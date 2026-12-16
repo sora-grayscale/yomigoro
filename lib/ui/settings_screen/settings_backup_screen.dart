@@ -15,7 +15,6 @@ import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
 import 'package:openreads/logic/cubit/backup_progress_cubit.dart';
 import 'package:openreads/ui/welcome_screen/widgets/widgets.dart';
 import 'package:settings_ui/settings_ui.dart';
-import 'package:share_plus/share_plus.dart';
 
 class SettingsBackupScreen extends StatefulWidget {
   const SettingsBackupScreen({
@@ -29,205 +28,105 @@ class SettingsBackupScreen extends StatefulWidget {
   State<SettingsBackupScreen> createState() => _SettingsBackupScreenState();
 }
 
+enum _Task {
+  save,
+  share,
+  restore,
+  exportCsv,
+  goodreads,
+  bookwyrm,
+  storyGraph,
+  openreads
+}
+
 class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
-  bool _creatingLocal = false;
-  bool _creatingCloud = false;
-  bool _restoringLocal = false;
-  bool _exportingCSV = false;
-  bool _importingGoodreadsCSV = false;
-  bool _importingBookwyrmCSV = false;
-  bool _importingStoryGraphCSV = false;
-  bool _importingCSV = false;
+  _Task? _active;
+  late final _androidInfo = DeviceInfoPlugin().androidInfo;
 
-  late DeviceInfoPlugin deviceInfo;
-  late AndroidDeviceInfo androidInfo;
-
-  _startCreatingLocalBackup(context) async {
-    setState(() => _creatingLocal = true);
-
-    if (Platform.isAndroid) {
-      if (androidInfo.version.sdkInt < 30) {
-        await BackupGeneral.requestStoragePermission(context);
-        await BackupExport.createLocalBackupLegacyStorage(context);
-      } else {
-        await BackupExport.createLocalBackup(context);
-      }
-    } else if (Platform.isIOS) {
-      await BackupExport.createLocalBackup(context);
-    } else {
+  // Don't race a restore against an export. A dismissed picker and a
+  // failed file preparation must both release the busy state.
+  Future<void> _run(BuildContext context, _Task task) async {
+    if (_active != null) return;
+    if (!Platform.isAndroid && !Platform.isIOS && task != _Task.restore) {
       BackupGeneral.showInfoSnackbar(
-        LocaleKeys.action_not_supported_on_platform_error.tr(),
-      );
-    }
-
-    setState(() => _creatingLocal = false);
-  }
-
-  _startExportingCSV(context) async {
-    setState(() => _exportingCSV = true);
-
-    if (Platform.isAndroid) {
-      if (androidInfo.version.sdkInt < 30) {
-        await BackupGeneral.requestStoragePermission(context);
-        await CSVExport.exportCSVLegacyStorage(context);
-      } else {
-        await CSVExport.exportCSV();
-      }
-    } else if (Platform.isIOS) {
-      await CSVExport.exportCSV();
-    } else {
-      BackupGeneral.showInfoSnackbar(
-        LocaleKeys.action_not_supported_on_platform_error.tr(),
-      );
-    }
-
-    setState(() => _exportingCSV = false);
-  }
-
-  _startImportingGoodreadsCSV(context) async {
-    setState(() => _importingGoodreadsCSV = true);
-
-    if (Platform.isAndroid) {
-      if (androidInfo.version.sdkInt < 30) {
-        await BackupGeneral.requestStoragePermission(context);
-        await CSVImportGoodreads.importCSVLegacyStorage(context);
-      } else {
-        await CSVImportGoodreads.importCSV(context);
-      }
-    } else if (Platform.isIOS) {
-      await CSVImportGoodreads.importCSV(context);
-    } else {
-      BackupGeneral.showInfoSnackbar(
-        LocaleKeys.action_not_supported_on_platform_error.tr(),
-      );
-    }
-
-    if (!mounted) return;
-    setState(() => _importingGoodreadsCSV = false);
-  }
-
-  _startImportingBookwyrmCSV(context) async {
-    setState(() => _importingBookwyrmCSV = true);
-
-    if (Platform.isAndroid) {
-      if (androidInfo.version.sdkInt < 30) {
-        await BackupGeneral.requestStoragePermission(context);
-        await CSVImportBookwyrm.importCSVLegacyStorage(context);
-      } else {
-        await CSVImportBookwyrm.importCSV(context);
-      }
-    } else if (Platform.isIOS) {
-      await CSVImportBookwyrm.importCSV(context);
-    } else {
-      BackupGeneral.showInfoSnackbar(
-        LocaleKeys.action_not_supported_on_platform_error.tr(),
-      );
-    }
-
-    if (!mounted) return;
-    setState(() => _importingBookwyrmCSV = false);
-  }
-
-  Future<void> _startImportingStoryGraphCSV(BuildContext context) async {
-    setState(() => _importingStoryGraphCSV = true);
-
-    if (Platform.isAndroid) {
-      if (androidInfo.version.sdkInt < 30) {
-        await BackupGeneral.requestStoragePermission(context);
-        if (!context.mounted) return;
-
-        await CSVImportStoryGraph.importCSVLegacyStorage(context);
-      } else {
-        await CSVImportStoryGraph.importCSV(context);
-      }
-    } else if (Platform.isIOS) {
-      await CSVImportStoryGraph.importCSV(context);
-    } else {
-      BackupGeneral.showInfoSnackbar(
-        LocaleKeys.action_not_supported_on_platform_error.tr(),
-      );
-    }
-
-    if (!mounted) return;
-    setState(() => _importingStoryGraphCSV = false);
-  }
-
-  _startImportingCSV(context) async {
-    setState(() => _importingCSV = true);
-
-    if (Platform.isAndroid) {
-      if (androidInfo.version.sdkInt < 30) {
-        await BackupGeneral.requestStoragePermission(context);
-        await CSVImportOpenreads.importCSVLegacyStorage(context);
-      } else {
-        await CSVImportOpenreads.importCSV(context);
-      }
-    } else if (Platform.isIOS) {
-      await CSVImportOpenreads.importCSV(context);
-    } else {
-      BackupGeneral.showInfoSnackbar(
-        LocaleKeys.action_not_supported_on_platform_error.tr(),
-      );
-    }
-
-    if (!mounted) return;
-    setState(() => _importingCSV = false);
-  }
-
-  _startCreatingCloudBackup(context) async {
-    if (!(Platform.isAndroid || Platform.isIOS)) {
-      BackupGeneral.showInfoSnackbar(
-        LocaleKeys.action_not_supported_on_platform_error.tr(),
-      );
+          LocaleKeys.action_not_supported_on_platform_error.tr());
       return;
     }
-
-    setState(() => _creatingCloud = true);
-
-    final tmpBackupPath = await BackupExport.prepareTemporaryBackup(context);
-    if (tmpBackupPath == null) return;
-
-    SharePlus.instance.share(ShareParams(
-      files: [XFile(tmpBackupPath)],
-    ));
-
-    setState(() => _creatingCloud = false);
-  }
-
-  _startRestoringLocalBackup(context) async {
-    setState(() => _restoringLocal = true);
-
-    if (Platform.isAndroid) {
-      if (androidInfo.version.sdkInt < 30) {
-        await BackupGeneral.requestStoragePermission(context);
-        await BackupImport.restoreLocalBackupLegacyStorage(context);
-      } else {
-        await BackupImport.restoreLocalBackup(context);
+    setState(() => _active = task);
+    try {
+      final legacy = task != _Task.share &&
+          Platform.isAndroid &&
+          (await _androidInfo).version.sdkInt < 30;
+      if (!context.mounted) return;
+      if (legacy) {
+        final granted = await BackupGeneral.requestStoragePermission(context);
+        if (!granted || !context.mounted) return;
       }
-    } else {
-      await BackupImport.restoreLocalBackup(context);
+      switch (task) {
+        case _Task.share:
+          await BackupExport.shareBackup(context);
+          break;
+        case _Task.save:
+          if (legacy) {
+            await BackupExport.createLocalBackupLegacyStorage(context);
+          } else {
+            await BackupExport.createLocalBackup(context);
+          }
+          break;
+        case _Task.restore:
+          if (legacy) {
+            await BackupImport.restoreLocalBackupLegacyStorage(context);
+          } else {
+            await BackupImport.restoreLocalBackup(context);
+          }
+          break;
+        case _Task.exportCsv:
+          if (legacy) {
+            await CSVExport.exportCSVLegacyStorage(context);
+          } else {
+            await CSVExport.exportCSV();
+          }
+          break;
+        case _Task.goodreads:
+          if (legacy) {
+            await CSVImportGoodreads.importCSVLegacyStorage(context);
+          } else {
+            await CSVImportGoodreads.importCSV(context);
+          }
+          break;
+        case _Task.bookwyrm:
+          if (legacy) {
+            await CSVImportBookwyrm.importCSVLegacyStorage(context);
+          } else {
+            await CSVImportBookwyrm.importCSV(context);
+          }
+          break;
+        case _Task.storyGraph:
+          if (legacy) {
+            await CSVImportStoryGraph.importCSVLegacyStorage(context);
+          } else {
+            await CSVImportStoryGraph.importCSV(context);
+          }
+          break;
+        case _Task.openreads:
+          if (legacy) {
+            await CSVImportOpenreads.importCSVLegacyStorage(context);
+          } else {
+            await CSVImportOpenreads.importCSV(context);
+          }
+          break;
+      }
+    } catch (_) {
+      BackupGeneral.showInfoSnackbar(LocaleKeys.internal_error.tr());
+    } finally {
+      if (mounted) setState(() => _active = null);
     }
-
-    setState(() => _restoringLocal = false);
   }
 
-  _startMigratingV1ToV2() {
+  void _startMigratingV1ToV2() {
     BlocProvider.of<MigrationV1ToV2Bloc>(context).add(
       StartMigration(context: context, retrigger: true),
     );
-  }
-
-  initDeviceInfoPlugin() async {
-    androidInfo = await DeviceInfoPlugin().androidInfo;
-  }
-
-  @override
-  void initState() {
-    if (Platform.isAndroid) {
-      initDeviceInfoPlugin();
-    }
-
-    super.initState();
   }
 
   @override
@@ -414,7 +313,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
           fontSize: 16,
         ),
       ),
-      leading: (_restoringLocal)
+      leading: (_active == _Task.restore)
           ? const SizedBox(
               width: 24,
               height: 24,
@@ -432,14 +331,14 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
               Platform.isIOS
                   ? CupertinoDialogAction(
                       onPressed: () {
-                        _startRestoringLocalBackup(builderContext);
+                        _run(builderContext, _Task.restore);
                         Navigator.of(context).pop();
                       },
                       child: Text(LocaleKeys.yes.tr()),
                     )
                   : FilledButton.tonal(
                       onPressed: () {
-                        _startRestoringLocalBackup(builderContext);
+                        _run(builderContext, _Task.restore);
                         Navigator.of(context).pop();
                       },
                       child: Text(LocaleKeys.yes.tr()),
@@ -468,7 +367,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
     );
   }
 
-  SettingsTile _buildCreateCloudBackup() {
+  SettingsTile _buildShareBackup() {
     return SettingsTile(
       title: Opacity(
         opacity: (Platform.isAndroid || Platform.isIOS) ? 1.0 : 0.5,
@@ -481,13 +380,13 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
       ),
       leading: Opacity(
         opacity: (Platform.isAndroid || Platform.isIOS) ? 1.0 : 0.5,
-        child: (_creatingCloud)
+        child: (_active == _Task.share)
             ? const SizedBox(
                 width: 24,
                 height: 24,
                 child: CircularProgressIndicator(),
               )
-            : const FaIcon(FontAwesomeIcons.cloudArrowUp),
+            : const Icon(Icons.ios_share_rounded),
       ),
       description: Opacity(
         opacity: (Platform.isAndroid || Platform.isIOS) ? 1.0 : 0.5,
@@ -495,7 +394,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
           LocaleKeys.create_cloud_backup_description.tr(),
         ),
       ),
-      onPressed: _startCreatingCloudBackup,
+      onPressed: (context) => _run(context, _Task.share),
     );
   }
 
@@ -512,13 +411,13 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
       ),
       leading: Opacity(
         opacity: (Platform.isAndroid || Platform.isIOS) ? 1.0 : 0.5,
-        child: (_creatingLocal)
+        child: (_active == _Task.save)
             ? const SizedBox(
                 width: 24,
                 height: 24,
                 child: CircularProgressIndicator(),
               )
-            : const FaIcon(FontAwesomeIcons.solidFloppyDisk),
+            : const Icon(Icons.save_alt_rounded),
       ),
       description: Opacity(
         opacity: (Platform.isAndroid || Platform.isIOS) ? 1.0 : 0.5,
@@ -526,7 +425,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
           LocaleKeys.create_local_backup_description.tr(),
         ),
       ),
-      onPressed: _startCreatingLocalBackup,
+      onPressed: (context) => _run(context, _Task.save),
     );
   }
 
@@ -543,7 +442,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
       ),
       leading: Opacity(
         opacity: (Platform.isAndroid || Platform.isIOS) ? 1.0 : 0.5,
-        child: (_exportingCSV)
+        child: (_active == _Task.exportCsv)
             ? const SizedBox(
                 width: 24,
                 height: 24,
@@ -557,7 +456,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
           LocaleKeys.export_csv_description_1.tr(),
         ),
       ),
-      onPressed: _startExportingCSV,
+      onPressed: (context) => _run(context, _Task.exportCsv),
     );
   }
 
@@ -574,7 +473,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
       ),
       leading: Opacity(
         opacity: (Platform.isAndroid || Platform.isIOS) ? 1.0 : 0.5,
-        child: (_importingGoodreadsCSV)
+        child: (_active == _Task.goodreads)
             ? const SizedBox(
                 width: 24,
                 height: 24,
@@ -582,7 +481,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
               )
             : const FaIcon(FontAwesomeIcons.g),
       ),
-      onPressed: _startImportingGoodreadsCSV,
+      onPressed: (context) => _run(context, _Task.goodreads),
     );
   }
 
@@ -599,7 +498,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
       ),
       leading: Opacity(
         opacity: (Platform.isAndroid || Platform.isIOS) ? 1.0 : 0.5,
-        child: (_importingBookwyrmCSV)
+        child: (_active == _Task.bookwyrm)
             ? const SizedBox(
                 width: 24,
                 height: 24,
@@ -607,7 +506,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
               )
             : const FaIcon(FontAwesomeIcons.b),
       ),
-      onPressed: _startImportingBookwyrmCSV,
+      onPressed: (context) => _run(context, _Task.bookwyrm),
     );
   }
 
@@ -624,7 +523,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
       ),
       leading: Opacity(
         opacity: (Platform.isAndroid || Platform.isIOS) ? 1.0 : 0.5,
-        child: (_importingStoryGraphCSV)
+        child: (_active == _Task.storyGraph)
             ? const SizedBox(
                 width: 24,
                 height: 24,
@@ -632,7 +531,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
               )
             : const FaIcon(FontAwesomeIcons.s),
       ),
-      onPressed: _startImportingStoryGraphCSV,
+      onPressed: (context) => _run(context, _Task.storyGraph),
     );
   }
 
@@ -649,7 +548,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
       ),
       leading: Opacity(
         opacity: (Platform.isAndroid || Platform.isIOS) ? 1.0 : 0.5,
-        child: (_importingCSV)
+        child: (_active == _Task.openreads)
             ? const SizedBox(
                 width: 24,
                 height: 24,
@@ -662,14 +561,14 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
                 height: 24,
               ),
       ),
-      onPressed: _startImportingCSV,
+      onPressed: (context) => _run(context, _Task.openreads),
     );
   }
 
-  _buildBackupSection(BuildContext context) {
+  SettingsSection _buildBackupSection(BuildContext context) {
     final listOfTiles = <SettingsTile>[
-      _buildCreateLocalBackup(),
-      _buildCreateCloudBackup(),
+      if (!Platform.isIOS) _buildCreateLocalBackup(),
+      _buildShareBackup(),
       _buildRestoreBackup(context),
     ];
 

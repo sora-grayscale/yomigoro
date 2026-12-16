@@ -13,24 +13,26 @@ import 'package:openreads/core/helpers/backup/backup.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/main.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:openreads/core/helpers/backup/book_records.dart';
 import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
 import 'package:share_plus/share_plus.dart';
 
 class BackupExport {
-  static createLocalBackupLegacyStorage(BuildContext context) async {
+  static Future<void> createLocalBackupLegacyStorage(
+      BuildContext context) async {
     final tmpBackupPath = await prepareTemporaryBackup(context);
     if (tmpBackupPath == null) return;
 
     try {
-      // ignore: use_build_context_synchronously
+      if (!context.mounted) return;
       final backupPath = await BackupGeneral.openFolderPicker(context);
+      if (backupPath == null) return;
       final fileName = await _prepareBackupFileName();
 
       final filePath = '$backupPath/$fileName';
 
-      File(filePath).writeAsBytesSync(File(tmpBackupPath).readAsBytesSync());
+      await File(tmpBackupPath).copy(filePath);
 
       BackupGeneral.showInfoSnackbar(LocaleKeys.backup_successfull.tr());
     } catch (e) {
@@ -38,44 +40,41 @@ class BackupExport {
     }
   }
 
-  static Future createLocalBackup(BuildContext context) async {
+  static Future<void> createLocalBackup(BuildContext context) async {
     final tmpBackupPath = await prepareTemporaryBackup(context);
-    if (tmpBackupPath == null) return;
+    if (tmpBackupPath == null || !context.mounted) return;
+    final selectedDirectory =
+        await SafUtil().pickDirectory(writePermission: true);
+    if (selectedDirectory == null) return;
+    await SafStream().writeFileBytes(
+      selectedDirectory.uri,
+      await _prepareBackupFileName(),
+      'application/zip',
+      await File(tmpBackupPath).readAsBytes(),
+    );
+    BackupGeneral.showInfoSnackbar(LocaleKeys.backup_successfull.tr());
+  }
 
-    final fileName = await _prepareBackupFileName();
-
-    try {
-      if (Platform.isAndroid) {
-        final safStream = SafStream();
-        final safUtil = SafUtil();
-
-        final selectedDirectory = await safUtil.pickDirectory(
-          writePermission: true,
-        );
-
-        await safStream.writeFileBytes(
-          selectedDirectory!.uri,
-          fileName,
-          'application/zip',
-          File(tmpBackupPath).readAsBytesSync(),
-        );
-      } else if (Platform.isIOS) {
-        final directory = await getApplicationDocumentsDirectory();
-        final path = '${directory.path}/$fileName';
-
-        File(path).writeAsBytesSync(
-          File(tmpBackupPath).readAsBytesSync(),
-        );
-
-        await SharePlus.instance.share(ShareParams(
-          files: [XFile(path)],
-        ));
-      }
-
-      BackupGeneral.showInfoSnackbar(LocaleKeys.backup_successfull.tr());
-    } catch (e) {
-      BackupGeneral.showInfoSnackbar(e.toString());
-    }
+  /// Hand the temporary file to the OS. Selecting a destination does not
+  /// guarantee that a cloud provider has finished uploading the backup.
+  static Future<void> shareBackup(
+    BuildContext context, {
+    Future<String?> Function(BuildContext) prepare = prepareTemporaryBackup,
+    Future<ShareResult> Function(ShareParams)? share,
+  }) async {
+    final file = await prepare(context);
+    if (file == null || !context.mounted) return;
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box != null && box.hasSize && !box.size.isEmpty
+        ? box.localToGlobal(Offset.zero) & box.size
+        : Rect.fromCenter(
+            center: MediaQuery.sizeOf(context).center(Offset.zero),
+            width: 1,
+            height: 1);
+    await (share ?? SharePlus.instance.share)(ShareParams(
+      files: [XFile(file)],
+      sharePositionOrigin: origin,
+    ));
   }
 
   static Future<String?> prepareTemporaryBackup(BuildContext context) async {
@@ -98,7 +97,7 @@ class BackupExport {
           bookWithCoverNull.hasCover = false;
         }
 
-        listOfBookJSONs.add(jsonEncode(bookWithCoverNull.toJSON()));
+        listOfBookJSONs.add(encodeBookRecord(bookWithCoverNull.toJSON()));
       }
 
       // ignore: use_build_context_synchronously
