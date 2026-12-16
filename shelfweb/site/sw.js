@@ -1,7 +1,7 @@
 const prefix = 'yomigoro-' + self.registration.scope + '-'
 const name = prefix + '__VERSION__'
 const files = ['./','./style.css','./app.js','./manifest.webmanifest',
-  './icon.png','./reader.js','./wasm_exec.js','./reader.wasm']
+  './search.js','./license.txt','./go-license.txt','./icon.png','./reader.js','./wasm_exec.js','./reader.wasm']
 self.oninstall = event => event.waitUntil(caches.open(name).then(cache => cache.addAll(files)))
 self.onactivate = event => event.waitUntil((async () => {
   for (const key of await caches.keys()) {

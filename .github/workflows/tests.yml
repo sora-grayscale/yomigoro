@@ -30,6 +30,7 @@ jobs:
         go-version: 'stable'
         cache: false
     - run: go test ./core/...
+    - run: node shelfweb/search_test.mjs
     - run: sh shelfweb/build.sh
 
   flutter_test:

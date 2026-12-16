@@ -1,9 +1,8 @@
-'use strict'
+import {indexBook, search} from './search.js'
 const $ = selector => document.querySelector(selector)
 const labels = ['読了','読書中','積読','中断','ほしい']
 let revision, editing, busy = false
 let books = [], archive, filter = 'すべて', limit = 50
-const normalize = text => text.normalize('NFKC').toLowerCase()
 
 for (const label of ['すべて','読書中','積読','ほしい','読了','中断']) {
   const button = document.createElement('button')
@@ -13,8 +12,8 @@ for (const label of ['すべて','読書中','積読','ほしい','読了','中�
 }
 
 function render(more = false) {
-  const query = normalize($('#query').value.trim())
-  const matches = books.filter(b => (filter === 'すべて' || filter === b.label) && b.key.includes(query))
+  const visible = filter === 'すべて' ? books : books.filter(b => filter === b.label)
+  const matches = search(visible, $('#query').value)
   $('#count').textContent = matches.length + ' 冊'
   for (const button of $('nav').children) {
     button.setAttribute('aria-pressed', button.textContent === filter)
@@ -85,7 +84,7 @@ async function display(file, saved) {
 
 function showShelf(file, saved, rows, keepFilter = false) {
   books = rows.map(b => ({...b, label: labels[b.wanted ? 4 : b.status],
-    key: normalize([b.title,b.subtitle,b.author].join(' '))}))
+    key: indexBook(b)}))
   archive = file
   URL.revokeObjectURL($('#download').href)
   $('#download').href = URL.createObjectURL(file)

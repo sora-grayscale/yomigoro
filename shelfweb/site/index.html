@@ -7,7 +7,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon.png">
 <link rel="stylesheet" href="./style.css">
-<script defer src="./app.js"></script>
+<script type="module" src="./app.js"></script>
 <header><img src="./icon.png" alt="" width="36" height="36">よみごろ<button id="help">使い方</button></header>
 <main>
 <section id="intro">
@@ -20,7 +20,7 @@
 </section>
 <section id="shelf" hidden>
 <div class="line"><h1>本棚 <small id="count" aria-live="polite"></small></h1><button id="add" class="primary">＋ 本を追加</button></div>
-<input id="query" type="search" placeholder="タイトル・著者で検索" aria-label="タイトル・著者で検索">
+<input id="query" type="search" placeholder="タイトル・著者で検索（例：村上 森）" aria-label="タイトル・著者で検索">
 <nav aria-label="読書状況"></nav>
 </section>
 <p role="status" id="message"></p>
@@ -61,6 +61,11 @@
 <li>新しい端末で「以前の本棚を開く」からそのファイルを選び、冊数を確認して「この端末に保存して使う」を押します。</li>
 </ol>
 <p>保存すると本棚全体が入れ替わります。別々の本棚の合体はできません。開けるのは現行形式（v5）の32 MiBまでです。</p>
+<h3>よみごろについて</h3>
+<p>Mateusz Bąkさんと貢献者の皆さんによる <a href="https://github.com/mateusz-bak/openreads">Openreads</a> をもとに開発しています。</p>
+<a href="./license.txt">ライセンス（GPL v2）</a>
+<a href="./go-license.txt">Goのライセンス</a>
+<a href="https://github.com/sora-grayscale/yomigoro">よみごろのソースコード</a>
 <button class="primary" id="closeGuide">閉じる</button>
 </dialog>
 <dialog id="editor" aria-labelledby="editTitle">

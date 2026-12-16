@@ -37,3 +37,12 @@ flutter test --dart-define=WEB_V5_SAMPLE=/path/to/sample.backup test/ui/web_back
 2. 書名の正規化と版の判定を、ISBNのない本、巻違い、同名異著者を含む共通サンプルで検証する。各検索先への通信やキー管理は別に扱う。
 3. 同じ実装をモバイルでも呼ぶ価値があるか、代表的な本棚で処理時間、ピークメモリ、配布サイズ、AndroidとiOSのビルド負担を測って判断する。GoやRustのネイティブ連携は未導入。
 4. モバイルのディレクトリ移動は、[上流の修正の取り込み](upstream-sync.md)とリリース手順にかかる手間を見て判断する。同期サービスを設ける場合も、端末内の保存とファイル移行は単独で使えるようにする。
+
+## 本棚検索の共通テスト
+
+[検索例](../core/testdata/shelf_search.json)はモバイルとWebの双方で実行する。著者と書名の複数語検索、かな、全角文字、旧字体、書名優先の順序を確認する。Webの検索対象は書名・副題・著者。モバイルには別途、読み仮名・ISBN・メモなどの検索がある。外部APIへの書誌検索はこのテストの対象に含めない。
+
+```sh
+node shelfweb/search_test.mjs
+flutter test test/core/helpers/shelf_search_test.dart
+```

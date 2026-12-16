@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/shelf_search.dart';
@@ -32,6 +35,18 @@ List<String> _titles(List<ShelfMatch> found) =>
     found.map((e) => e.book.title).toList();
 
 void main() {
+  test('title and author queries shared with the web shelf', () {
+    final data =
+        jsonDecode(File('core/testdata/shelf_search.json').readAsStringSync());
+    final shelf = <Book>[
+      for (final row in data['books'])
+        _book(row['title'], author: row['author']),
+    ];
+    for (final row in data['cases']) {
+      expect(_titles(searchShelf(shelf, row[0])), row[1], reason: row[0]);
+    }
+  });
+
   test('an exact ISBN scan sees edited copies even after preparation',
       () async {
     final edited = _book('前', isbn: '9784062748681')..id = 724;
