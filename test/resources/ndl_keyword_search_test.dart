@@ -67,6 +67,56 @@ void main() {
 
     http.Response ok() => http.Response.bytes(utf8.encode(_fixture()), 200);
 
+    test('ranked results respect mode, cancellation and oldest page expiry',
+        () async {
+      var now = DateTime(2026);
+      var calls = 0;
+      final client = MockClient((_) async {
+        calls++;
+        return ok();
+      });
+      NDLSearchService service() => NDLSearchService(
+            client: client,
+            clock: () => now,
+            minSpacing: Duration.zero,
+          );
+      const query = '容疑者Xの献身';
+      final first = await service().searchBooks(query: query);
+      expect(first, isNotNull);
+      expect(await service().searchBooks(query: query), same(first));
+      expect(
+          await service()
+              .searchBooks(query: query, token: NDLSearchToken()..cancel()),
+          isNull);
+      now = now.add(const Duration(minutes: 9));
+      final title =
+          await service().searchBooks(query: query, mode: NDLSearchMode.title);
+      expect(title, isNot(same(first)));
+      expect(calls, 1);
+      now = now.add(const Duration(minutes: 1));
+      expect(
+          await service().searchBooks(query: query, mode: NDLSearchMode.title),
+          isNot(same(title)));
+      expect(calls, 2);
+    });
+
+    test('shows candidates before the follow-up response', () async {
+      final events = <String>[];
+      final service = NDLSearchService(
+        client: MockClient((_) async {
+          events.add('request');
+          return ok();
+        }),
+        minSpacing: Duration.zero,
+      );
+      final search = await service.searchBooks(
+        query: '東野圭吾',
+        onPreview: (items) => events.add(items.first.result.title),
+      );
+      expect(search, isNotNull);
+      expect(events, ['request', '容疑者Xの献身', 'request']);
+    });
+
     test('waits longer each time NDL Search limits requests', () async {
       var calls = 0;
       final waits = <Duration>[];
@@ -211,6 +261,21 @@ void main() {
       final search = await service.searchBooks(query: '東野圭吾', token: token);
       expect(search, null);
       expect(requested.length, 1);
+    });
+
+    test('cancelling a shared request only stops the waiting caller', () async {
+      final response = Completer<http.Response>();
+      final service = NDLSearchService(
+        client: MockClient((_) => response.future),
+        minSpacing: Duration.zero,
+      );
+      final token = NDLSearchToken();
+      final original = service.searchBooks(query: '容疑者Xの献身');
+      final joined = service.searchBooks(query: '容疑者Xの献身', token: token);
+      token.cancel();
+      expect(await joined.timeout(const Duration(seconds: 2)), isNull);
+      response.complete(ok());
+      expect(await original, isNotNull);
     });
 
     test('cancelling stops the wait after a 429 at once', () async {

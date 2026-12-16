@@ -165,46 +165,44 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _onFabPressed() {
-    if (Platform.isIOS) {
-      showCupertinoModalBottomSheet(
-        context: context,
-        expand: false,
-        builder: (_) {
-          return AddBookSheet(
-            addManually: _addBookManually,
-            searchInOpenLibrary: _searchInOpenLibrary,
-            scanBarcode: _scanBarcode,
-            checkLibrary: _checkLibrary,
-            bulkScan: _bulkScan,
-            openInbox: _openInbox,
-          );
-        },
-      );
-    } else {
-      showModalBottomSheet(
-        context: context,
-        backgroundColor: Colors.transparent,
-        builder: (_) {
-          return AddBookSheet(
-            addManually: _addBookManually,
-            searchInOpenLibrary: _searchInOpenLibrary,
-            scanBarcode: _scanBarcode,
-            checkLibrary: _checkLibrary,
-            bulkScan: _bulkScan,
-            openInbox: _openInbox,
-          );
-        },
+  Future<void> _onFabPressed() async {
+    Widget buildSheet(BuildContext sheet) {
+      void choose(VoidCallback action) {
+        if (ModalRoute.of(sheet)?.isCurrent == true) {
+          Navigator.pop(sheet, action);
+        }
+      }
+
+      return SingleChildScrollView(
+        child: AddBookSheet(
+          addManually: () => choose(_addBookManually),
+          searchInOpenLibrary: () => choose(_searchInOpenLibrary),
+          scanBarcode: () => choose(_scanBarcode),
+          checkLibrary: () => choose(_checkLibrary),
+          bulkScan: () => choose(_bulkScan),
+          openInbox: () => choose(_openInbox),
+        ),
       );
     }
+
+    final action = Platform.isIOS
+        ? await showCupertinoModalBottomSheet<VoidCallback>(
+            context: context,
+            expand: false,
+            builder: buildSheet,
+          )
+        : await showModalBottomSheet<VoidCallback>(
+            context: context,
+            backgroundColor: Colors.transparent,
+            isScrollControlled: true,
+            useSafeArea: true,
+            builder: buildSheet,
+          );
+    if (mounted) action?.call();
   }
 
-  Future<void> _addBookManually() async {
+  void _addBookManually() {
     _setEmptyBookForEditScreen();
-
-    Navigator.pop(context);
-    await Future.delayed(const Duration(milliseconds: 100));
-    if (!mounted) return;
 
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -213,12 +211,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _searchInOpenLibrary() async {
+  void _searchInOpenLibrary() {
     _setEmptyBookForEditScreen();
-
-    Navigator.pop(context);
-    await Future.delayed(const Duration(milliseconds: 100));
-    if (!mounted) return;
 
     Navigator.push(
       context,
@@ -231,17 +225,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _scanBarcode() async {
+  void _scanBarcode() {
     if (!(Platform.isAndroid || Platform.isIOS)) {
       errorSnackBar(LocaleKeys.action_not_supported_on_platform_error.tr());
       return;
     }
 
     _setEmptyBookForEditScreen();
-
-    Navigator.pop(context);
-    await Future.delayed(const Duration(milliseconds: 100));
-    if (!mounted) return;
 
     Navigator.push(
       context,
@@ -255,11 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _bulkScan() async {
-    Navigator.pop(context);
-    await Future.delayed(const Duration(milliseconds: 100));
-    if (!mounted) return;
-
+  void _bulkScan() {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -272,11 +258,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // the books scanned to be added later, e.g. with no signal
-  Future<void> _openInbox() async {
-    Navigator.pop(context);
-    await Future.delayed(const Duration(milliseconds: 100));
-    if (!mounted) return;
-
+  void _openInbox() {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -288,11 +270,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _checkLibrary() async {
-    Navigator.pop(context);
-    await Future.delayed(const Duration(milliseconds: 100));
-    if (!mounted) return;
-
+  void _checkLibrary() {
     _setEmptyBookForEditScreen();
     Navigator.push(
       context,

@@ -14,12 +14,19 @@ void main() {
 
   testWidgets('quiet for the first seconds, then says why it is slow',
       (tester) async {
-    await pumpAt(tester, _waiting(const NDLSearchStatus.searching()),
-        width: 412, scale: 1.0);
+    var cancelled = false;
+    await pumpAt(
+        tester,
+        _waiting(const NDLSearchStatus.searching(),
+            onCancel: () => cancelled = true),
+        width: 412,
+        scale: 1.0);
     expect(find.textContaining('国立国会図書館サーチ'), findsNothing);
 
     await tester.pump(const Duration(seconds: 4));
     expect(find.textContaining('国立国会図書館サーチ'), findsOneWidget);
+    await tester.tap(find.text('キャンセル'));
+    expect(cancelled, isTrue);
   });
 
   testWidgets('counts down while NDL Search is busy', (tester) async {

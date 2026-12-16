@@ -32,6 +32,12 @@ class NDLSearchPage {
   final List<NDLSearchResult> items;
 }
 
+// Read a lazy XML traversal once, including when it has no matches.
+T? _first<T>(Iterable<T> values) {
+  final iterator = values.iterator;
+  return iterator.moveNext() ? iterator.current : null;
+}
+
 /// Parses an NDL Search OpenSearch (RSS 2.0) response of a keyword search.
 /// Items with the same ISBN are kept once, in NDL Search's order (the
 /// results are ranked afterwards).
@@ -48,15 +54,17 @@ NDLSearchPage ndlSearchPageFromXml(String str) {
 
   for (final item in document.findAllElements('item')) {
     final isbns = _itemISBNs(item).whereType<String>();
-    final isbn = isbns.isNotEmpty ? isbns.first : null;
+    final isbn = _first(isbns);
+    if (isbn != null && seenIsbns.contains(isbn)) continue;
     final result = NDLSearchResult.fromXml(item, isbn: isbn);
     if (result.title.isEmpty) continue;
 
-    if (isbn == null || seenIsbns.add(isbn)) items.add(result);
+    if (isbn != null) seenIsbns.add(isbn);
+    items.add(result);
   }
 
   return NDLSearchPage(
-    totalResults: total.isNotEmpty ? total.first : 0,
+    totalResults: _first(total) ?? 0,
     items: items,
   );
 }
@@ -229,10 +237,9 @@ class NDLSearchResult {
 
   factory NDLSearchResult.fromXml(XmlElement item, {String? isbn}) {
     String? text(String name, String namespace) {
-      final elements = item.findElements(name, namespaceUri: namespace);
-      if (elements.isEmpty) return null;
-
-      final value = elements.first.innerText.trim();
+      final element = _first(item.findElements(name, namespaceUri: namespace));
+      if (element == null) return null;
+      final value = element.innerText.trim();
       return value.isNotEmpty ? value : null;
     }
 
@@ -241,14 +248,17 @@ class NDLSearchResult {
     final separator = fullTitle.indexOf(' : ');
     final title =
         separator == -1 ? fullTitle : fullTitle.substring(0, separator).trim();
+    final volume = text('volume', _dcndlNamespace);
+    final date = text('date', _dcNamespace);
+    final issued = text('issued', _dctermsNamespace);
     final subtitleParts = [
       if (separator != -1) fullTitle.substring(separator + 3).trim(),
       // e.g. "巻1" for a volume of a manga
-      text('volume', _dcndlNamespace),
+      volume,
     ].whereType<String>().where((e) => e.isNotEmpty);
 
     final year = RegExp(r'\d{4}').firstMatch(
-      text('date', _dcNamespace) ?? text('issued', _dctermsNamespace) ?? '',
+      date ?? issued ?? '',
     );
     final pages = RegExp(r'(\d+)\s*p').firstMatch(
       text('extent', _dcNamespace) ?? '',
@@ -260,24 +270,19 @@ class NDLSearchResult {
         .where((e) => e.isNotEmpty)
         .toList();
 
+    final authors =
+        creators.map(formatNDLCreator).where((e) => e.isNotEmpty).toList();
     return NDLSearchResult(
       title: title,
       subtitle: subtitleParts.isNotEmpty ? subtitleParts.join(' ') : null,
-      volume: text('volume', _dcndlNamespace),
+      volume: volume,
       edition: text('edition', _dcndlNamespace),
       hasSubtitle: separator != -1,
-      creatorKeys: creators
-          .map((e) => withoutRole(formatNDLCreator(e)))
-          .where((e) => e.isNotEmpty)
-          .toList(),
+      creatorKeys: authors.map(withoutRole).where((e) => e.isNotEmpty).toList(),
       creatorReadings: _creatorReadings(item, creators.length),
       creatorSurname:
           creators.isNotEmpty ? creators.first.split(',').first.trim() : null,
-      authors: item
-          .findElements('creator', namespaceUri: _dcNamespace)
-          .map((e) => formatNDLCreator(e.innerText))
-          .where((e) => e.isNotEmpty)
-          .toList(),
+      authors: authors,
       publisher: text('publisher', _dcNamespace),
       publicationYear: year != null ? int.parse(year.group(0)!) : null,
       pages: pages != null ? int.tryParse(pages.group(1)!) : null,
@@ -290,7 +295,7 @@ class NDLSearchResult {
         text('creatorTranscription', _dcndlNamespace),
       ),
       publicationDate: formatPublicationDate(
-        text('issued', _dctermsNamespace) ?? text('date', _dcNamespace),
+        issued ?? date,
       ),
       isManga: item
               .findElements('genre', namespaceUri: _dcndlNamespace)

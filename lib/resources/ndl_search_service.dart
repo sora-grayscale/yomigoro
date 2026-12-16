@@ -209,9 +209,19 @@ class NDLSearchService {
   Future<NDLRankedSearch?> searchBooks({
     required String query,
     NDLSearchMode mode = NDLSearchMode.general,
+    void Function(List<NDLScoredResult>)? onPreview,
     void Function(NDLSearchStatus status)? onStatus,
     NDLSearchToken? token,
   }) async {
+    if (token?.cancelled == true) return null;
+    final key = '${identityHashCode(_client)} $mode $query';
+    final cached = _ranked.remove(key);
+    if (cached != null && _now().difference(cached.at) < _answersFor) {
+      _ranked[key] = cached;
+      return cached.search;
+    }
+    // A result is only as fresh as its oldest page.
+    var oldest = _now();
     final parsed = SearchQuery.parse(query);
     if (parsed.core.isEmpty) {
       return const NDLRankedSearch(items: [], total: 0);
@@ -226,6 +236,17 @@ class NDLSearchService {
     NDLSearchParams? next;
     var total = 0;
 
+    // Merging only appends new books. Reuse the ordering for all checks
+    // and the final result until the next page adds a book.
+    List<NDLScoredResult> ordered = const [];
+    List<NDLScoredResult> ranked() {
+      if (ordered.length != merged.length) {
+        ordered =
+            List.unmodifiable(rankNDLResults(merged.values.toList(), parsed));
+      }
+      return ordered;
+    }
+
     // adds the results of a request, [keep] says which ones
     Future<NDLSearchPage?> run(
       NDLSearchParams params, {
@@ -235,13 +256,19 @@ class NDLSearchService {
       int count = blockSize,
     }) async {
       if (token?.cancelled == true || requests >= budget) return null;
+      // Let the reader open a candidate while a follow-up request runs.
+      if (ordered.isNotEmpty && ordered.first.base > 0) {
+        onPreview?.call(ordered);
+      }
       requests++;
       final status = byAuthor
           ? const NDLSearchStatus.searchingAuthor()
           : const NDLSearchStatus.searching();
       onStatus?.call(status);
-      final page =
-          await _searchPage(params, block, onStatus, token, status, count);
+      final page = await _searchPage(
+          params, block, onStatus, token, status, count, (at) {
+        if (at.isBefore(oldest)) oldest = at;
+      });
       if (page == null) {
         if (token?.cancelled != true) failed = true;
         return null;
@@ -254,17 +281,19 @@ class NDLSearchService {
       return page;
     }
 
-    List<NDLScoredResult> ranked() =>
-        rankNDLResults(merged.values.toList(), parsed);
-
     NDLRankedSearch? done({bool truncated = false}) {
       if (!reached || token?.cancelled == true) return null;
-      return NDLRankedSearch(
+      final result = NDLRankedSearch(
         items: ranked(),
         total: total,
         next: next,
         truncated: truncated,
       );
+      if (!failed) {
+        _ranked[key] = _RankedAnswer(result, oldest);
+        if (_ranked.length > 10) _ranked.remove(_ranked.keys.first);
+      }
+      return result;
     }
 
     // the request scrolling continues with: the first with results, or
@@ -463,6 +492,7 @@ class NDLSearchService {
     NDLSearchToken? token, [
     NDLSearchStatus status = const NDLSearchStatus.searching(),
     int count = blockSize,
+    void Function(DateTime)? onAnswer,
   ]) async {
     final uri = Uri.parse(
       '$baseUrl/api/opensearch?${params.query}'
@@ -471,14 +501,25 @@ class NDLSearchService {
     );
 
     try {
-      final response = await _getWithRetry(
+      final request = _getWithRetry(
         uri,
         searchTimeout,
         onStatus: onStatus,
         token: token,
         status: status,
       );
-      if (response.statusCode != 200) return null;
+      // A queued request or one shared with another caller may still
+      // be running when the user taps cancel.
+      final response = token == null
+          ? await request
+          : await Future.any<Response?>([
+              request,
+              token._whenCancelled.future.then<Response?>((_) => null),
+            ]);
+      if (response == null || response.statusCode != 200) return null;
+
+      final answer = _answers[_cacheKey(uri)];
+      if (answer != null) onAnswer?.call(answer.at);
 
       // up to 500 books are about a megabyte of XML: read apart from the
       // screen so it doesn't stop
@@ -576,6 +617,7 @@ class NDLSearchService {
   static Future<void> _queue = Future.value();
   static DateTime _lastRequest = DateTime.fromMillisecondsSinceEpoch(0);
   static final _inFlight = <String, Future<Response>>{};
+  static final _ranked = <String, _RankedAnswer>{};
   static final _answers = <String, _Answer>{};
   static const _answersKept = 30;
   // e.g. a book NDL Search didn't have yet can be there later
@@ -587,6 +629,7 @@ class NDLSearchService {
     _lastRequest = DateTime.fromMillisecondsSinceEpoch(0);
     _inFlight.clear();
     _answers.clear();
+    _ranked.clear();
   }
 
   // answers to a test client aren't shared with other clients
@@ -771,5 +814,11 @@ class _Cancelled implements Exception {
 class _Answer {
   _Answer(this.response, this.at);
   final Response response;
+  final DateTime at;
+}
+
+class _RankedAnswer {
+  _RankedAnswer(this.search, this.at);
+  final NDLRankedSearch search;
   final DateTime at;
 }

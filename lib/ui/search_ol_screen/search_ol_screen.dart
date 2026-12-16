@@ -99,6 +99,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   // the first results of an NDL Search search, and which request the
   // next ones come from when scrolling down
   NDLRankedSearch? _ndlSearch;
+  List<NDLSearchResult> _preview = const [];
   final _ndlShown = <String>{};
 
   // the library, to tell results that are in it already
@@ -312,8 +313,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   }
 
   Future<List<OLSearchResultDoc>> _fetchPage(int pageKey) async {
-    final searchTimestampSaved = DateTime.now().millisecondsSinceEpoch;
-    searchTimestamp = searchTimestampSaved;
+    final searchTimestampSaved = ++searchTimestamp;
 
     // Open Library often has only romanized titles of Japanese books
     final searchTerm = _searchTerm;
@@ -341,9 +341,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         ),
       );
 
-      // Used to cancel the request if a new search is startedpageKey
-      // to avoid showing results from a previous search
-      if (searchTimestamp != searchTimestampSaved) return [];
+      if (!mounted || searchTimestamp != searchTimestampSaved) return [];
 
       setState(() {
         numberOfResults = newItems.numFound;
@@ -351,8 +349,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
 
       return newItems.docs;
     } catch (error) {
-      // TODO: Handle error and show message to user
-      return [];
+      if (!mounted || searchTimestamp != searchTimestampSaved) return [];
+      rethrow;
     }
   }
 
@@ -397,10 +395,25 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       _ndlToken = newToken;
       _ndlTokenKey = key;
       _ndlStatus.value = const NDLSearchStatus.searching();
+      _preview = const [];
       pending = NDLSearchService().searchBooks(
         query: searchTerm,
         mode: _ndlMode,
         token: newToken,
+        onPreview: (items) {
+          if (!mounted ||
+              newToken.cancelled ||
+              !identical(newToken, _ndlToken)) {
+            return;
+          }
+          setState(() {
+            _preview = items
+                .where((e) => e.base > 0)
+                .take(3)
+                .map((e) => e.result)
+                .toList();
+          });
+        },
         onStatus: (status) {
           if (mounted && identical(newToken, _ndlToken)) {
             _ndlStatus.value = status;
@@ -421,6 +434,9 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     }
 
     if (search == null) {
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) {
+        throw Exception('NDL Search could not be reached');
+      }
       final choice = await _askWhenJapaneseSearchFailed();
       if (stale()) return [];
 
@@ -503,6 +519,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   // NDL Search in progress, when the next search doesn't use it
   void _leaveNDLSearch({bool stop = false}) {
     _ndlGeneration++;
+    _preview = const [];
     if (!stop) return;
     _ndlToken?.cancel();
     _ndlToken = null;
@@ -517,6 +534,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       _ndlModeChosen = mode;
       _ndlStopped = false;
     });
+    numberOfResults = null;
     _ndlResults.clear();
     _ndlShown.clear();
     _ndlSearch = null;
@@ -526,9 +544,10 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   // [asWords] searches the text as words, also before the search type
   // set for it is in the bloc's state
   void _startNewSearch({bool asWords = false}) {
-    if (_searchController.text.isEmpty) return;
+    if (_searchController.text.trim().isEmpty) return;
     _leaveNDLSearch();
 
+    numberOfResults = null;
     _ndlResults.clear();
     _ndlShown.clear();
     _ndlSearch = null;
@@ -544,6 +563,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     });
 
     _isbnSearchId++;
+    searchTimestamp++;
 
     // an ISBN typed in another search type is also looked up as an ISBN,
     // so Japanese books are found in NDL Search and openBD
@@ -555,7 +575,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       _leaveNDLSearch(stop: true);
       _searchByISBN(normalizeISBN(text) ?? text.replaceAll('-', '').trim());
     } else {
-      _searchTerm = _searchController.text;
+      _searchTerm = text.trim();
 
       _pagingController.refresh();
     }
@@ -735,8 +755,9 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       _searchController.text = isbn;
     });
 
+    searchTimestamp++;
+    numberOfResults = null;
     _searchTerm = isbn;
-    // _pagingController.refresh();
     _searchByISBN(isbn);
   }
 
@@ -754,8 +775,14 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     }
   }
 
-  _changeSearchType(OLSearchType? value) async {
+  Future<void> _changeSearchType(OLSearchType value) async {
     final openLibrarySearchBloc = context.read<OpenLibrarySearchBloc>();
+    if (_getOLSearchTypeEnum(openLibrarySearchBloc.state) == value) {
+      // The same chip also returns from a loose or author fallback.
+      _startNewSearch();
+      return;
+    }
+    final changed = openLibrarySearchBloc.stream.first;
 
     switch (value) {
       case OLSearchType.author:
@@ -772,14 +799,12 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         break;
     }
 
-    // Delay for the state to be updated
-    await Future.delayed(const Duration(milliseconds: 100));
-
-    _startNewSearch();
+    final state = await changed;
+    if (mounted && _getOLSearchTypeEnum(state) == value) _startNewSearch();
   }
 
   // Used when search results are empty
-  _addBookManually() {
+  void _addBookManually() {
     FocusManager.instance.primaryFocus?.unfocus();
 
     final searchType = _getOLSearchTypeEnum(
@@ -826,7 +851,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     );
   }
 
-  _onChooseEditionPressed(OLSearchResultDoc item) {
+  void _onChooseEditionPressed(OLSearchResultDoc item) {
     FocusManager.instance.primaryFocus?.unfocus();
 
     Navigator.push(
@@ -940,6 +965,13 @@ class _SearchOLScreenState extends State<SearchOLScreen>
           state: state,
           fetchNextPage: fetchNextPage,
           builderDelegate: PagedChildBuilderDelegate<OLSearchResultDoc>(
+            firstPageErrorIndicatorBuilder: (_) => Center(
+              child: FilledButton.tonalIcon(
+                icon: const Icon(Icons.refresh),
+                label: Text(LocaleKeys.try_again.tr()),
+                onPressed: _pagingController.refresh,
+              ),
+            ),
             firstPageProgressIndicatorBuilder: (_) =>
                 _buildFirstPageProgressIndicator(context),
             newPageProgressIndicatorBuilder: (_) =>
@@ -960,7 +992,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   Widget _buildFirstPageProgressIndicator(BuildContext context) {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -985,6 +1017,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
                       },
                     ),
             ),
+            for (final result in _preview) _buildNDLResultCard(result),
           ],
         ),
       ),

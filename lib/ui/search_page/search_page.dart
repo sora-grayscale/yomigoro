@@ -161,26 +161,40 @@ class _SearchPageState extends State<SearchPage> {
           if (value.composing.isValid) return const SizedBox();
           return _buildNotFound(context, query);
         }
-        return _buildFound(context, found);
+        return _buildFound(context, found, value);
       },
     );
   }
 
-  Widget _buildFound(BuildContext context, List<ShelfMatch> found) {
+  Widget _buildFound(
+      BuildContext context, List<ShelfMatch> found, TextEditingValue value) {
     final theme = Theme.of(context);
     return ListView.builder(
+      key: ValueKey(value.text),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: found.length + 1,
       itemBuilder: (context, index) {
         if (index == 0) {
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-            child: Text(
-              LocaleKeys.books_found.plural(found.length),
-              style: TextStyle(
-                fontSize: 13,
-                color: theme.colorScheme.onSurface.withAlpha(170),
-              ),
-            ),
+            child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    LocaleKeys.books_found.plural(found.length),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: theme.colorScheme.onSurface.withAlpha(170),
+                    ),
+                  ),
+                  if (!value.composing.isValid && !isISBN(value.text))
+                    TextButton.icon(
+                      icon: const Icon(Icons.travel_explore, size: 18),
+                      label: Text(LocaleKeys.search_to_add.tr()),
+                      onPressed: () => _searchToAdd(value.text),
+                    ),
+                ]),
           );
         }
         final match = found[index - 1];

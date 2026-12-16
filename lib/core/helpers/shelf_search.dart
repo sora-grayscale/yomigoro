@@ -11,7 +11,9 @@ import 'package:openreads/model/ndl_search_result.dart';
 /// A book found, with the part of its notes or review that matched when
 /// the notes are where a word was found
 class ShelfMatch {
-  const ShelfMatch(this.book, this.score, {this.snippet});
+  const ShelfMatch._(this.book, this.score, this._fields, {this.snippet});
+
+  final _Fields _fields;
 
   final Book book;
   final int score;
@@ -175,36 +177,45 @@ int _textScore(String field, String word, int prefix, int contains) {
   return field.contains(word) ? contains : 0;
 }
 
-// how well one word matches the book, 0 for not at all, and whether it
-// was found only in the notes
-int _wordScore(_Fields f, String word, String raw) {
-  var best = 0;
+class _Word {
+  _Word(this.raw, this.text)
+      : spoken = _spoken(text),
+        isbn = _partialISBN(raw);
+
+  final String raw;
+  final String text;
+  final String spoken;
+  final String? isbn;
+
+  static String? _partialISBN(String raw) {
+    final ascii = foldWidth(raw);
+    if (!RegExp(r'^\d[\d-]{6,}[\dXx]$').hasMatch(ascii)) return null;
+    final digits = _digits(ascii).toUpperCase();
+    return digits.length >= 8 ? digits : null;
+  }
+}
+
+int _wordScore(_Fields f, _Word term) {
+  final word = term.text;
+  var best = _textScore(f.title, word, 100, 80);
+  if (best != 0) return best;
   void take(int score) {
     if (score > best) best = score;
   }
 
-  take(_textScore(f.title, word, 100, 80));
-  final spoken = _spoken(word);
-  take(_textScore(f.titleReading, spoken, 75, 65));
+  take(_textScore(f.titleReading, term.spoken, 75, 65));
   take(_textScore(f.author, word, 70, 60));
-  take(_textScore(f.authorReading, spoken, 70, 60));
-  take(_textScore(f.series, word, 55, 55));
+  take(_textScore(f.authorReading, term.spoken, 70, 60));
+  if (best != 0) return best;
+  if (f.series.contains(word)) return 55;
   for (final tag in f.tags) {
     take(tag == word ? 50 : _textScore(tag, word, 45, 45));
   }
-  take(_textScore(f.publisher, word, 35, 35));
-
-  // part of an ISBN, 8 digits or more (fewer are years and volumes: 1984)
-  final ascii = foldWidth(raw);
-  if (RegExp(r'^\d[\d-]{6,}[\dXx]$').hasMatch(ascii)) {
-    final digits = _digits(ascii).toUpperCase();
-    if (digits.length >= 8 && f.isbn.toUpperCase().contains(digits)) {
-      take(50);
-    }
-  }
-
-  if (best == 0) take(_textScore(f.notes, word, 20, 20));
-  return best;
+  final isbn = term.isbn;
+  if (isbn != null && f.isbn.toUpperCase().contains(isbn)) return 50;
+  if (best != 0) return best;
+  if (f.publisher.contains(word)) return 35;
+  return f.notes.contains(word) ? 20 : 0;
 }
 
 /// [books] that have every word of [query], best first. [memos] are the
@@ -219,22 +230,22 @@ List<ShelfMatch> searchShelf(
   // or 13: the books with it, and only them
   if (isISBN(query)) {
     final asked = normalizeISBN(query);
-    return [
-      for (final book in books)
-        if (asked != null && _fieldsOf(book).isbn == asked)
-          ShelfMatch(book, 120),
-    ];
+    if (asked == null) return const [];
+    final matches = <ShelfMatch>[];
+    for (final book in books) {
+      final fields = _fieldsOf(book);
+      if (fields.isbn == asked) matches.add(ShelfMatch._(book, 120, fields));
+    }
+    return matches;
   }
 
   final raws =
       query.split(RegExp(r'[\s　]+')).where((e) => e.isNotEmpty).toList();
-  final words = <String>[];
-  final rawWords = <String>[];
+  final words = <_Word>[];
   for (final raw in raws) {
     final word = shelfFold(raw);
     if (word.isEmpty) continue;
-    words.add(word);
-    rawWords.add(raw);
+    words.add(_Word(raw, word));
   }
   if (words.isEmpty) return const [];
 
@@ -243,19 +254,20 @@ List<ShelfMatch> searchShelf(
     final fields = _fieldsOf(book);
     var total = 0;
     String? inNotes;
-    for (var i = 0; i < words.length; i++) {
-      final score = _wordScore(fields, words[i], rawWords[i]);
+    for (final word in words) {
+      final score = _wordScore(fields, word);
       if (score == 0) {
         total = 0;
         break;
       }
-      if (score == 20) inNotes ??= rawWords[i];
+      if (score == 20) inNotes ??= word.raw;
       total += score;
     }
     if (total == 0) continue;
-    found.add(ShelfMatch(
+    found.add(ShelfMatch._(
       book,
       total,
+      fields,
       snippet: inNotes == null ? null : _snippet(book, inNotes),
     ));
   }
@@ -264,8 +276,8 @@ List<ShelfMatch> searchShelf(
     final byScore = b.score.compareTo(a.score);
     if (byScore != 0) return byScore;
     // volumes in order: 2 before 10
-    final fa = _fieldsOf(a.book);
-    final fb = _fieldsOf(b.book);
+    final fa = a._fields;
+    final fb = b._fields;
     final bySeries = fa.baseTitle.compareTo(fb.baseTitle);
     if (bySeries != 0) return bySeries;
     final byVolume = (fa.volume ?? 0).compareTo(fb.volume ?? 0);

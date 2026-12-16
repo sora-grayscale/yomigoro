@@ -37,7 +37,11 @@ class OpenLibraryService {
       '$baseUrl/search.json?$searchTypeParam=${Uri.encodeQueryComponent(query)}$limitParam$offsetParam$modeParam$fieldsParam',
     );
 
-    final response = await get(uri);
+    final response = await get(uri).timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      throw ClientException(
+          'Open Library returned ${response.statusCode}', uri);
+    }
     return openLibrarySearchResultFromJson(response.body);
   }
 

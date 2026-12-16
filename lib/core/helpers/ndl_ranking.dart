@@ -101,9 +101,14 @@ double _titleScore(NDLSearchResult result, String query) {
     return 40 + 20 * askedLength / titleLength;
   }
   // typos and other okurigana, e.g. 取りに行く for 取りにいく
+  // Even a perfect match of the shorter string cannot reach 60% if
+  // lengths differ too much. Skip the edit-distance matrix in that case.
+  double candidate(String a, String b, int x, int y) =>
+      min(x, y) * 5 < max(x, y) * 3 ? 0 : similarity(a, b);
   final similar = max(
-    similarity(title, asked),
-    reading.isNotEmpty ? similarity(reading, askedReading) : 0.0,
+    candidate(title, asked, titleLength, askedLength),
+    candidate(
+        reading, askedReading, reading.runes.length, askedReading.runes.length),
   );
   return similar >= 0.6 ? 60 * similar : 0;
 }
@@ -255,25 +260,25 @@ List<NDLScoredResult> rankNDLResults(
     ];
   }
 
-  String work(NDLSearchResult r) =>
-      '${foldTitle(r.title)}/${foldTitle(r.creatorSurname ?? '')}';
-
-  // the volumes of a series aren't editions: a manga in two volumes isn't
-  // read more than the novel it adapts
-  String edition(NDLSearchResult r) =>
-      '${work(r)}/${_Volume.of(r.volume).number}';
-
+  // Folding titles and parsing volumes inside the comparator repeats
+  // the same work for every tie, especially for broad searches.
+  final works = <NDLScoredResult, String>{};
+  final volumes = <NDLScoredResult, int?>{};
   final editions = <String, int>{};
   final newest = <String, int>{};
+  String edition(NDLScoredResult s) => '${works[s]}/${volumes[s]}';
   for (final s in scored) {
-    final key = work(s.result);
-    editions[edition(s.result)] = (editions[edition(s.result)] ?? 0) + 1;
-    newest[key] = max(newest[key] ?? 0, s.result.publicationYear ?? 0);
+    final r = s.result;
+    final key = '${foldTitle(r.title)}/${foldTitle(r.creatorSurname ?? '')}';
+    works[s] = key;
+    volumes[s] = _Volume.of(r.volume).number;
+    final id = edition(s);
+    editions[id] = (editions[id] ?? 0) + 1;
+    newest[key] = max(newest[key] ?? 0, r.publicationYear ?? 0);
   }
 
-  double total(NDLScoredResult s) => s.base > 0
-      ? s.score + min(8, 2 * (editions[edition(s.result)]! - 1))
-      : s.score;
+  double total(NDLScoredResult s) =>
+      s.base > 0 ? s.score + min(8, 2 * (editions[edition(s)]! - 1)) : s.score;
 
   final totals = {for (final s in scored) s: total(s)};
   scored.sort((a, b) {
@@ -287,15 +292,14 @@ List<NDLScoredResult> rankNDLResults(
     c = (a.result.isManga ? 1 : 0).compareTo(b.result.isManga ? 1 : 0);
     if (c != 0) return c;
     // the editions of a book together, the newest book first
-    final workA = work(a.result);
-    final workB = work(b.result);
+    final workA = works[a]!;
+    final workB = works[b]!;
     c = newest[workB]!.compareTo(newest[workA]!);
     if (c != 0) return c;
     c = workA.compareTo(workB);
     if (c != 0) return c;
     // volumes in order, 上 before 下
-    c = (_Volume.of(a.result.volume).number ?? 0)
-        .compareTo(_Volume.of(b.result.volume).number ?? 0);
+    c = (volumes[a] ?? 0).compareTo(volumes[b] ?? 0);
     if (c != 0) return c;
     c = (b.result.publicationYear ?? 0)
         .compareTo(a.result.publicationYear ?? 0);

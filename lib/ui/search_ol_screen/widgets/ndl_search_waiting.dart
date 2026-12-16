@@ -80,7 +80,7 @@ class _NDLSearchWaitingState extends State<NDLSearchWaiting> {
     if (text == null) return const SizedBox(height: 24);
 
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -91,13 +91,11 @@ class _NDLSearchWaitingState extends State<NDLSearchWaiting> {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          if (retryIn != null) ...[
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: widget.onCancel,
-              child: Text(LocaleKeys.cancel.tr()),
-            ),
-          ],
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: widget.onCancel,
+            child: Text(LocaleKeys.cancel.tr()),
+          ),
         ],
       ),
     );
