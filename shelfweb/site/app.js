@@ -1,6 +1,7 @@
 'use strict'
 const $ = selector => document.querySelector(selector)
 const labels = ['読了','読書中','積読','中断','ほしい']
+let revision, editing, busy = false
 let books = [], archive, filter = 'すべて', limit = 50
 const normalize = text => text.normalize('NFKC').toLowerCase()
 
@@ -30,6 +31,9 @@ function render(more = false) {
     const by = document.createElement('span')
     by.textContent = b.author
     body.append(title, by)
+    if (b.status === 1 && !b.pages && b.current_page) {
+      by.textContent = [b.author, b.current_page + ' ページ'].filter(Boolean).join(' · ')
+    }
     if (b.status === 1 && b.pages > 0) {
       const bar = document.createElement('progress')
       bar.max = b.pages
@@ -37,6 +41,12 @@ function render(more = false) {
       bar.setAttribute('aria-label','読書進捗')
       by.textContent += ' · ' + bar.value + ' / ' + bar.max + ' 頁'
       body.append(bar)
+    }
+    if ($('#save').hidden && (b.status === 1 || (b.status === 2 && !b.wanted))) {
+      const record = document.createElement('button')
+      record.textContent = 'ページを記録'
+      record.onclick = () => openEditor(b)
+      body.append(record)
     }
     const label = document.createElement('small')
     label.textContent = b.label
@@ -48,27 +58,32 @@ function render(more = false) {
 $('#query').oninput = () => render()
 $('#more').onclick = () => render(true)
 
-function read(file) {
+function read(file, change) {
   return new Promise((resolve,reject) => {
     const worker = new Worker('./reader.js')
     const finish = data => {
       clearTimeout(timer)
       worker.terminate()
-      if (Array.isArray(data)) resolve(data)
+      if (Array.isArray(data?.rows)) resolve(data)
       else reject()
     }
     const timer = setTimeout(() => finish(null), 30000)
     worker.onmessage = event => finish(event.data)
     worker.onerror = () => finish(null)
-    worker.postMessage(file)
+    worker.postMessage({file, change})
   })
 }
 
 async function display(file, saved) {
   if (file.size > 32 * 1024 * 1024) return '32 MiB を超えるファイルは開けません。'
   let rows
-  try { rows = await read(file) }
-  catch { return '本棚を開けません。通信状態とバックアップの形式・内容をご確認ください。' }
+  try { rows = (await read(file)).rows }
+  catch { return '開けませんでした。よみごろで保存した .backup ファイルを選んでください。初回はインターネット接続が必要です。' }
+  showShelf(file, saved, rows)
+  return saved ? '' : 'まだ保存していません。冊数を確認してから保存してください。'
+}
+
+function showShelf(file, saved, rows, keepFilter = false) {
   books = rows.map(b => ({...b, label: labels[b.wanted ? 4 : b.status],
     key: normalize([b.title,b.subtitle,b.author].join(' '))}))
   archive = file
@@ -77,54 +92,77 @@ async function display(file, saved) {
   $('#download').download = file.name || 'Yomigoro.backup'
   $('#intro').hidden = true
   $('#shelf').hidden = $('#actions').hidden = false
+  $('#back').hidden = saved
   $('#save').hidden = saved
+  $('#add').hidden = !saved
+  $('#files').hidden = false
   $('#source').textContent = (saved ? '保存済み' : '未保存') + ' · ' + (file.name || '本棚')
   $('details').open = false
-  filter = 'すべて'
-  $('#query').value = ''
+  if (!keepFilter) { filter = 'すべて'; $('#query').value = '' }
   render()
-  return saved ? '' : '閲覧中です。端末に残すには「未保存」を開いて保存してください。'
+
 }
 
 // Resolve only once the entire transaction commits, including quota checks.
-function storage(action) {
+function storage(action, file) {
   return new Promise((resolve,reject) => {
     const request = indexedDB.open('yomigoro-shelf', 1)
     request.onupgradeneeded = () => request.result.createObjectStore('files')
-    request.onerror = request.onblocked = () => reject()
+    request.onerror = () => reject()
     request.onsuccess = () => {
       const db = request.result
-      const tx = db.transaction('files', ['save','clear'].includes(action) ? 'readwrite' : 'readonly')
+      const writing = action === 'save' || action === 'clear'
+      const tx = db.transaction('files', writing ? 'readwrite' : 'readonly')
       const store = tx.objectStore('files')
-      let result
-      tx.oncomplete = () => resolve(result)
-      tx.onabort = () => reject()
+      let result, next, conflict = false
+      tx.oncomplete = () => {
+        if (writing || action === 'current') revision = next
+        resolve(result)
+      }
+      tx.onabort = () => reject(conflict ? 'conflict' : 'storage')
       db.close()
-      if (action === 'clear') store.clear()
-      else if (action === 'save') {
-        const current = store.get('current')
-        current.onsuccess = () => {
-          result = !!current.result
-          if (result) store.put(current.result, 'previous')
-          store.put(archive, 'current')
+      const token = store.get('revision')
+      token.onsuccess = () => {
+        next = token.result
+        if (writing) {
+          if (next !== revision) {
+            conflict = true
+            tx.abort()
+            return
+          }
+          next = crypto.randomUUID()
+          if (action === 'clear') store.clear()
+          store.put(next, 'revision')
         }
-      } else {
-        const get = store.get(action)
-        get.onsuccess = () => { result = get.result }
+        if (action === 'clear') return
+        const get = store.get(writing ? 'current' : action)
+        get.onsuccess = () => {
+          result = get.result
+          if (writing) {
+            if (result) store.put(result, 'previous')
+            store.put(file, 'current')
+          }
+        }
       }
     }
   })
 }
 
+const storageError = reason => reason === 'conflict'
+  ? '別の画面で本棚が変わりました。再読み込みしてからやり直してください。'
+  : '端末に保存できません。空き容量とブラウザの設定をご確認ください。'
+
 async function run(operation) {
-  const controls = document.querySelectorAll('details button')
+  if (busy) return
+  busy = true
+  const controls = document.querySelectorAll('details button,#save,#back,#start,#import,#add')
   controls.forEach(b => b.disabled = true)
   $('#message').textContent = '処理中…'
   try { $('#message').textContent = await operation() }
-  catch { $('#message').textContent = '端末の保存領域を利用できません。元のファイルを保管してください。' }
-  finally { controls.forEach(b => b.disabled = false) }
+  catch (reason) { $('#message').textContent = storageError(reason) }
+  finally { busy = false; controls.forEach(b => b.disabled = false) }
 }
-$('#pick').onclick = () => $('#file').click()
+$('#import').onclick = $('#pick').onclick = () => $('#file').click()
 $('#file').onchange = event => {
   const file = event.target.files[0]
   event.target.value = ''
@@ -133,13 +171,16 @@ $('#file').onchange = event => {
 $('#save').onclick = () => run(async () => {
   if (!$('#forget').hidden && !confirm('保存中の本棚を前回分に移します。それより古い保存分は削除されます。続けますか？')) return ''
   const permission = navigator.storage?.persist?.().catch(() => undefined)
-  $('#previous').hidden = !(await storage('save'))
+  $('#previous').hidden = !(await storage('save', archive))
   showDurability(await permission)
-  $('#save').hidden = true
+  $('#back').hidden = $('#save').hidden = true
+  $('#add').hidden = false
+  render()
   $('#forget').hidden = false
   $('#source').textContent = '保存済み · ' + (archive.name || '本棚')
-  return 'この端末に保存しました。元のファイルも別に保管してください。'
+  return '保存しました。「本棚のコピーを保存」で別の場所にも残せます。'
 })
+$('#back').onclick = () => location.reload()
 $('#previous').onclick = () => run(async () => {
   const file = await storage('previous')
   return file ? display(file, false) : '前回分はありません。'
@@ -153,27 +194,101 @@ $('#forget').onclick = () => run(async () => {
 function showDurability(granted) {
   const status = $('#durability')
   status.hidden = false
-  status.textContent = granted ? 'ブラウザの永続ストレージが有効です。'
-    : '永続保存を確認できません。空き容量が不足すると本棚が消える場合があります。'
+  status.textContent = granted ? '空き容量が減っても本棚を残す設定が有効です。'
+    : '空き容量が不足すると本棚が消える場合があります。'
 }
 
 async function prepareOffline() {
   const status = $('#offline')
   try {
     await navigator.serviceWorker.register('./sw.js')
-    const registration = await navigator.serviceWorker.ready
+    const registration = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((_,reject) => setTimeout(reject, 30000))
+    ])
     if (!registration.active) throw new Error()
-    status.textContent = 'オフライン閲覧の準備ができました。'
+    status.textContent = '電波がなくても本棚を開けます。'
   } catch {
-    status.textContent = 'オフライン閲覧を準備できません。通信環境とブラウザの設定をご確認ください。'
+    status.textContent = '電波がないと使えない場合があります。通信環境とブラウザの設定をご確認ください。'
   }
 }
 prepareOffline()
 run(async () => {
   const file = await storage('current')
   if (!file) return ''
-  $('#forget').hidden = false
+  $('#files').hidden = $('#forget').hidden = false
   $('#previous').hidden = !(await storage('previous'))
   showDurability(await navigator.storage?.persisted?.().catch(() => undefined))
   return display(file, true)
 })
+
+$('#help').onclick = $('#install').onclick = () => {
+  $('#guide').showModal()
+  $('#guide').scrollTop = 0
+}
+$('#closeGuide').onclick = () => $('#guide').close()
+$('#download').onclick = () => {
+  $('#message').textContent = '「ファイル」アプリなどで保存を確認してください。機種変更の前に、端末の外にもコピーを残しましょう。'
+}
+$('#start').onclick = $('#add').onclick = () => openEditor(null)
+$('#cancel').onclick = () => $('#editor').close()
+
+function openEditor(book) {
+  if (busy) return
+  editing = book
+  $('form').reset()
+  $('#editTitle').textContent = book ? book.title : '本を追加'
+  $('#error').textContent = ''
+  $('#newBook').hidden = !!book
+  $('#title').required = !book
+  $('#page').value = book?.current_page || 0
+  $('#page').max = book?.pages > 0 ? book.pages : 99999
+  $('#hint').textContent = book
+    ? '前回は ' + (book.current_page || 0) + ' ページです。' + (book.pages > 0 ? '全 ' + book.pages + ' ページ。' : '')
+    : 'まだ読み始めていない本は、0 のまま保存すると「積読」に入ります。'
+  $('#editor').showModal()
+  if (book) $('#page').select()
+}
+
+$('form').onsubmit = async event => {
+  event.preventDefault()
+  const form = event.target
+  if (form.inert) return
+  const page = Number($('#page').value)
+  const pages = Number($('#pages').value)
+  if (!editing && pages && page > pages) {
+    $('#error').textContent = '総ページ数を超えています。ページ数を確認してください。'
+    return
+  }
+  if (editing && page === (editing.current_page || 0)) {
+    $('#editor').close()
+    return
+  }
+  const now = new Date()
+  const day = new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+  const change = {id:editing?.id, title:$('#title').value, author:$('#author').value, page, pages, day}
+  if (!archive && !$('#forget').hidden) {
+    $('#error').textContent = '保存した本棚を開けません。先に「本棚の管理」で保存分をご確認ください。'
+    return
+  }
+  form.inert = true
+  $('#editor').oncancel = e => e.preventDefault()
+  $('#error').textContent = '保存中…'
+  try {
+    const permission = !archive && navigator.storage?.persist?.().catch(() => undefined)
+    const {rows,bytes} = await read(archive,change)
+    const file = new File([bytes], 'よみごろ-' + day + '.backup', {type:'application/zip'})
+    $('#previous').hidden = !(await storage('save',file))
+    $('#forget').hidden = false
+    if (!archive) showDurability(await permission)
+    const keep = editing && filter !== '積読'
+    showShelf(file,true,rows,keep)
+    $('#message').textContent = editing ? page + ' ページまで記録しました。' : change.title + ' を本棚に追加しました。'
+    $('#editor').close()
+  } catch (reason) {
+    $('#error').textContent = reason ? storageError(reason) : '変更できませんでした。元の本棚を残しました。ファイルの内容とサイズをご確認ください。'
+  } finally {
+    form.inert = false
+    $('#editor').oncancel = null
+  }
+}

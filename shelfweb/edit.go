@@ -1,0 +1,216 @@
+package shelfweb
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+)
+
+// A nil ID adds a book. A non-nil ID only changes reading progress.
+type Change struct {
+	ID     *int   `json:"id"`
+	Title  string `json:"title"`
+	Author string `json:"author"`
+	Pages  int    `json:"pages"`
+	Page   int    `json:"page"`
+	Day    string `json:"day"`
+}
+
+var invalid = errors.New("invalid shelf change")
+
+type fields map[string]json.RawMessage
+
+func (f fields) set(key string, v any) {
+	// Only primitive string and integer values are written here.
+	f[key], _ = json.Marshal(v)
+}
+
+func updateLog(data []byte, id, from, to int, day string, ids map[int]bool) ([]byte, error) {
+	rows := []fields{}
+	if data != nil && (json.Unmarshal(data, &rows) != nil || rows == nil) {
+		return nil, invalid
+	}
+	seen := map[struct {
+		ID  int
+		Day string
+	}]bool{}
+	var target fields
+	for _, row := range rows {
+		var key struct {
+			ID  int
+			Day string
+		}
+		var a, b *int
+		if json.Unmarshal(row["book_id"], &key.ID) != nil || !ids[key.ID] ||
+			json.Unmarshal(row["day"], &key.Day) != nil || seen[key] ||
+			json.Unmarshal(row["from_page"], &a) != nil || a == nil || json.Unmarshal(row["to_page"], &b) != nil || b == nil {
+			return nil, invalid
+		}
+		if _, err := time.Parse(time.DateOnly, key.Day); err != nil {
+			return nil, invalid
+		}
+		seen[key] = true
+		if key.ID == id && key.Day == day {
+			target = row
+		}
+	}
+	if target == nil {
+		target = fields{}
+		target.set("book_id", id)
+		target.set("day", day)
+		target.set("from_page", from)
+		rows = append(rows, target)
+	}
+	target.set("to_page", to)
+	return json.Marshal(rows)
+}
+
+// Edit writes a new archive. Unchanged ZIP entries (including covers, memos
+// and challenges) are copied without decompression. The input stays intact.
+func Edit(data []byte, c Change) ([]byte, error) {
+	if _, err := time.Parse(time.DateOnly, c.Day); err != nil || c.Page < 0 || c.Pages < 0 {
+		return nil, invalid
+	}
+	var z *zip.Reader
+	var records [][]byte
+	var log []byte
+	if len(data) > 0 {
+		if _, err := Read(data); err != nil {
+			return nil, err
+		}
+		z, _ = zip.NewReader(bytes.NewReader(data), int64(len(data)))
+		seen := map[string]bool{}
+		for _, f := range z.File {
+			if seen[f.Name] || strings.ContainsAny(f.Name, "/\\") || !f.Mode().IsRegular() {
+				return nil, invalid
+			}
+			seen[f.Name] = true
+			switch f.Name {
+			case "books.backup":
+				index, err := content(f, maxIndex)
+				if err != nil {
+					return nil, err
+				}
+				if _, err = readBooks(index, &records); err != nil {
+					return nil, err
+				}
+			case "reading_log.backup":
+				var err error
+				log, err = content(f, maxIndex)
+				if err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	ids := map[int]bool{}
+	id, from, pos := 0, 0, -1
+	var book fields
+	for i, raw := range records {
+		var meta struct {
+			ID      int
+			Status  int
+			Deleted int
+			Pages   int
+			Page    int `json:"current_page"`
+		}
+		if json.Unmarshal(raw, &meta) != nil {
+			return nil, invalid
+		}
+		ids[meta.ID] = true
+		if c.ID == nil {
+			if meta.ID >= id {
+				id = meta.ID
+			}
+		} else if *c.ID == meta.ID {
+			if meta.Deleted != 0 || (meta.Status != 1 && meta.Status != 2) || json.Unmarshal(raw, &book) != nil {
+				return nil, invalid
+			}
+			pos, id, from, c.Pages = i, meta.ID, meta.Page, meta.Pages
+		}
+	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	if c.ID == nil {
+		if strings.TrimSpace(c.Title) == "" || id >= 2147483647 || len(records) >= maxBooks {
+			return nil, invalid
+		}
+		id++
+		ids[id] = true
+		pos = len(records)
+		records = append(records, nil)
+		book = fields{}
+		book.set("id", id)
+		book.set("title", strings.TrimSpace(c.Title))
+		book.set("author", strings.TrimSpace(c.Author))
+		book.set("status", 2)
+		book.set("date_added", now)
+		if c.Pages > 0 {
+			book.set("pages", c.Pages)
+		}
+	} else if pos < 0 || c.Page == from {
+		return nil, invalid
+	}
+	if c.Pages > 0 && c.Page > c.Pages {
+		return nil, invalid
+	}
+	if c.Page != from {
+		var err error
+		log, err = updateLog(log, id, from, c.Page, c.Day, ids)
+		if err != nil || len(log) > maxIndex {
+			return nil, invalid
+		}
+		book.set("status", 1)
+		book.set("current_page", c.Page)
+	}
+	book.set("date_modified", now)
+	encoded, err := json.Marshal(book)
+	if err != nil {
+		return nil, err
+	}
+	records[pos] = bytes.ReplaceAll(encoded, []byte("@@@@@"), []byte(`\u0040\u0040\u0040\u0040\u0040`))
+	index := bytes.Join(records, []byte("@@@@@"))
+	if len(index) > maxIndex {
+		return nil, invalid
+	}
+	var buf bytes.Buffer
+	writer := zip.NewWriter(&buf)
+	put := func(name string, b []byte) error {
+		w, err := writer.Create(name)
+		if err != nil {
+			return err
+		}
+		_, err = w.Write(b)
+		return err
+	}
+	if z == nil {
+		if err := put("info.txt", []byte("App version: web\nBackup version: 5")); err != nil {
+			return nil, err
+		}
+	} else {
+		for _, f := range z.File {
+			if f.Name != "books.backup" && f.Name != "reading_log.backup" {
+				if err := writer.Copy(f); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	if err := put("books.backup", index); err != nil {
+		return nil, err
+	}
+	if log != nil {
+		if err := put("reading_log.backup", log); err != nil {
+			return nil, err
+		}
+	}
+	if err := writer.Close(); err != nil {
+		return nil, err
+	}
+	if buf.Len() > MaxArchive {
+		return nil, invalid
+	}
+	return buf.Bytes(), nil
+}

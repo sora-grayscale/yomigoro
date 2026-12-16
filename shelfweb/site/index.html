@@ -8,34 +8,74 @@
 <link rel="apple-touch-icon" href="./icon.png">
 <link rel="stylesheet" href="./style.css">
 <script defer src="./app.js"></script>
-<header><img src="./icon.png" alt="" width="36" height="36">よみごろ<small>閲覧版</small></header>
+<header><img src="./icon.png" alt="" width="36" height="36">よみごろ<button id="help">使い方</button></header>
 <main>
 <section id="intro">
-<h1>いつもの本棚を、<br>手のひらに。</h1>
-<p>よみごろのバックアップを選ぶと、<br>この端末だけで本棚を検索できます。</p>
+<h1>今日の読書を、<br>ここから。</h1>
+<p>アカウントなしで読書を記録できます。<br>本棚はこの端末の中に保存します。</p>
+<button class="primary" id="start" disabled>＋ 1冊目を登録する</button>
+<button id="import" disabled>以前の本棚を開く</button>
+<p>機種変更や端末の故障に備えて、定期的に本棚のコピーを残しましょう。</p>
+<button class="link" id="install">iPhoneのホーム画面に追加する方法</button>
 </section>
 <section id="shelf" hidden>
-<h1>本棚 <small id="count" aria-live="polite"></small></h1>
+<div class="line"><h1>本棚 <small id="count" aria-live="polite"></small></h1><button id="add" class="primary">＋ 本を追加</button></div>
 <input id="query" type="search" placeholder="タイトル・著者で検索" aria-label="タイトル・著者で検索">
 <nav aria-label="読書状況"></nav>
 </section>
-<details open>
-<summary id="source">バックアップを開く</summary>
-<p>現行形式（v5）の .backup ファイル、32 MiB まで。ファイルは送信されません。</p>
-<input type="file" id="file" hidden>
-<button id="pick">ファイルを選ぶ</button>
+<p role="status" id="message"></p>
 <div id="actions" hidden>
-<button id="save">この端末に保存</button>
-<a download="Yomigoro.backup" id="download">元のファイルを書き出す</a>
+<button id="save" class="primary">この端末に保存して使う</button>
+<button id="back" hidden>保存せずに戻る</button>
+<a download="Yomigoro.backup" id="download">本棚のコピーを保存</a>
 </div>
+<details id="files" hidden>
+<summary id="source">本棚の管理</summary>
+<p>よみごろで作った .backup ファイルを選びます。開くだけで今の本棚が置き換わることはありません。</p>
+<input type="file" id="file" hidden>
+<button id="pick">ほかの本棚を開く</button>
 <button hidden id="previous">前回の本棚を開く</button>
 <button hidden id="forget">端末の保存分をすべて削除</button>
 <p id="durability" hidden></p>
-<p>サイトデータを消すと保存した本棚も消えます。元のファイルは「ファイル」アプリや別の端末にも保管してください。</p>
+<p>サイトのデータを消すと本棚も消えます。コピーには非公開のメモも含まれるので、保存先にご注意ください。</p>
 </details>
-<p role="status" id="message"></p>
 <ul></ul>
 <button id="more" hidden>続きを表示</button>
-<p id="offline" role="status">オフライン閲覧の準備中…</p>
+<p id="offline" role="status">電波がなくても使えるように準備中…</p>
 </main>
+<dialog id="guide" aria-labelledby="guideTitle">
+<h2 id="guideTitle">よみごろの使い方</h2>
+<p>本を追加したら「ページを記録」で続きを残せます。総ページ数は空欄でも大丈夫です。</p>
+<h3>iPhoneでアプリのように使う</h3>
+<ol>
+<li>Safariでこのページを開き、共有ボタン（四角に上向きの矢印）か、メニューの「共有」を押します。</li>
+<li>「ホーム画面に追加」を選びます。見つからないときは「アクションを編集」を確認してください。</li>
+<li>「ウェブアプリとして開く」があればオンにして「追加」。次からはホーム画面のアイコンで開きます。</li>
+</ol>
+<p>Safariとホーム画面で本棚が別になる場合があります。すでに本があるときは先にコピーを保存してください。</p>
+<h3>本棚をなくさないために</h3>
+<p>本棚は自動でほかの端末に移りません。端末の故障やサイトのデータ削除に備えましょう。</p>
+<ol>
+<li>本棚で「本棚のコピーを保存」を押し、ダウンロードを許可します。</li>
+<li>「ファイル」アプリのダウンロード先で末尾が .backup のファイルを確認し、iCloud Driveなど端末の外にも保管します。</li>
+<li>新しい端末で「以前の本棚を開く」からそのファイルを選び、冊数を確認して「この端末に保存して使う」を押します。</li>
+</ol>
+<p>保存すると本棚全体が入れ替わります。別々の本棚の合体はできません。開けるのは現行形式（v5）の32 MiBまでです。</p>
+<button class="primary" id="closeGuide">閉じる</button>
+</dialog>
+<dialog id="editor" aria-labelledby="editTitle">
+<form>
+<h2 id="editTitle">本を追加</h2>
+<div id="newBook">
+<label>タイトル<input id="title" required maxlength="500" pattern=".*\S.*"></label>
+<label>著者（任意）<input id="author" maxlength="300"></label>
+<label>総ページ数（任意）<input id="pages" type="number" inputmode="numeric" min="1" max="99999"></label>
+</div>
+<label>いま読んでいるページ<input id="page" required type="number" inputmode="numeric" min="0" max="99999" value="0"></label>
+<p id="hint"></p>
+<p role="alert" id="error"></p>
+<button class="primary" type="submit">この端末に保存</button>
+<button id="cancel" type="button">キャンセル</button>
+</form>
+</dialog>
 </html>

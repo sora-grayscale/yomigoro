@@ -20,6 +20,7 @@ const (
 )
 
 type Book struct {
+	ID       int    `json:"id"`
 	Title    string `json:"title"`
 	Subtitle string `json:"subtitle,omitempty"`
 	Author   string `json:"author"`
@@ -78,10 +79,10 @@ func Read(data []byte) ([]Book, error) {
 	if err != nil {
 		return nil, err
 	}
-	return readBooks(index)
+	return readBooks(index, nil)
 }
 
-func readBooks(index []byte) ([]Book, error) {
+func readBooks(index []byte, records *[][]byte) ([]Book, error) {
 	books := []Book{}
 	ids := map[int]bool{}
 	// Decode JSON first so delimiters in notes, tags or titles stay intact.
@@ -105,13 +106,16 @@ func readBooks(index []byte) ([]Book, error) {
 			return nil, fmt.Errorf("invalid book at %d", dec.InputOffset())
 		}
 		ids[*row.ID] = true
+		if records != nil {
+			*records = append(*records, index[:dec.InputOffset()])
+		}
 		if row.Deleted == 0 {
 			if row.Title == nil || row.Author == nil || row.Status == nil || *row.Status < 0 || *row.Status > 3 {
 				return nil, errors.New("invalid book fields")
 			}
 			wanted := *row.Status == 2 && strings.Contains("|||||"+row.Tags+"|||||", "|||||ほしい|||||")
 			books = append(books, Book{
-				Title: *row.Title, Author: *row.Author, Status: *row.Status, Subtitle: row.Subtitle,
+				ID: *row.ID, Title: *row.Title, Author: *row.Author, Status: *row.Status, Subtitle: row.Subtitle,
 				Page: row.Page, Pages: row.Pages, Wanted: wanted,
 			})
 		}
