@@ -3,22 +3,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/database/database_controler.dart';
-import 'package:openreads/database/database_provider.dart';
 import 'package:openreads/model/book.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-class _MemoryProvider extends Fake implements DatabaseProvider {
-  _MemoryProvider(Database database) : db = Future.value(database);
-  @override
-  final Future<Database> db;
-}
-
-class _Controller extends DatabaseController {
-  _Controller(Database database) : _provider = _MemoryProvider(database);
-  final DatabaseProvider _provider;
-  @override
-  DatabaseProvider get dbClient => _provider;
-}
+import 'memory_controller.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -27,7 +15,7 @@ void main() {
   setUp(() async {
     db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
     addTearDown(db.close);
-    controller = _Controller(db);
+    controller = MemoryController(db);
     await db.execute('''CREATE TABLE booksTable (
       id INTEGER PRIMARY KEY, author TEXT, author_reading TEXT, deleted INTEGER,
       current_page INTEGER, publisher TEXT, book_type TEXT)''');
