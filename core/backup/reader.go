@@ -1,6 +1,6 @@
-// Package shelfweb reads the book index of a Yomigoro v5 backup.
+// Package backup reads and edits Yomigoro v5 archives.
 // The archive itself remains the source of truth, including notes and covers.
-package shelfweb
+package backup
 
 import (
 	"archive/zip"

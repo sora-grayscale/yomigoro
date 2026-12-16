@@ -20,6 +20,18 @@ env:
   DO_NOT_TRACK: '1'
 
 jobs:
+  core_web:
+    name: Go core and web build
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-go@v7
+      with:
+        go-version: 'stable'
+        cache: false
+    - run: go test ./core/...
+    - run: sh shelfweb/build.sh
+
   flutter_test:
     name: Flutter test
     runs-on: ubuntu-26.04

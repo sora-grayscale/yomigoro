@@ -1,4 +1,4 @@
-package shelfweb
+package backup
 
 import (
 	"archive/zip"

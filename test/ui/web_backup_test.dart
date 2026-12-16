@@ -8,7 +8,9 @@ import 'package:openreads/core/helpers/backup/restore_plan.dart';
 void main() {
   test('WebAssembly export restores both books and one merged daily log', () {
     // Downloaded from the web UI after logging 15, then 55 on the same day.
-    final bytes = File('test/fixtures/web_v5.backup').readAsBytesSync();
+    const path = String.fromEnvironment('WEB_V5_SAMPLE',
+        defaultValue: 'core/testdata/web_v5.backup');
+    final bytes = File(path).readAsBytesSync();
     final archive = ZipDecoder().decodeBytes(bytes, throwOnError: true);
     final folder = Directory.systemTemp.createTempSync('web-shelf');
     addTearDown(() => folder.deleteSync(recursive: true));

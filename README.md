@@ -119,6 +119,8 @@ Openreads の「設定 › バックアップ」でバックアップを作り�
 
 ## 開発
 
+[共通基盤・モバイル版・Web版の構成](docs/architecture.md) と [Openreadsの更新記録](docs/upstream-sync.md) をまとめています。
+
 ```sh
 git clone --recurse-submodules https://github.com/sora-grayscale/yomigoro.git
 cd yomigoro

@@ -5,7 +5,7 @@
 Go 1.24以降で、このディレクトリから以下を実行する。
 
 ```sh
-go test ./...
+go test ../core/...
 sh build.sh
 python3 -m http.server 8080 --bind 127.0.0.1 --directory build/site
 ```
@@ -34,7 +34,7 @@ Safariとホーム画面から開いた場合を別々に検証する。異な�
 GoとWrangler 4を用意し、このディレクトリから実行する。検証にはWrangler 4.173.1を使用した。Node.jsは配信ツール用で、アプリに同梱しない。
 
 ```sh
-go test ./...
+go test ../core/...
 wrangler deploy --dry-run
 wrangler dev --local
 ```

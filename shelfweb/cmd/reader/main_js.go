@@ -6,23 +6,23 @@ import (
 	"encoding/json"
 	"syscall/js"
 
-	"yomigoro/shelfweb"
+	"yomigoro/core/backup"
 )
 
 func main() {
 	js.Global().Set("readShelf", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		n := args[0].Get("byteLength").Int()
-		if n < 0 || n > shelfweb.MaxArchive {
+		if n < 0 || n > backup.MaxArchive {
 			return nil
 		}
 		data := make([]byte, n)
 		js.CopyBytesToGo(data, args[0])
 		if len(args) > 1 {
-			var change shelfweb.Change
+			var change backup.Change
 			if json.Unmarshal([]byte(args[1].String()), &change) != nil {
 				return nil
 			}
-			updated, err := shelfweb.Edit(data, change)
+			updated, err := backup.Edit(data, change)
 			if err != nil {
 				return nil
 			}
@@ -30,7 +30,7 @@ func main() {
 			js.CopyBytesToJS(array, updated)
 			return array
 		}
-		books, err := shelfweb.Read(data)
+		books, err := backup.Read(data)
 		if err != nil {
 			return nil
 		}
