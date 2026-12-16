@@ -20,6 +20,22 @@ Book _book(String title, {int? pages}) => Book(
 void main() {
   setUpAll(setUpUi);
 
+  testWidgets(
+      'one recommendation uses the row and includes the volume subtitle',
+      (tester) async {
+    final book = _book('物語')..subtitle = '下';
+    await pumpAt(
+        tester,
+        SingleChildScrollView(
+            child: NextToReadPicks(
+                picks: [NextPick(book, NextReason.continueSeries)])),
+        width: 320,
+        scale: 2);
+    expect(find.text('物語 下'), findsOneWidget);
+    expect(find.text('続きの下'), findsOneWidget);
+    expect(find.text('著者'), findsOneWidget);
+    expect(tester.getSize(find.byType(InkWell).first).width, greaterThan(260));
+  });
   final picks = [
     NextPick(_book('転生したらスライムだった件 12'), NextReason.continueSeries),
     NextPick(_book('カラマーゾフの兄弟 上 ドストエフスキー新訳決定版'), NextReason.waitingLong),

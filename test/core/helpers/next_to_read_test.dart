@@ -31,6 +31,56 @@ Map<NextReason, String> _picks(List<Book> books) => {
     };
 
 void main() {
+  test('upper/lower and first/last pairs do not require a middle', () {
+    for (final pair in [
+      ['上', '下'],
+      ['前編', '後編']
+    ]) {
+      final first = _book('物語 ${pair.first}', status: BookStatus.inProgress)
+        ..id = 1;
+      final last = _book('物語 ${pair.last}')..id = 2;
+      expect(nextAfterFinish(first, [last, first], now: _now), same(last));
+      expect(first.status, BookStatus.inProgress);
+    }
+  });
+
+  test('a registered middle takes priority, even if it is not owned', () {
+    final first = _book('物語 上', status: BookStatus.read);
+    final last = _book('物語 下', pages: 50, added: DateTime(2020));
+    final middle = _book('物語 中');
+    expect(_picks([last, first, middle]), {NextReason.continueSeries: '物語 中'});
+    middle.tags = wantTag;
+    expect(_picks([last, first, middle]), isEmpty);
+    middle.tags = null;
+    middle.status = BookStatus.unfinished;
+    expect(_picks([last, first, middle]), isEmpty);
+    middle.status = BookStatus.read;
+    expect(_picks([last, first, middle]), {NextReason.continueSeries: '物語 下'});
+    middle.deleted = true;
+    expect(_picks([last, first, middle]), {NextReason.continueSeries: '物語 下'});
+  });
+
+  test('a gap cannot reappear as a short or long waiting suggestion', () {
+    final first = _book('物語 1', status: BookStatus.read);
+    final third = _book('物語 3', pages: 10, added: DateTime(2010));
+    final otherEdition = _book('物語 下', pages: 20);
+    expect(_picks([first, third, otherEdition]), isEmpty);
+    expect(_picks([first, third, _book('物語 2', tags: wantTag)]), isEmpty);
+  });
+
+  test('the just finished book wins same-day ties regardless of shelf order',
+      () {
+    final first = _book('物語 上', status: BookStatus.inProgress)..id = 1;
+    final last = _book('物語 下')..id = 2;
+    final other = _book('日記 1', status: BookStatus.read, finished: _now)
+      ..id = 3;
+    final otherNext = _book('日記 2')..id = 4;
+    final books = [otherNext, other, first, last];
+    expect(nextAfterFinish(first, books, now: _now), same(last));
+    expect(
+        nextAfterFinish(first, books.reversed.toList(), now: _now), same(last));
+  });
+
   test('a projected finish suggests the sequel without changing the shelf', () {
     final current = _book('One piece 1', status: BookStatus.inProgress)..id = 1;
     final sequel = _book('One piece 2')..id = 2;

@@ -61,21 +61,22 @@ class NextToReadPicks extends StatelessWidget {
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
             ),
           ),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < 3; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  Expanded(
-                    child: i < picks.length
-                        ? _Pick(pick: picks[i], theme: theme)
-                        : const SizedBox(),
-                  ),
+          if (picks.length == 1)
+            _Pick(pick: picks.single, theme: theme, wide: true)
+          else
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < picks.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: _Pick(pick: picks[i], theme: theme),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -83,7 +84,9 @@ class NextToReadPicks extends StatelessWidget {
 }
 
 class _Pick extends StatelessWidget {
-  const _Pick({required this.pick, required this.theme});
+  const _Pick({required this.pick, required this.theme, this.wide = false});
+
+  final bool wide;
 
   final NextPick pick;
   final ThemeData theme;
@@ -123,6 +126,36 @@ class _Pick extends StatelessWidget {
   Widget build(BuildContext context) {
     final cover = pick.book.getCoverFile();
     final reason = _reason();
+    final title = [pick.book.title, pick.book.subtitle]
+        .whereType<String>()
+        .join(' ')
+        .trim();
+    final thumbnail = SizedBox(
+      width: 52,
+      height: 78,
+      child: cover != null
+          ? Hero(
+              tag: 'next_${pick.book.id}',
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: Image.file(
+                  cover,
+                  fit: BoxFit.cover,
+                  cacheWidth: 156,
+                ),
+              ),
+            )
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(3),
+              ),
+              child: Icon(
+                Icons.menu_book,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+    );
     return Material(
       color: theme.colorScheme.secondaryContainer.withAlpha(150),
       borderRadius: BorderRadius.circular(10),
@@ -132,61 +165,59 @@ class _Pick extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Semantics(
-            label: '${pick.book.title}, $reason',
+            label: '$title, ${pick.book.author}, $reason',
             excludeSemantics: true,
             button: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: SizedBox(
-                    width: 52,
-                    height: 78,
-                    child: cover != null
-                        ? Hero(
-                            tag: 'next_${pick.book.id}',
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(3),
-                              child: Image.file(
-                                cover,
-                                fit: BoxFit.cover,
-                                cacheWidth: 156,
-                              ),
-                            ),
-                          )
-                        : DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                            child: Icon(
-                              Icons.menu_book,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
+            child: wide
+                ? Row(children: [
+                    thumbnail,
+                    const SizedBox(width: 12),
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text(reason,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.bold)),
+                          Text(title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.bold)),
+                          if (pick.book.author.isNotEmpty)
+                            Text(pick.book.author,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall),
+                        ])),
+                    const Icon(Icons.chevron_right_rounded),
+                  ])
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(child: thumbnail),
+                      const SizedBox(height: 6),
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, height: 1.25),
+                      ),
+                      const Spacer(),
+                      const SizedBox(height: 4),
+                      Text(
+                        reason,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  pick.book.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, height: 1.25),
-                ),
-                const Spacer(),
-                const SizedBox(height: 4),
-                Text(
-                  reason,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),
