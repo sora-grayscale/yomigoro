@@ -323,7 +323,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   }
 
   Book _editionBook(NDLSearchResult result, String? isbn,
-      {bool quick = false}) {
+      {BookStatus? quickStatus}) {
     final defaultBookFormat = context.read<DefaultBooksFormatCubit>().state;
     final defaultTags = context.read<DefaultBookTagsCubit>().state;
 
@@ -337,13 +337,14 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       publisher: result.publisher,
       publicationYear: result.publicationYear,
       isbn: isbn != null ? normalizeISBN(isbn) ?? isbn : null,
-      status: quick ? BookStatus.forLater : widget.status,
+      status: quickStatus ?? widget.status,
       favourite: false,
       bookFormat: defaultBookFormat,
       readings: List<Reading>.empty(growable: true),
-      tags: quick
+      tags: quickStatus != null
           ? newBookTags(defaultTags.where((tag) => tag != wantTag).toList(),
-              isManga: result.isManga, wanted: widget.wanted)
+              isManga: result.isManga,
+              wanted: widget.wanted && quickStatus == BookStatus.forLater)
           : _newBookTags(defaultTags, isManga: result.isManga),
       dateAdded: addDate,
       dateModified: addDate,
@@ -472,7 +473,9 @@ class _SearchOLScreenState extends State<SearchOLScreen>
             : NDLSearchMode.general;
   }
 
-  final _savingISBNs = <String>{};
+  final _savingISBNs = <String, BookStatus>{};
+  final _addedISBNs = <String>{};
+  String? _addedQuery;
 
   Future<NDLSearchResult?>? _pendingEdition(String isbn) =>
       _ndlPending?.then((search) {
@@ -484,14 +487,17 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       });
 
   Future<void> _quickAdd(NDLSearchResult result,
-      {required bool supplement}) async {
+      {required bool supplement, bool read = false}) async {
     final isbn = normalizeISBN(result.isbn!)!;
-    if (_savingISBNs.contains(isbn) || _inLibrary([isbn])) return;
+    if (_savingISBNs.containsKey(isbn) || _inLibrary([isbn])) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final messenger = ScaffoldMessenger.of(context);
     final shelf = bookCubit;
+    final query = _searchController.text;
     final wanted = widget.wanted;
-    final book = _editionBook(result, isbn, quick: true);
+    // Backfilling a shelf must not count earlier reads towards today's goal.
+    final book = _editionBook(result, isbn,
+        quickStatus: read ? BookStatus.read : BookStatus.forLater);
     final pending = supplement ? _pendingEdition(isbn) : null;
     Future<Book?> enrich() async {
       final details = await OpenBDService().getBookByISBN(isbn: isbn);
@@ -524,7 +530,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
             duration: const Duration(seconds: 6)));
     }
 
-    setState(() => _savingISBNs.add(isbn));
+    setState(() => _savingISBNs[isbn] = book.status);
     try {
       final saved = await shelf.addSearchBook(
           book, _covers(result, isbn), supplement ? enrich : null);
@@ -532,16 +538,27 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         notify(LocaleKeys.book_already_in_library.tr());
         return;
       }
-      if (mounted) _libraryISBNs = {..._libraryISBNs, isbn};
-      final message =
-          (wanted ? LocaleKeys.added_to_wanted : LocaleKeys.added_to_pile).tr();
+      if (mounted) {
+        _libraryISBNs = {..._libraryISBNs, isbn};
+        _addedISBNs.add(isbn);
+        if (_searchController.text == query) _addedQuery = query;
+      }
+      final message = (read
+              ? LocaleKeys.added_as_read
+              : wanted
+                  ? LocaleKeys.added_to_wanted
+                  : LocaleKeys.added_to_pile)
+          .tr();
       final title = [book.title, book.subtitle].whereType<String>().join(' ');
       notify('$message\n$title',
           action: SnackBarAction(
               label: LocaleKeys.undo.tr(),
               onPressed: () async {
                 try {
-                  if (await shelf.undoSearchAdd(saved)) return;
+                  if (await shelf.undoSearchAdd(saved)) {
+                    if (mounted) setState(() => _addedISBNs.remove(isbn));
+                    return;
+                  }
                 } catch (_) {
                   // The book is still on the shelf.
                 }
@@ -571,9 +588,12 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       source: source ?? 'NDL',
       owned: isbn != null && _inLibrary([isbn]),
       wanted: widget.wanted,
-      saving: isbn != null && _savingISBNs.contains(normalizeISBN(isbn)),
+      savingStatus: isbn == null ? null : _savingISBNs[normalizeISBN(isbn)],
       cover: source == null && !suggestion && isbn != null
           ? OpenBDService.getHanmotoCoverUrl(isbn)
+          : null,
+      onAddRead: eligible && !widget.wanted
+          ? () => _quickAdd(book, supplement: supplement, read: true)
           : null,
       onQuickAdd:
           eligible ? () => _quickAdd(book, supplement: supplement) : null,
@@ -1166,10 +1186,28 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     return KeyboardDismissible(
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            LocaleKeys.add_search.tr(),
-            style: const TextStyle(fontSize: 18),
-          ),
+          title: _addedISBNs.isEmpty
+              ? Text(LocaleKeys.add_search.tr(),
+                  style: const TextStyle(fontSize: 18))
+              : ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _searchController,
+                  builder: (_, value, __) {
+                    final count = LocaleKeys.search_added_count
+                        .tr(args: ['${_addedISBNs.length}']);
+                    if (value.text.isEmpty || value.text != _addedQuery) {
+                      return Text(count,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 16));
+                    }
+                    return TextButton.icon(
+                      onPressed: _clearQuery,
+                      icon: const Icon(Icons.manage_search_rounded),
+                      label: Text(LocaleKeys.search_next.tr(),
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                    );
+                  },
+                ),
           actions: [
             IconButton(
               tooltip: LocaleKeys.title_preview.tr(),
@@ -1589,6 +1627,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   }
 
   void _clearQuery() {
+    _addedQuery = null;
     _searchController.clear();
     _leaveNDLSearch(stop: true);
     _isbnSearchId++;

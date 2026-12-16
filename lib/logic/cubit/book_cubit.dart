@@ -230,7 +230,7 @@ class BookCubit extends Cubit {
     try {
       final id = await addBook(book, refreshBooks: false);
       final saved = book.copyWith(id: id);
-      unawaited(CoverFetcher.instance.fetch(id, covers));
+      if (covers.isNotEmpty) unawaited(CoverFetcher.instance.fetch(id, covers));
       unawaited(_refreshSearchAdd(book));
       if (enrich != null) unawaited(_fillSearchDetails(saved, enrich));
       return saved;
@@ -240,9 +240,16 @@ class BookCubit extends Cubit {
     }
   }
 
+  Future<void> _refreshSearchShelf(BookStatus status) async {
+    await Future.wait([
+      getAllBooks(),
+      status == BookStatus.read ? getFinishedBooks() : getToReadBooks(),
+    ]);
+  }
+
   Future<void> _refreshSearchAdd(Book book) async {
     try {
-      await Future.wait([getAllBooks(), getToReadBooks()]);
+      await _refreshSearchShelf(book.status);
     } finally {
       _adding.remove(book);
     }
@@ -254,7 +261,7 @@ class BookCubit extends Cubit {
       final enriched = await enrich();
       if (enriched != null &&
           await repository.fillSearchDetails(saved, enriched)) {
-        await Future.wait([getAllBooks(), getToReadBooks()]);
+        await _refreshSearchShelf(saved.status);
       }
     } catch (_) {
       // Optional details do not affect the successful insert.

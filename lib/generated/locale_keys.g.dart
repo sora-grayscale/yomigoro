@@ -505,6 +505,10 @@ abstract class LocaleKeys {
   static const added_to_pile = 'added_to_pile';
   static const quick_add_failed = 'quick_add_failed';
   static const undo_add_failed = 'undo_add_failed';
+  static const add_as_read = 'add_as_read';
+  static const added_as_read = 'added_as_read';
+  static const search_next = 'search_next';
+  static const search_added_count = 'search_added_count';
   static const add_to_pile = 'add_to_pile';
   static const shared_book_finish_editing = 'shared_book_finish_editing';
   static const upstream_app = 'upstream_app';

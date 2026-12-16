@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:openreads/core/constants/enums/book_status.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/model/ndl_search_result.dart';
 
@@ -12,9 +13,10 @@ class EditionCard extends StatelessWidget {
     required this.source,
     required this.owned,
     required this.wanted,
-    required this.saving,
+    this.savingStatus,
     required this.onEdit,
     required this.onQuickAdd,
+    this.onAddRead,
     this.cover,
   });
 
@@ -22,13 +24,17 @@ class EditionCard extends StatelessWidget {
   final String source;
   final bool owned;
   final bool wanted;
-  final bool saving;
+  final BookStatus? savingStatus;
   final VoidCallback onEdit;
   final VoidCallback? onQuickAdd;
+  final VoidCallback? onAddRead;
   final String? cover;
 
   @override
   Widget build(BuildContext context) {
+    final saving = savingStatus != null;
+    const spinner = SizedBox.square(
+        dimension: 18, child: CircularProgressIndicator(strokeWidth: 2));
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final info = [
@@ -80,7 +86,7 @@ class EditionCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
       ),
       child: InkWell(
-        onTap: onEdit,
+        onTap: saving ? null : onEdit,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
           child:
@@ -142,10 +148,8 @@ class EditionCard extends StatelessWidget {
                 else if (onQuickAdd != null)
                   FilledButton.icon(
                     onPressed: saving ? null : onQuickAdd,
-                    icon: saving
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2))
+                    icon: savingStatus == BookStatus.forLater
+                        ? spinner
                         : Icon(
                             wanted
                                 ? Icons.favorite_border_rounded
@@ -156,8 +160,16 @@ class EditionCard extends StatelessWidget {
                             : LocaleKeys.add_to_pile)
                         .tr()),
                   ),
+                if (!owned && onAddRead != null)
+                  FilledButton.tonalIcon(
+                    onPressed: saving ? null : onAddRead,
+                    icon: savingStatus == BookStatus.read
+                        ? spinner
+                        : const Icon(Icons.task_alt_rounded, size: 19),
+                    label: Text(LocaleKeys.add_as_read.tr()),
+                  ),
                 TextButton.icon(
-                  onPressed: onEdit,
+                  onPressed: saving ? null : onEdit,
                   icon: const Icon(Icons.edit_outlined, size: 17),
                   label: Text(LocaleKeys.review_before_add.tr()),
                 ),
