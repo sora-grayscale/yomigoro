@@ -515,6 +515,7 @@ abstract class LocaleKeys {
   static const batch_read_note = 'batch_read_note';
   static const batch_skipped = 'batch_skipped';
   static const batch_series = 'batch_series';
+  static const batch_through = 'batch_through';
   static const batch_series_clear = 'batch_series_clear';
   static const add_to_pile = 'add_to_pile';
   static const shared_book_finish_editing = 'shared_book_finish_editing';

@@ -2,6 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:openreads/core/constants/enums/book_status.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
+import 'package:openreads/core/helpers/search_selection.dart';
+import 'package:openreads/core/helpers/series_grouping.dart' show formatVolume;
 import 'package:openreads/core/helpers/series_parser.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/ndl_search_result.dart';
@@ -24,35 +26,40 @@ class SearchBatchSheet extends StatefulWidget {
 }
 
 class _SearchBatchSheetState extends State<SearchBatchSheet> {
-  final _selected = <int>{};
-  final _order = <int>[];
-  final _groups = <int, List<int>>{};
+  late final _selection = SearchSelection([
+    for (final book in widget.books)
+      parseSeriesInfo(
+          title: book.title,
+          subtitle: book.subtitle,
+          author: book.authors.join(', ')),
+  ]);
+  Set<int> get _selected => _selection.selected;
+  List<int> get _order => _selection.order;
 
-  @override
-  void initState() {
-    super.initState();
-    // Preserve the first appearance of each series, then sort its volumes.
-    final series = [
-      for (final b in widget.books)
-        parseSeriesInfo(
-            title: b.title, subtitle: b.subtitle, author: b.authors.join(', ')),
-    ];
-    final grouped = <Object, List<int>>{};
-    for (var i = 0; i < series.length; i++) {
-      final Object key = series[i].seriesKey ?? i;
-      (grouped[key] ??= <int>[]).add(i);
-    }
-    for (final group in grouped.values) {
-      if (group.length > 1) {
-        group.sort((a, b) {
-          final byVolume = series[a].volume!.compareTo(series[b].volume!);
-          return byVolume != 0 ? byVolume : a.compareTo(b);
-        });
-        if (grouped.length > 1) _groups[group.first] = group;
-      }
-      _order.addAll(group);
-    }
-  }
+  Widget _rangeMenu(List<int> group) => PopupMenuButton<int>(
+        enabled: !_saving,
+        tooltip: LocaleKeys.add_volumes_to.tr(),
+        onSelected: (last) =>
+            setState(() => _selection.chooseThrough(group, last)),
+        itemBuilder: (_) => [
+          for (var n = 0; n < group.length; n++)
+            PopupMenuItem(
+              value: n,
+              child: Text(LocaleKeys.batch_through.tr(args: [
+                formatVolume(_selection.series[group[n]].volume!),
+                '${n + 1}'
+              ])),
+            ),
+        ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Wrap(alignment: WrapAlignment.center, children: [
+            Text(LocaleKeys.add_volumes_to.tr(),
+                style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+            const Icon(Icons.arrow_drop_down_rounded),
+          ]),
+        ),
+      );
 
   bool _saving = false;
   bool _failed = false;
@@ -158,31 +165,36 @@ class _SearchBatchSheetState extends State<SearchBatchSheet> {
                         book.isbn
                       ].whereType<String>().join(' · ')),
                     );
-                    final group = _groups[i];
+                    final group = _selection.groups[i];
                     if (group == null) return tile;
+                    final showSeries = group.length != _order.length;
+                    final showRange = _selection.canChooseThrough(group);
+                    if (!showSeries && !showRange) return tile;
                     final checked = _selected.containsAll(group);
                     return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const Divider(height: 1),
-                          TextButton.icon(
-                            icon: Icon(checked
-                                ? Icons.deselect_rounded
-                                : Icons.library_books_outlined),
-                            onPressed: _saving
-                                ? null
-                                : () => setState(() {
-                                      if (checked) {
-                                        _selected.removeAll(group);
-                                      } else {
-                                        _selected.addAll(group);
-                                      }
-                                    }),
-                            label: Text((checked
-                                    ? LocaleKeys.batch_series_clear
-                                    : LocaleKeys.batch_series)
-                                .tr(args: ['${group.length}'])),
-                          ),
+                          Wrap(
+                              alignment: WrapAlignment.center,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (showRange) _rangeMenu(group),
+                                if (showSeries)
+                                  TextButton.icon(
+                                    icon: Icon(checked
+                                        ? Icons.deselect_rounded
+                                        : Icons.library_books_outlined),
+                                    onPressed: _saving
+                                        ? null
+                                        : () => setState(() =>
+                                            _selection.toggleGroup(group)),
+                                    label: Text((checked
+                                            ? LocaleKeys.batch_series_clear
+                                            : LocaleKeys.batch_series)
+                                        .tr(args: ['${group.length}'])),
+                                  ),
+                              ]),
                           tile,
                         ]);
                   },

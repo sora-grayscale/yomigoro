@@ -126,11 +126,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('0 / 3冊を選択'), findsOneWidget);
   });
+  testWidgets(
+      'choose through a volume without inventing missing books or clearing other series',
+      (tester) async {
+    final saved = <String>[];
+    await pumpAt(
+        tester,
+        SearchBatchSheet(
+          books: [
+            for (final n in [10, 1, 4, 2])
+              NDLSearchResult(title: 'ある物語 第$n巻', authors: ['甲']),
+            NDLSearchResult(title: '別の本', authors: ['乙']),
+          ],
+          wanted: false,
+          save: (items, status) async {
+            saved.addAll(items.map((book) => book.title));
+            throw StateError('retry');
+          },
+        ),
+        width: 360,
+        scale: 1);
+    await tester.tap(find.text('すべて選択'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('何巻まで'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4巻まで（3冊）'));
+    await tester.pumpAndSettle();
+    expect(find.text('4 / 5冊を選択'), findsOneWidget);
+    await tester.tap(find.text('読了に追加'));
+    await tester.pumpAndSettle();
+    expect(saved, ['ある物語 第1巻', 'ある物語 第2巻', 'ある物語 第4巻', '別の本']);
+  });
+
+  testWidgets('do not choose between two editions automatically',
+      (tester) async {
+    await pumpAt(
+        tester,
+        SearchBatchSheet(books: [
+          for (final n in [1, 2, 2, 3])
+            NDLSearchResult(title: '物語 第$n巻', authors: ['甲']),
+        ], wanted: false, save: (_, __) async => []),
+        width: 360,
+        scale: 1);
+    expect(find.text('何巻まで'), findsNothing);
+    expect(find.text('物語 第2巻'), findsNWidgets(2));
+  });
+
   forEachSize('search selection fits', (tester, width, scale) async {
     await pumpAt(
         tester,
         SearchBatchSheet(books: [
-          NDLSearchResult(title: '本の名前', authors: ['著者'], isbn: '9784098501809')
+          for (final n in [1, 2, 10])
+            NDLSearchResult(title: '本の名前 第$n巻', authors: ['著者'])
         ], wanted: false, save: (_, __) async => []),
         width: width,
         scale: scale,
