@@ -31,6 +31,21 @@ Map<NextReason, String> _picks(List<Book> books) => {
     };
 
 void main() {
+  test('a projected finish suggests the sequel without changing the shelf', () {
+    final current = _book('One piece 1', status: BookStatus.inProgress)..id = 1;
+    final sequel = _book('One piece 2')..id = 2;
+    final short = _book('短編', pages: 12)..id = 3;
+    expect(nextAfterFinish(current, [current, short, sequel], now: _now),
+        same(sequel));
+    expect(current.status, BookStatus.inProgress);
+    expect(current.readings, isEmpty);
+    expect(sequel.status, BookStatus.forLater);
+    sequel.tags = wantTag;
+    short.deleted = true;
+    expect(
+        nextAfterFinish(current, [current, short, sequel], now: _now), isNull);
+  });
+
   test('the next volume of the series read last', () {
     final picks = _picks([
       _book('One piece 1',

@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:openreads/core/helpers/cross_platform/alert_dialog.dart';
+import 'package:openreads/core/themes/app_motion.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/ui/statistics_screen/widgets/widgets.dart';
@@ -157,7 +158,7 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
         child: Padding(
           padding: const EdgeInsets.all(15),
           child: AnimatedSize(
-            duration: const Duration(milliseconds: 250),
+            duration: context.motion(const Duration(milliseconds: 250)),
             curve: Curves.easeInOut,
             alignment: Alignment.topCenter,
             child: Column(
@@ -242,38 +243,46 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
 
   Widget _buildProgressRow(int value, int target, String unit) {
     final onCardColor = Theme.of(context).colorScheme.onPrimaryContainer;
-    final progress = (value / target).clamp(0.0, 1.0);
+    final progress = target > 0 ? (value / target).clamp(0.0, 1.0) : 0.0;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+    // fills from 0 on first show, then slides between values
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: progress),
+      duration: context.motion(AppMotion.long),
+      curve: AppMotion.enter,
+      builder: (context, animatedProgress, _) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(
-                '$value / $target $unit',
-                style: TextStyle(fontSize: 16, color: onCardColor),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$value / $target $unit',
+                    style: TextStyle(fontSize: 16, color: onCardColor),
+                  ),
+                ),
+                Text(
+                  '${(animatedProgress * 100).floor()}%',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: onCardColor,
+                  ),
+                ),
+              ],
             ),
-            Text(
-              '${(progress * 100).floor()}%',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: onCardColor,
-              ),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: animatedProgress,
+              minHeight: 10,
+              color: onCardColor,
+              backgroundColor: onCardColor.withAlpha(50),
+              borderRadius: BorderRadius.circular(cornerRadius),
             ),
           ],
-        ),
-        const SizedBox(height: 8),
-        LinearProgressIndicator(
-          value: progress,
-          minHeight: 10,
-          color: onCardColor,
-          backgroundColor: onCardColor.withAlpha(50),
-          borderRadius: BorderRadius.circular(cornerRadius),
-        ),
-      ],
+        );
+      },
     );
   }
 

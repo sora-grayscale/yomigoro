@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:openreads/core/helpers/helpers.dart';
+import 'package:openreads/core/themes/app_motion.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/book_screen/widgets/widgets.dart';
 
@@ -52,7 +53,9 @@ class _CoverViewState extends State<CoverView> {
         ),
         Column(
           children: [
-            SizedBox(height: mediaQuery.padding.top - 20),
+            SizedBox(
+                height:
+                    (mediaQuery.padding.top - 20).clamp(0.0, double.infinity)),
             Center(
               child: SizedBox(
                 height: mediaQuery.size.height / 2.5,
@@ -60,19 +63,26 @@ class _CoverViewState extends State<CoverView> {
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                   child: Center(
                     child: coverFile != null
-                        ? Hero(
-                            tag: widget.heroTag ?? "",
-                            transitionOnUserGestures: true,
-                            flightShuttleBuilder: buildCoverHeroFlight,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Image.file(
-                                coverFile!,
-                                fit: BoxFit.cover,
-                                height: mediaQuery.size.height / 2.5,
+                        ? HeroMode(
+                            enabled: !context.reduceMotion,
+                            child: Hero(
+                              tag: widget.heroTag ?? "",
+                              transitionOnUserGestures: true,
+                              flightShuttleBuilder: buildCoverHeroFlight,
+                              curve: AppMotion.enter,
+                              reverseCurve: Curves.easeOutCubic.flipped,
+                              createRectTween: (begin, end) {
+                                return RectTween(begin: begin, end: end);
+                              },
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.file(
+                                  coverFile!,
+                                  fit: BoxFit.cover,
+                                  height: mediaQuery.size.height / 2.5,
+                                ),
                               ),
-                            ),
-                          )
+                            ))
                         : const SizedBox(),
                   ),
                 ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openreads/core/themes/app_motion.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/common/blur_hash_background.dart';
@@ -21,9 +22,23 @@ class CoverBackground extends StatelessWidget {
           height: (MediaQuery.of(context).size.height / 2.5) +
               MediaQuery.of(context).padding.top +
               20,
-          child: BlurHashBackground(
-            blurHash: state.blurHash!,
-            opacity: 0.6,
+          // a soft glow around the cover, fading in while the page opens
+          child: FadeTransition(
+            opacity: context.reduceMotion
+                ? kAlwaysCompleteAnimation
+                : ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation,
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (bounds) => const RadialGradient(
+                radius: 0.75,
+                colors: [Colors.white, Colors.transparent],
+                stops: [0.2, 1],
+              ).createShader(bounds),
+              child: BlurHashBackground(
+                blurHash: state.blurHash!,
+                opacity: 0.8,
+              ),
+            ),
           ),
         );
       },

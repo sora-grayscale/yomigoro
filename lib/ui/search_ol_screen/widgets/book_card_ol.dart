@@ -59,6 +59,14 @@ class BookCardOL extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasEditions = editions?.isNotEmpty == true;
+    final stats = [
+      if (hasEditions)
+        '${editions!.length} ${LocaleKeys.editions_lowercase.tr()}',
+      if (pagesMedian != null)
+        '$pagesMedian ${LocaleKeys.pages_lowercase.tr()}',
+      if (firstPublishYear != null) '$firstPublishYear',
+    ].join(' · ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
       // the whole card adds the book, not only its small button
@@ -74,7 +82,7 @@ class BookCardOL extends StatelessWidget {
               child: Row(
                 children: [
                   SizedBox(
-                    width: 120,
+                    width: MediaQuery.sizeOf(context).width < 360 ? 72 : 100,
                     child: (coverKey != null || customCoverUrl != null)
                         ? ClipRRect(
                             borderRadius: BorderRadius.circular(2),
@@ -108,7 +116,7 @@ class BookCardOL extends StatelessWidget {
                           )
                         : _buildNoCover(context),
                   ),
-                  const SizedBox(width: 20),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -118,219 +126,53 @@ class BookCardOL extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             if (owned)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: Row(
+                              Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 4,
                                   children: [
-                                    Icon(
-                                      Icons.check_circle,
-                                      size: 16,
-                                      color:
-                                          Theme.of(context).colorScheme.primary,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      LocaleKeys.on_shelf.tr(),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
+                                    Icon(Icons.check_circle_rounded,
+                                        size: 16,
                                         color: Theme.of(context)
                                             .colorScheme
-                                            .primary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            Text(
-                              title,
-                              softWrap: true,
-                              overflow: TextOverflow.clip,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            subtitle != null
-                                ? Text(
-                                    subtitle!,
-                                    softWrap: true,
-                                    overflow: TextOverflow.clip,
-                                    style: const TextStyle(fontSize: 13),
-                                  )
-                                : const SizedBox(),
-                            const SizedBox(height: 5),
-                            Text(
-                              author,
-                              softWrap: true,
-                              overflow: TextOverflow.clip,
-                              style: const TextStyle(fontSize: 14),
-                            ),
-                            SizedBox(
-                              height:
-                                  ((editions != null && editions!.isNotEmpty) ||
-                                          pagesMedian != null ||
-                                          firstPublishYear != null)
-                                      ? 10
-                                      : 0,
-                            ),
-                            Row(
-                              children: [
-                                (editions != null && editions!.isNotEmpty)
-                                    ? Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            '${editions!.length}',
-                                            softWrap: true,
-                                            overflow: TextOverflow.clip,
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                          Text(
-                                            LocaleKeys.editions_lowercase.tr(),
-                                            softWrap: true,
-                                            overflow: TextOverflow.clip,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                            ),
-                                          )
-                                        ],
-                                      )
-                                    : const SizedBox(),
-                                const SizedBox(width: 10),
-                                (pagesMedian != null)
-                                    ? Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            '$pagesMedian',
-                                            softWrap: true,
-                                            overflow: TextOverflow.clip,
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                          Text(
-                                            LocaleKeys.pages_lowercase.tr(),
-                                            softWrap: true,
-                                            overflow: TextOverflow.clip,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                            ),
-                                          )
-                                        ],
-                                      )
-                                    : const SizedBox(),
-                                const SizedBox(width: 10),
-                                (firstPublishYear != null)
-                                    ? Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            '$firstPublishYear',
-                                            softWrap: true,
-                                            overflow: TextOverflow.clip,
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                          Text(
-                                            LocaleKeys.published_lowercase.tr(),
-                                            softWrap: true,
-                                            overflow: TextOverflow.clip,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                            ),
-                                          )
-                                        ],
-                                      )
-                                    : const SizedBox(),
-                              ],
-                            ),
-                            SizedBox(
-                              height:
-                                  ((editions != null && editions!.isNotEmpty) ||
-                                          pagesMedian != null ||
-                                          firstPublishYear != null)
-                                      ? 10
-                                      : 0,
-                            ),
+                                            .primary),
+                                    Text(LocaleKeys.on_shelf.tr(),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium),
+                                  ]),
+                            Text(title,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 15, fontWeight: FontWeight.bold)),
+                            if (subtitle?.isNotEmpty == true)
+                              Text(subtitle!,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 13)),
+                            if (author.isNotEmpty)
+                              Text(author,
+                                  maxLines: 2, overflow: TextOverflow.ellipsis),
+                            if (stats.isNotEmpty)
+                              Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Text(stats,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall)),
                           ],
                         ),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Wrap(
-                                alignment: WrapAlignment.end,
-                                children: [
-                                  (editions != null && editions!.isNotEmpty)
-                                      ? ElevatedButton(
-                                          onPressed: onChooseEditionPressed,
-                                          style: TextButton.styleFrom(
-                                            elevation: 0,
-                                            backgroundColor: Theme.of(context)
-                                                .colorScheme
-                                                .secondary,
-                                            foregroundColor: Theme.of(context)
-                                                .colorScheme
-                                                .onSecondary,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                      cornerRadius),
-                                              side: BorderSide(
-                                                // color: dividerColor,
-                                                width: 1,
-                                              ),
-                                            ),
-                                          ),
-                                          child: Text(
-                                            LocaleKeys.choose_edition.tr(),
-                                            style:
-                                                const TextStyle(fontSize: 12),
-                                          ),
-                                        )
-                                      : const SizedBox(),
-                                  Padding(
-                                    padding: EdgeInsets.only(
-                                      left: (editions != null &&
-                                              editions!.isNotEmpty)
-                                          ? 10
-                                          : 0,
-                                    ),
-                                    child: ElevatedButton(
-                                      onPressed: onAddBookPressed,
-                                      style: ElevatedButton.styleFrom(
-                                        elevation: 0,
-                                        backgroundColor: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                        foregroundColor: Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                              cornerRadius),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        LocaleKeys.add_book.tr(),
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Wrap(spacing: 8, runSpacing: 4, children: [
+                            if (hasEditions)
+                              FilledButton.tonal(
+                                  onPressed: onChooseEditionPressed,
+                                  child: Text(LocaleKeys.choose_edition.tr())),
+                            FilledButton(
+                                onPressed: onAddBookPressed,
+                                child: Text(LocaleKeys.add_book.tr())),
+                          ]),
                         ),
                       ],
                     ),

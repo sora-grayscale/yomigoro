@@ -37,6 +37,8 @@
     "restore_book_question": "Restore this book?",
     "finish_reading": "Finish",
     "start_reading": "Start",
+    "rating_optional": "Rating is optional",
+    "open_after_finish": "Open this book after finishing",
     "rate_book": "Rate this book",
     "skip": "Skip",
     "pages_uppercase": "Pages",

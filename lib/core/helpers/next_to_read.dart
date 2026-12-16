@@ -1,6 +1,7 @@
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
+import 'package:openreads/core/helpers/status_change.dart';
 import 'package:openreads/model/book.dart';
 
 // What to read next from the books not read yet (積読): the next volume of
@@ -126,4 +127,15 @@ int monthsWaited(Book book, DateTime now) {
   final lastDay = DateTime(now.year, now.month + 1, 0).day;
   if (now.day < added.day && now.day != lastDay) months--;
   return months < 0 ? 0 : months;
+}
+
+/// Preview a finish without changing the saved book or the reading log.
+Book? nextAfterFinish(Book book, List<Book> shelf, {required DateTime now}) {
+  if (book.id == null || shelf.isEmpty) return null;
+  final picks = nextToRead([
+    finishedBook(book, now),
+    for (final other in shelf)
+      if (!other.deleted && other.id != null && other.id != book.id) other,
+  ], now: now);
+  return picks.isEmpty ? null : picks.first.book;
 }

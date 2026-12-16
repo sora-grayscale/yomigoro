@@ -41,6 +41,8 @@ abstract class LocaleKeys {
   static const restore_book_question = 'restore_book_question';
   static const finish_reading = 'finish_reading';
   static const start_reading = 'start_reading';
+  static const rating_optional = 'rating_optional';
+  static const open_after_finish = 'open_after_finish';
   static const rate_book = 'rate_book';
   static const skip = 'skip';
   static const pages_uppercase = 'pages_uppercase';

@@ -232,7 +232,6 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   );
 
   void _saveNoEdition({
-    required List<String> editions,
     required String title,
     String? subtitle,
     required String author,
@@ -1093,6 +1092,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   }
 
   void _onChooseEditionPressed(OLSearchResultDoc item) {
+    final editions = item.editionKey;
+    if (editions == null || editions.isEmpty) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
     Navigator.push(
@@ -1101,8 +1102,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         builder: (context) => SearchOLEditionsScreen(
           status: widget.status,
           wanted: widget.wanted,
-          editions: item.editionKey!,
-          title: item.title!,
+          editions: editions,
+          title: item.title ?? '',
           subtitle: item.subtitle,
           author: (item.authorName != null && item.authorName!.isNotEmpty)
               ? item.authorName!.join(', ')
@@ -1392,7 +1393,6 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         firstPublishYear: item.firstPublishYear,
         owned: _inLibrary(item.isbn),
         onAddBookPressed: () => _saveNoEdition(
-          editions: item.editionKey ?? const [],
           title: item.title ?? '',
           subtitle: item.subtitle,
           author: (item.authorName != null && item.authorName!.isNotEmpty)

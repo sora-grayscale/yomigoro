@@ -164,6 +164,8 @@
     "finish_date_before_start": "読了日は開始日より前にはできません",
     "book_status_finished": "読了",
     "theme_mode": "アプリのテーマモード",
+    "rating_optional": "評価は任意です",
+    "open_after_finish": "読了後にこの本を開く",
     "rate_book": "この本を評価",
     "enter_subtitle": "サブタイトルを入力",
     "all_years": "すべて",

@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/logic/ja/book_memos.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/core/helpers/status_change.dart';
+import 'package:openreads/core/helpers/next_to_read.dart';
+import 'package:openreads/ui/book_screen/widgets/finish_book_sheet.dart';
 import 'package:openreads/core/helpers/cover_fetcher.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/ui/book_screen/widgets/friends_with_book.dart';
@@ -25,7 +27,7 @@ class BookScreen extends StatelessWidget {
 
   final String heroTag;
 
-  _onLikeTap(BuildContext context, Book book) {
+  void _onLikeTap(BuildContext context, Book book) {
     book = book.copyWith(favourite: !book.favourite == true);
 
     bookCubit.updateBook(book);
@@ -109,15 +111,6 @@ class BookScreen extends StatelessWidget {
     ));
   }
 
-  Future<int?> _getQuickRating(BuildContext context) async {
-    return await showDialog<int?>(
-      context: context,
-      builder: (BuildContext context) {
-        return const QuickRatingDialog();
-      },
-    );
-  }
-
   // the rating tapped on the stars, saved alone: the rest of the book can
   // have changed since (a cover that came, a reading started)
   Future<void> _setRating(BuildContext context, Book book, int? rating) async {
@@ -142,14 +135,19 @@ class BookScreen extends StatelessWidget {
     final String done;
     LoggedFinish? loggedFinish;
 
+    int? nextId;
     if (status == BookStatus.inProgress) {
-      // finishing the book; closing the rating dialog doesn't finish it
-      final rating = await _getQuickRating(context);
-      if (rating == null || !context.mounted) return;
+      final next = nextAfterFinish(book, bookCubit.allBooksNow ?? const [],
+          now: DateTime.now());
+      final choice = await FinishBookSheet.show(context, book, next);
+      if (choice == null || !context.mounted) return;
+      if (choice.openNext) nextId = next?.id;
 
-      // the book as it is after the dialog, e.g. with a cover that came
       final current = context.read<CurrentBookCubit>().state;
-      if (current.id == book.id) book = current;
+      if (current.id != book.id || current.status != BookStatus.inProgress) {
+        return;
+      }
+      book = current;
 
       // logged from the page it was at, before it's saved as finished
       // the book is saved as finished even if the screen was left or the
@@ -162,7 +160,7 @@ class BookScreen extends StatelessWidget {
       changed = finishedBook(
         book,
         DateTime.now(),
-        rating: rating == QuickRatingDialog.skipped ? null : rating,
+        rating: choice.rating,
       );
       done = LocaleKeys.marked_finished.tr();
     } else if (status == BookStatus.forLater ||
@@ -177,9 +175,20 @@ class BookScreen extends StatelessWidget {
       return;
     }
 
-    bookCubit.updateBook(changed);
+    try {
+      await bookCubit.updateBook(changed);
+    } catch (_) {
+      if (loggedFinish != null) await ReadingLog.undoFinished(loggedFinish);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(LocaleKeys.internal_error.tr())));
+      }
+      return;
+    }
     if (!context.mounted) return;
-    final currentBook = context.read<CurrentBookCubit>()..setBook(changed);
+    final currentBook = context.read<CurrentBookCubit>();
+    if (currentBook.state.id != book.id) return;
+    currentBook.setBook(changed);
 
     // a tap by mistake is undone at once
     final before = book;
@@ -210,6 +219,23 @@ class BookScreen extends StatelessWidget {
           },
         ),
       ));
+
+    if (nextId == null) return;
+    // The suggestion may have changed while the sheet was open.
+    final candidate = await bookCubit.repository.getBook(nextId);
+    if (!context.mounted ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        currentBook.state.id != changed.id ||
+        currentBook.state.status != BookStatus.read ||
+        candidate == null ||
+        candidate.deleted ||
+        !isToRead(candidate)) {
+      return;
+    }
+    currentBook.setBook(candidate);
+    Navigator.of(context).pushReplacement(MaterialPageRoute(
+      builder: (_) => BookScreen(heroTag: 'after_finish_$nextId'),
+    ));
   }
 
   @override
