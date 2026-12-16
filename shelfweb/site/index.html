@@ -45,7 +45,7 @@
 </main>
 <dialog id="guide" aria-labelledby="guideTitle">
 <h2 id="guideTitle">よみごろの使い方</h2>
-<p>本を追加したら「ページを記録」で続きを残せます。総ページ数は空欄でも大丈夫です。</p>
+<p>「ページを記録・読了」で続きを残せます。読み終えたら「今日読み終えた」を選びます。以前に読んだ本は読了日なしで登録できます。</p>
 <p>「村上 森」のように、著者とタイトルの一部をスペースで区切って探せます。読み仮名やISBNが入った本は、それらでも検索できます。</p>
 <h3>iPhoneでアプリのように使う</h3>
 <ol>
@@ -77,7 +77,12 @@
 <label>著者（任意）<input id="author" maxlength="300"></label>
 <label>総ページ数（任意）<input id="pages" type="number" inputmode="numeric" min="1" max="99999"></label>
 </div>
-<label>いま読んでいるページ<input id="page" required type="number" inputmode="numeric" min="0" max="99999" value="0"></label>
+<label>読書の記録<select id="mode">
+<option value="">ページを記録</option>
+<option value="today">今日読み終えた</option>
+<option value="undated">以前に読んだ（読了日なし）</option>
+</select></label>
+<label id="progressInput">いま読んでいるページ<input id="page" required type="number" inputmode="numeric" min="0" max="99999" value="0"></label>
 <p id="hint"></p>
 <p role="alert" id="error"></p>
 <button class="primary" type="submit">この端末に保存</button>

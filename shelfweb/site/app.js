@@ -43,7 +43,7 @@ function render(more = false) {
     }
     if ($('#save').hidden && (b.status === 1 || (b.status === 2 && !b.wanted))) {
       const record = document.createElement('button')
-      record.textContent = 'ページを記録'
+      record.textContent = 'ページを記録・読了'
       record.onclick = () => openEditor(b)
       body.append(record)
     }
@@ -242,30 +242,42 @@ function openEditor(book) {
   $('#title').required = !book
   $('#page').value = book?.current_page || 0
   $('#page').max = book?.pages > 0 ? book.pages : 99999
-  $('#hint').textContent = book
-    ? '前回は ' + (book.current_page || 0) + ' ページです。' + (book.pages > 0 ? '全 ' + book.pages + ' ページ。' : '')
-    : 'まだ読み始めていない本は、0 のまま保存すると「積読」に入ります。'
+  updateMode()
   $('#editor').showModal()
   if (book) $('#page').select()
+}
+
+$('#mode').onchange = updateMode
+function updateMode() {
+  const mode = $('#mode').value
+  $('#progressInput').hidden = $('#page').disabled = !!mode
+  $('#error').textContent = ''
+  $('button[type=submit]').textContent = mode ? '読了として保存' : 'この端末に保存'
+  $('#hint').textContent = mode === 'today'
+    ? '今日を読了日にします。残りのページは今日の読書量に加えません。'
+    : mode === 'undated' ? '読了日を空欄にします。今日の読書量には加えません。'
+    : editing ? '前回は ' + (editing.current_page || 0) + ' ページです。' + (editing.pages > 0 ? '全 ' + editing.pages + ' ページ。' : '')
+    : 'まだ読み始めていない本は、0 のまま保存すると「積読」に入ります。'
 }
 
 $('form').onsubmit = async event => {
   event.preventDefault()
   const form = event.target
   if (form.inert) return
-  const page = Number($('#page').value)
+  const finish = $('#mode').value
+  const page = finish ? 0 : Number($('#page').value)
   const pages = Number($('#pages').value)
   if (!editing && pages && page > pages) {
     $('#error').textContent = '総ページ数を超えています。ページ数を確認してください。'
     return
   }
-  if (editing && page === (editing.current_page || 0)) {
+  if (!finish && editing && page === (editing.current_page || 0)) {
     $('#editor').close()
     return
   }
   const now = new Date()
   const day = new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString().slice(0,10)
-  const change = {id:editing?.id, title:$('#title').value, author:$('#author').value, page, pages, day}
+  const change = {id:editing?.id, title:$('#title').value, author:$('#author').value, page, pages, day, finish}
   if (!archive && !$('#forget').hidden) {
     $('#error').textContent = '保存した本棚を開けません。先に「本棚の管理」で保存分をご確認ください。'
     return
@@ -280,9 +292,11 @@ $('form').onsubmit = async event => {
     $('#previous').hidden = !(await storage('save',file))
     $('#forget').hidden = false
     if (!archive) showDurability(await permission)
-    const keep = editing && filter !== '積読'
+    const keep = editing && (finish || filter !== '積読')
     showShelf(file,true,rows,keep)
-    $('#message').textContent = editing ? page + ' ページまで記録しました。' : change.title + ' を本棚に追加しました。'
+    $('#message').textContent = finish
+      ? '「' + (editing?.title || change.title) + '」を読了にしました。' + (finish === 'today' ? '読了日は ' + day + ' です。' : '読了日は空欄です。')
+      : editing ? page + ' ページまで記録しました。' : change.title + ' を本棚に追加しました。'
     $('#editor').close()
   } catch (reason) {
     $('#error').textContent = reason ? storageError(reason) : '変更できませんでした。元の本棚を残しました。ファイルの内容とサイズをご確認ください。'

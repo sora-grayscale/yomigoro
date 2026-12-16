@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// A nil ID adds a book. A non-nil ID only changes reading progress.
+// A nil ID adds a book. A non-nil ID changes reading progress or marks the book as read.
 type Change struct {
 	ID     *int   `json:"id"`
 	Title  string `json:"title"`
@@ -17,6 +17,7 @@ type Change struct {
 	Pages  int    `json:"pages"`
 	Page   int    `json:"page"`
 	Day    string `json:"day"`
+	Finish string `json:"finish,omitempty"` // "today" or "undated"
 }
 
 var invalid = errors.New("invalid shelf change")
@@ -68,10 +69,59 @@ func updateLog(data []byte, id, from, to int, day string, ids map[int]bool) ([]b
 	return json.Marshal(rows)
 }
 
+// Flutter v5 encodes each reading as start|finish|milliseconds.
+// Keep completed readings and close the first open one, including its timer.
+func finishToday(book fields, day string) error {
+	var history string
+	if raw := book["readings"]; raw != nil && string(raw) != "null" {
+		if json.Unmarshal(raw, &history) != nil {
+			return invalid
+		}
+	} else {
+		var start, end string
+		for key, dest := range map[string]*string{"start_date": &start, "finish_date": &end} {
+			if raw := book[key]; raw != nil && json.Unmarshal(raw, dest) != nil {
+				return invalid
+			}
+		}
+		if start != "" || end != "" {
+			history = start + "|" + end + "|"
+		}
+	}
+	date := day + "T00:00:00.000"
+	rows := []string{}
+	closed := false
+	for _, row := range strings.Split(history, ";") {
+		if row == "" {
+			continue
+		}
+		parts := strings.Split(row, "|")
+		if len(parts) != 3 {
+			return invalid
+		}
+		if !closed && parts[1] == "" {
+			if parts[0] > date {
+				parts[0] = date
+			}
+			parts[1] = date
+			closed = true
+		}
+		rows = append(rows, strings.Join(parts, "|"))
+	}
+	if !closed {
+		rows = append(rows, "|"+date+"|")
+	}
+	book.set("readings", strings.Join(rows, ";"))
+	return nil
+}
+
 // Edit writes a new archive. Unchanged ZIP entries (including covers, memos
 // and challenges) are copied without decompression. The input stays intact.
 func Edit(data []byte, c Change) ([]byte, error) {
 	if _, err := time.Parse(time.DateOnly, c.Day); err != nil || c.Page < 0 || c.Pages < 0 {
+		return nil, invalid
+	}
+	if c.Finish != "" && (c.Page != 0 || (c.Finish != "today" && c.Finish != "undated")) {
 		return nil, invalid
 	}
 	var z *zip.Reader
@@ -150,13 +200,21 @@ func Edit(data []byte, c Change) ([]byte, error) {
 		if c.Pages > 0 {
 			book.set("pages", c.Pages)
 		}
-	} else if pos < 0 || c.Page == from {
+	} else if pos < 0 || (c.Page == from && c.Finish == "") {
 		return nil, invalid
 	}
 	if c.Pages > 0 && c.Page > c.Pages {
 		return nil, invalid
 	}
-	if c.Page != from {
+	if c.Finish != "" {
+		if c.Finish == "today" {
+			if err := finishToday(book, c.Day); err != nil {
+				return nil, err
+			}
+		}
+		book.set("status", 0)
+		delete(book, "current_page")
+	} else if c.Page != from {
 		var err error
 		log, err = updateLog(log, id, from, c.Page, c.Day, ids)
 		if err != nil || len(log) > maxIndex {

@@ -9,9 +9,9 @@ h1 {font-size:29px;margin:24px 0 12px;line-height:1.45}
 #intro h1 {margin-top:7vh;font:700 clamp(32px,7vw,48px)/1.4 serif;letter-spacing:.04em}
 p {color:#516563;font-size:14px}
 #intro p {font-size:16px;margin-bottom:32px}
-button,a,input {font:inherit;font-weight:600;cursor:pointer;border:none;background:#dfede6;color:#195a51;border-radius:12px;padding:11px;width:100%;text-align:center;display:block;margin-top:8px}
+button,a,input,select {font:inherit;font-weight:600;cursor:pointer;border:none;background:#dfede6;color:#195a51;border-radius:12px;padding:11px;width:100%;text-align:center;display:block;margin-top:8px}
 [hidden] {display:none!important}
-input {background:white;border:1px solid #d8dfd8;cursor:text;text-align:left;font-weight:400;padding-left:16px}
+input,select {background:white;border:1px solid #d8dfd8;cursor:text;text-align:left;font-weight:400;padding-left:16px}
 #pick,[aria-pressed=true] {background:#136355;color:white}
 button:disabled {opacity:.55}
 #forget {background:transparent;color:#9a4839}
@@ -40,7 +40,8 @@ dialog::backdrop {background:#152e35a8}
 dialog h2 {font-size:22px;margin:0}
 dialog h3 {font-size:17px;color:#136355}
 label {display:block;margin:12px 0;font-weight:600;font-size:14px}
-label input {font-size:16px;margin-top:4px}
+label input,select {font-size:16px;margin-top:4px}
+select {cursor:pointer}
 ol {padding-left:24px;font-size:15px}
 ol li {margin-bottom:10px}
 #error {color:#9a4839}

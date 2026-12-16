@@ -93,3 +93,56 @@ func TestPreserveBackup(t *testing.T) {
 		t.Fatal(books, err)
 	}
 }
+
+func TestFinish(t *testing.T) {
+	const day = "2026-12-16"
+	data, err := Edit(nil, Change{Title: "読書中", Page: 15, Pages: 120, Day: day})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := 1
+	for _, mode := range []string{"today", "undated"} {
+		out, err := Edit(data, Change{ID: &id, Finish: mode, Day: day})
+		if err != nil {
+			t.Fatal(err)
+		}
+		books, err := Read(out)
+		if err != nil || len(books) != 1 || books[0].Status != 0 || books[0].Page != 0 {
+			t.Fatal(books, err)
+		}
+		if !bytes.Equal(part(t, out, "reading_log.backup"), part(t, data, "reading_log.backup")) {
+			t.Fatal("changed daily log")
+		}
+		if bytes.Contains(part(t, out, "books.backup"), []byte("|2026-12-16T00:00:00.000|")) != (mode == "today") {
+			t.Fatal("wrong date")
+		}
+		if _, err := Edit(out, Change{ID: &id, Finish: mode, Day: day}); err == nil {
+			t.Fatal("finished twice")
+		}
+	}
+	for _, c := range []Change{{Title: "本", Finish: "other", Day: day}, {Title: "本", Finish: "today", Page: 20, Day: day}} {
+		if _, err := Edit(nil, c); err == nil {
+			t.Fatal("invalid finish")
+		}
+	}
+}
+
+func TestFinishHistory(t *testing.T) {
+	for before, after := range map[string]string{
+		"2020-01-01|2020-02-01|;2026-12-01||123": "2020-01-01|2020-02-01|;2026-12-01|2026-12-16T00:00:00.000|123",
+		"|2024-01-01|":                           "|2024-01-01|;|2026-12-16T00:00:00.000|",
+		"2027-01-01||":                           "2026-12-16T00:00:00.000|2026-12-16T00:00:00.000|",
+		"":                                       "|2026-12-16T00:00:00.000|",
+	} {
+		book := fields{}
+		book.set("readings", before)
+		if err := finishToday(book, "2026-12-16"); err != nil || string(book["readings"]) != `"`+after+`"` {
+			t.Fatal(before, book, err)
+		}
+	}
+	book := fields{}
+	book.set("start_date", "2020-01-01")
+	if err := finishToday(book, "2026-12-16"); err != nil || string(book["readings"]) != `"2020-01-01|2026-12-16T00:00:00.000|"` {
+		t.Fatal(book, err)
+	}
+}

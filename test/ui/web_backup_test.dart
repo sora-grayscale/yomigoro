@@ -10,14 +10,7 @@ void main() {
     // Downloaded from the web UI after logging 15, then 55 on the same day.
     const path = String.fromEnvironment('WEB_V5_SAMPLE',
         defaultValue: 'core/testdata/web_v5.backup');
-    final bytes = File(path).readAsBytesSync();
-    final archive = ZipDecoder().decodeBytes(bytes, throwOnError: true);
-    final folder = Directory.systemTemp.createTempSync('web-shelf');
-    addTearDown(() => folder.deleteSync(recursive: true));
-    extractArchiveToDiskSync(archive, folder.path, throwOnError: true);
-    expect(File('${folder.path}/info.txt').readAsLinesSync()[1],
-        'Backup version: 5');
-    final plan = RestorePlan.read(folder);
+    final plan = restore(path);
     expect(plan.books.map((b) => b.title), ['銀河鉄道の夜', '雪国']);
     expect(plan.books.first.status, BookStatus.inProgress);
     expect(plan.books.first.currentPage, 55);
@@ -26,4 +19,27 @@ void main() {
     expect(plan.log.single.fromPage, 0);
     expect(plan.log.single.toPage, 55);
   });
+
+  test('Web export keeps dated and undated finishes separate', () {
+    final plan = restore('core/testdata/web_finished.backup');
+    expect(plan.books, hasLength(3));
+    final today = plan.books.first;
+    expect(today.status, BookStatus.read);
+    expect(today.currentPage, isNull);
+    expect(today.readings.single.finishDate, DateTime(2026, 12, 16));
+    expect(plan.books.last.status, BookStatus.read);
+    expect(plan.books.last.readings, isEmpty);
+    expect(plan.log.single.toPage, 55);
+  });
+}
+
+RestorePlan restore(String path) {
+  final bytes = File(path).readAsBytesSync();
+  final archive = ZipDecoder().decodeBytes(bytes, throwOnError: true);
+  final folder = Directory.systemTemp.createTempSync('web-shelf');
+  addTearDown(() => folder.deleteSync(recursive: true));
+  extractArchiveToDiskSync(archive, folder.path, throwOnError: true);
+  expect(File('${folder.path}/info.txt').readAsLinesSync()[1],
+      'Backup version: 5');
+  return RestorePlan.read(folder);
 }
