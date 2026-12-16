@@ -1,0 +1,55 @@
+name: Web shelf
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Cloudflare Workers に本番公開する
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shelf-web
+  cancel-in-progress: false
+
+jobs:
+  web:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check core and shelf search
+        run: |
+          go test ./core/...
+          node shelfweb/search_test.mjs
+      - name: Build and check static assets
+        working-directory: shelfweb
+        run: |
+          npm install --prefix "$RUNNER_TEMP/web-cli" --no-audit --no-fund wrangler@4.173.1
+          "$RUNNER_TEMP/web-cli/node_modules/.bin/wrangler" deploy --dry-run
+      - name: Publish to Cloudflare Workers
+        if: inputs.publish
+        working-directory: shelfweb
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || {
+            echo "::error::Cloudflare のアカウントIDとAPIトークンを Actions secrets に設定してください"
+            exit 1
+          }
+          "$RUNNER_TEMP/web-cli/node_modules/.bin/wrangler" deploy

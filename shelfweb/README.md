@@ -42,3 +42,11 @@ wrangler dev --local
 本番のアカウントと公開先を確認してから、認証済みの環境で `wrangler deploy` を実行する。設定は `wrangler.toml` にあり、公開先は `yomigoro-shelf.<サブドメイン>.workers.dev`。WorkerスクリプトやクラウドDBは使用しない。ビルドは公開用ディレクトリに想定外のファイルがあれば停止する。実データをこのディレクトリに置かないこと。
 
 初回公開から同じホスト名を使い続ける。ドメインを変更すると、旧サイトのブラウザ内の保存データを新サイトから直接開けない。移行時は旧サイトを利用できる間に「本棚のコピーを保存」で退避して、新サイトで開き直す。Safariからホーム画面に追加した後も、保存データが見えない場合は元ファイルから開き直す。
+
+### GitHub Actions からの公開
+
+[Web shelf](https://github.com/sora-grayscale/yomigoro/actions/workflows/shelf_web.yml) の「Run workflow」で master を選ぶ。初期設定ではテストと公開リハーサルだけが実行される。Android のリリースや master への push では公開されない。
+
+1. Cloudflare で公開先アカウントの workers.dev サブドメインを確認する。初回は同じ名前の Worker が既に使われていないことを確かめる。
+2. [Actions secrets](https://github.com/sora-grayscale/yomigoro/settings/secrets/actions) に `CLOUDFLARE_ACCOUNT_ID` と `CLOUDFLARE_API_TOKEN` を登録する。トークンは対象アカウントに限定し、リポジトリや実行時の入力欄に書かない。
+3. 「Cloudflare Workers に本番公開する」にチェックを入れて実行する。公開後はログに表示された URL でサンプルの本を登録し、オフライン再起動とコピーの復元を確認する。
