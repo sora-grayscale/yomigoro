@@ -86,9 +86,9 @@ Openreads の「設定 › バックアップ」でバックアップを作り�
 | 問い合わせ先 | 送るもの | いつ |
 |---|---|---|
 | [NDL サーチ](https://ndlsearch.ndl.go.jp/) | 検索語、ISBN | 本を探すとき、新刊を確認するとき |
-| [openBD](https://openbd.jp/) | ISBN | ISBN で探すとき、表紙を探すとき |
+| [openBD](https://openbd.jp/) | ISBN | ISBN で探すとき、Open Library の日本語版候補を選んだとき、表紙を探すとき |
 | [版元ドットコム](https://www.hanmoto.com/) | ISBN | 表紙を探すとき |
-| [Open Library](https://openlibrary.org/) | 検索語、ISBN | 日本語を含まない言葉で探すとき、ほかで見つからないとき、表紙を探すとき |
+| [Open Library](https://openlibrary.org/) | 検索語、ISBN | 日本語の検索で NDL の応答を待つ間に候補を探すとき、日本語を含まない言葉で探すとき、ほかで見つからないとき、表紙を探すとき |
 | amzn.asia・amzn.to・a.co | 共有された短縮リンク | 短縮リンクを共有されたとき（転送先のアドレスだけを読み、Amazon の商品ページは読み込みません。amzn.to は Bitly のサービスです） |
 | Nostr のリレー（`nos.lol`、`yabu.me`、`relay.damus.io`） | 暗号化した読書カード | 読書カードの自動交換をオンにしたときだけ |
 

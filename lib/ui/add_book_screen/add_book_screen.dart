@@ -48,6 +48,7 @@ class AddBookScreen extends StatefulWidget {
     this.coverOpenLibraryID,
     this.coverUrls,
     this.moreDetails,
+    this.editionDetails,
     this.work,
   });
 
@@ -61,6 +62,8 @@ class AddBookScreen extends StatefulWidget {
   final List<String>? coverUrls;
   // details from a slower source, used for the fields that are still empty
   final Future<NDLSearchResult?>? moreDetails;
+  // The same ISBN in the still-running keyword search.
+  final Future<NDLSearchResult?>? editionDetails;
   final String? work;
 
   @override
@@ -480,13 +483,22 @@ class _AddBookScreenState extends State<AddBookScreen> {
   }
 
   void _addMoreDetails() async {
-    final details = await widget.moreDetails;
-    if (!mounted) return;
+    final isbn = normalizeISBN(_isbnCtrl.text);
+    await Future.wait([
+      for (final source in [widget.moreDetails, widget.editionDetails])
+        if (source != null)
+          source.then((details) {
+            if (mounted && normalizeISBN(_isbnCtrl.text) == isbn) {
+              _fillDetails(details);
+            }
+          }),
+    ]);
+    if (mounted) setState(() => _isLoadingMoreDetails = false);
+  }
 
-    setState(() {
-      _isLoadingMoreDetails = false;
-    });
-    if (details == null) return;
+  void _fillDetails(NDLSearchResult? details) {
+    if (!mounted || details == null) return;
+
     _beforeFill();
 
     void fillIfEmpty(TextEditingController controller, Object? value) {
@@ -576,7 +588,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
     context.read<EditBookCubit>().removeTag(tag);
   }
 
-  _attachListeners() {
+  void _attachListeners() {
     _titleCtrl.addListener(() {
       context.read<EditBookCubit>().setTitle(_titleCtrl.text);
     });
@@ -951,7 +963,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
                             color: Theme.of(context)
                                 .colorScheme
                                 .surfaceContainerHighest
-                                .withOpacity(0.5),
+                                .withValues(alpha: 0.5),
                           ),
                           child: Icon(
                             FontAwesomeIcons.barcode.data,
@@ -1024,8 +1036,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
                       child: FilledButton.tonal(
                         onPressed: () => Navigator.maybePop(context),
                         style: ButtonStyle(
-                          shape:
-                              MaterialStateProperty.all(RoundedRectangleBorder(
+                          shape: WidgetStateProperty.all(RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(cornerRadius),
                           )),
                         ),
@@ -1042,7 +1053,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
                                 ? () => _updateBook(state)
                                 : () => _saveNewBook(state),
                             style: ButtonStyle(
-                              shape: MaterialStateProperty.all(
+                              shape: WidgetStateProperty.all(
                                   RoundedRectangleBorder(
                                 borderRadius:
                                     BorderRadius.circular(cornerRadius),
@@ -1084,7 +1095,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
           context.read<EditBookCubit>().addNewReading(Reading());
         },
         style: ButtonStyle(
-          shape: MaterialStateProperty.all(RoundedRectangleBorder(
+          shape: WidgetStateProperty.all(RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(cornerRadius),
           )),
         ),

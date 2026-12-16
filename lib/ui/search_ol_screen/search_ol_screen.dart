@@ -28,6 +28,7 @@ import 'package:openreads/model/book.dart';
 import 'package:openreads/model/ndl_search_result.dart';
 import 'package:openreads/model/ol_search_result.dart';
 import 'package:openreads/resources/japanese_book_service.dart';
+import 'package:openreads/resources/japanese_quick_search.dart';
 import 'package:openreads/resources/ndl_search_service.dart';
 import 'package:openreads/resources/open_library_service.dart';
 import 'package:openreads/ui/add_book_screen/add_book_screen.dart';
@@ -48,8 +49,12 @@ class SearchOLScreen extends StatefulWidget {
     this.query,
     this.fallbackQuery,
     this.wanted = false,
+    this.ndlSearch,
+    this.quickSearch,
   });
 
+  final NDLSearchService? ndlSearch;
+  final JapaneseQuickSearch? quickSearch;
   final bool scan;
   final BookStatus status;
 
@@ -99,6 +104,10 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   // the first results of an NDL Search search, and which request the
   // next ones come from when scrolling down
   NDLRankedSearch? _ndlSearch;
+  late final _quickSearch = widget.quickSearch ?? JapaneseQuickSearch();
+  late final _ndlService = widget.ndlSearch ?? NDLSearchService();
+  List<NDLSearchResult> _quick = const [];
+  bool _ndlUnavailable = false;
   List<NDLSearchResult> _preview = const [];
   final _ndlShown = <String>{};
 
@@ -112,6 +121,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   NDLSearchToken? _ndlToken;
   String? _ndlTokenKey;
   Future<NDLRankedSearch?>? _ndlPending;
+  Future<void>? _quickPending;
   // the block of 100 results to fetch when scrolling further
   int _ndlNextBlock = 2;
   // the search was stopped with the cancel button
@@ -232,6 +242,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     required NDLSearchResult result,
     required String? isbn,
     Future<NDLSearchResult?>? moreDetails,
+    Future<NDLSearchResult?>? editionDetails,
   }) {
     final defaultBookFormat = context.read<DefaultBooksFormatCubit>().state;
     final defaultTags = context.read<DefaultBookTagsCubit>().state;
@@ -274,6 +285,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
             if (isbn != null) OpenLibraryService.getCoverUrlByISBN(isbn),
           ],
           moreDetails: moreDetails,
+          editionDetails: editionDetails,
         ),
       ),
     );
@@ -367,6 +379,47 @@ class _SearchOLScreenState extends State<SearchOLScreen>
             : NDLSearchMode.general;
   }
 
+  Future<void> _showQuickMatches(
+      String term, NDLSearchMode mode, NDLSearchToken token) async {
+    bool active() =>
+        mounted &&
+        !token.cancelled &&
+        identical(token, _ndlToken) &&
+        _ndlPending != null &&
+        _preview.isEmpty;
+    // Let cached results win without sending the query anywhere else.
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    if (!active()) return;
+    final books = await _quickSearch.search(term, mode);
+    if (active() && books.isNotEmpty) setState(() => _quick = books);
+  }
+
+  Widget _quickMatch(NDLSearchResult book) {
+    final isbn = book.isbn!;
+    return ListTile(
+      key: ValueKey(isbn),
+      title: Text(book.title),
+      subtitle: Text('${book.authors.join('、')}\nOpen Library · $isbn'),
+      trailing: Icon(_inLibrary([isbn]) ? Icons.check_circle : Icons.add),
+      onTap: () {
+        // Reuse the keyword request instead of queueing another NDL lookup.
+        final pending = _ndlPending;
+        _saveNDLResult(
+          result: book,
+          isbn: isbn,
+          moreDetails: OpenBDService().getBookByISBN(isbn: isbn),
+          editionDetails: pending?.then((search) {
+            if (search == null) return null;
+            for (final item in search.items) {
+              if (item.result.isbn == isbn) return item.result;
+            }
+            return null;
+          }),
+        );
+      },
+    );
+  }
+
   Future<List<OLSearchResultDoc>> _fetchNDLPage(
     int pageKey,
     String searchTerm,
@@ -396,7 +449,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       _ndlTokenKey = key;
       _ndlStatus.value = const NDLSearchStatus.searching();
       _preview = const [];
-      pending = NDLSearchService().searchBooks(
+      _quick = const [];
+      pending = _ndlService.searchBooks(
         query: searchTerm,
         mode: _ndlMode,
         token: newToken,
@@ -421,9 +475,12 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         },
       );
       _ndlPending = pending;
+      _quickPending = _showQuickMatches(searchTerm, _ndlMode, newToken);
     }
 
     final search = await pending;
+    // On a fast network error, give the alternative source a chance.
+    if (search == null && !stale() && !token.cancelled) await _quickPending;
     if (identical(pending, _ndlPending)) _ndlPending = null;
     if (mounted && identical(token, _ndlToken)) _ndlStatus.value = null;
     if (stale()) return [];
@@ -433,6 +490,10 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       return [];
     }
 
+    if (search == null && _quick.isNotEmpty) {
+      setState(() => _ndlUnavailable = true);
+      return _ndlItems(_quick);
+    }
     if (search == null) {
       if (!mounted || ModalRoute.of(context)?.isCurrent == false) {
         throw Exception('NDL Search could not be reached');
@@ -459,7 +520,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       _ndlNextBlock = 2;
       numberOfResults = max(search.total, search.items.length);
     });
-    return _ndlItems(search.items.map((e) => e.result));
+    return _ndlItems(
+        search.items.isEmpty ? _quick : search.items.map((e) => e.result));
   }
 
   // the next 100 results when scrolling past the ones shown
@@ -480,7 +542,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         return [];
       }
 
-      final more = await NDLSearchService().searchMore(
+      final more = await _ndlService.searchMore(
         query: searchTerm,
         params: next,
         block: block,
@@ -519,6 +581,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   // NDL Search in progress, when the next search doesn't use it
   void _leaveNDLSearch({bool stop = false}) {
     _ndlGeneration++;
+    _quick = const [];
+    _ndlUnavailable = false;
     _preview = const [];
     if (!stop) return;
     _ndlToken?.cancel();
@@ -1017,6 +1081,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
                       },
                     ),
             ),
+            if (_preview.isEmpty)
+              for (final book in _quick) _quickMatch(book),
             for (final result in _preview) _buildNDLResultCard(result),
           ],
         ),
@@ -1109,7 +1175,12 @@ class _SearchOLScreenState extends State<SearchOLScreen>
 
   Builder _buildResultCard(OLSearchResultDoc item) {
     final ndlResult = _ndlResults[item];
-    if (ndlResult != null) return _buildNDLResultCard(ndlResult);
+    if (ndlResult != null) {
+      if (_quick.contains(ndlResult)) {
+        return Builder(builder: (_) => _quickMatch(ndlResult));
+      }
+      return _buildNDLResultCard(ndlResult);
+    }
 
     return Builder(builder: (context) {
       return BookCardOL(
@@ -1222,6 +1293,14 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   }
 
   Widget _buildNumberOfResults() {
+    if (_ndlUnavailable) {
+      return TextButton.icon(
+        onPressed: () => _searchNDLAgain(_ndlMode),
+        icon: const Icon(Icons.refresh),
+        label: Text(
+            '${LocaleKeys.japanese_book_search_failed.tr()} · ${LocaleKeys.try_again.tr()}'),
+      );
+    }
     if (_isNDLSearch && _ndlSearch?.truncated == true) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
