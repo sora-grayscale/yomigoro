@@ -109,9 +109,19 @@ class CSVImportOpenreads {
         pages: _getPages(i, csv),
         publisher: _getPublisher(i, csv),
         publicationYear: _getPublicationYear(i, csv),
+        originalPublicationYear: int.tryParse(
+          _getOptionalField(i, csv, 'original_publication_year') ?? '',
+        ),
         isbn: _getISBN(i, csv),
-        olWorkId: Book.parseOLWorkId(_getOLID(i, csv)),
-        olEditionId: Book.parseOLEditionId(_getOLID(i, csv)),
+        // exports from before v10 have only olid, with a work or an edition
+        olWorkId: Book.parseOLWorkId(
+          _getOptionalField(i, csv, 'ol_work_id') ??
+              _getOptionalField(i, csv, 'olid'),
+        ),
+        olEditionId: Book.parseOLEditionId(
+          _getOptionalField(i, csv, 'ol_edition_id') ??
+              _getOptionalField(i, csv, 'olid'),
+        ),
         tags: _getTags(i, csv),
         myReview: _getField(i, csv, 'my_review'),
         notes: _getField(i, csv, 'notes'),
@@ -139,7 +149,7 @@ class CSVImportOpenreads {
     }
   }
 
-  // Openreads JA columns, which CSV files of Openreads don't have
+  // columns that older exports or Openreads itself don't have
   static String? _getOptionalField(
     int i,
     List<List<dynamic>> csv,
@@ -171,16 +181,6 @@ class CSVImportOpenreads {
     final publisher = csv[i][publisherIndex].toString();
 
     return publisher.isNotEmpty ? publisher : null;
-  }
-
-  static String? _getOLID(int i, List<List<dynamic>> csv) {
-    final olid = csv[i][csv[0].indexOf('olid')].toString();
-
-    if (olid.isNotEmpty) {
-      return olid;
-    } else {
-      return null;
-    }
   }
 
   static String _getField(int i, List<List<dynamic>> csv, String field) {
