@@ -616,5 +616,8 @@
     "reverse_order": "並び順を逆にする",
     "decrease": "減らす",
     "increase": "増やす",
-    "clear_date": "日付を消す"
+    "clear_date": "日付を消す",
+    "first_published": "初版の刊行年",
+    "ol_work_id": "Open Library 作品 ID",
+    "ol_edition_id": "Open Library 版 ID"
 }

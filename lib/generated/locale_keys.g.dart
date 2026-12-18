@@ -607,4 +607,7 @@ abstract class LocaleKeys {
   static const decrease = 'decrease';
   static const increase = 'increase';
   static const clear_date = 'clear_date';
+  static const first_published = 'first_published';
+  static const ol_work_id = 'ol_work_id';
+  static const ol_edition_id = 'ol_edition_id';
 }
