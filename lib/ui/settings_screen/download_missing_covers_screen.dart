@@ -1,9 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/resources/ndl_search_service.dart';
+import 'package:openreads/resources/open_library_service.dart';
 import 'package:openreads/ui/home_screen/home_screen.dart';
 import 'package:openreads/ui/settings_screen/widgets/widgets.dart';
 
@@ -22,6 +25,9 @@ class DownloadMissingCoversScreen extends StatefulWidget {
 
 class _DownloadMissingCoversScreenState
     extends State<DownloadMissingCoversScreen> {
+  static const _lookupSize = 50;
+  static const _parallelDownloads = 5;
+
   bool _isDownloading = false;
   String _progress = '';
   int _progressValue = 0;
@@ -35,6 +41,8 @@ class _DownloadMissingCoversScreenState
 
     final books = await bookCubit.allBooks.first;
     await _downloadCovers(books);
+
+    if (!mounted) return;
 
     setState(() {
       _isDownloading = false;
@@ -50,11 +58,12 @@ class _DownloadMissingCoversScreenState
     final books = await _getListOfBooksFromListOfIDs(widget.bookIDs!);
     await _downloadCovers(books);
 
+    if (!context.mounted) return;
+
     setState(() {
       _isDownloading = false;
     });
 
-    if (!context.mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
@@ -78,42 +87,124 @@ class _DownloadMissingCoversScreenState
     return listOfBooks;
   }
 
-  _downloadCovers(List<Book> books) async {
-    setState(() {
-      _progress = '$_progressValue/${books.length}';
-    });
+  Future<void> _downloadCovers(List<Book> allBooks) async {
+    if (!mounted) return;
 
-    // Downloading covers 20 at a time
-    final asyncTasks = <Future>[];
-    const asyncTasksNumber = 20;
+    final books = allBooks
+        .where((book) => !book.hasCover && (book.isbn?.isNotEmpty ?? false))
+        .toList();
+    // Japanese covers are got from Hanmoto first, one by one, the rest are
+    // looked up in Open Library in batches, its covers by ISBN are limited
+    final japanese = books
+        .where((book) => NDLSearchService.isJapaneseISBN(book.isbn!))
+        .toList();
+    final others = books
+        .where((book) => !NDLSearchService.isJapaneseISBN(book.isbn!))
+        .toList();
+    var allDownloaded = true;
+    var failedLookups = 0;
 
-    for (final book in books) {
-      if (book.hasCover == false) {
-        asyncTasks.add(_downloadCover(book));
-      }
+    _addProgress(0, books.length);
 
-      if (asyncTasks.length == asyncTasksNumber) {
-        await Future.wait(asyncTasks);
-        asyncTasks.clear();
-      }
+    for (var j = 0; j < japanese.length; j += _parallelDownloads) {
+      final group = japanese.skip(j).take(_parallelDownloads).toList();
+      await Future.wait(
+        group.map(
+          (book) =>
+              _downloadCover(book, () => bookCubit.downloadCoverByISBN(book)),
+        ),
+      );
 
-      setState(() {
-        _progressValue++;
-        _progress = '$_progressValue/${books.length}';
-      });
+      if (!mounted) return;
+      _addProgress(group.length, books.length);
     }
 
-    // Wait for the rest of async tasks
-    await Future.wait(asyncTasks);
+    for (var i = 0; i < others.length; i += _lookupSize) {
+      final batch = others.skip(i).take(_lookupSize).toList();
+      final coverUrls =
+          await _getCoverUrls(batch) ?? await _getCoverUrls(batch);
+
+      if (!mounted) return;
+
+      if (coverUrls == null) {
+        allDownloaded = false;
+        failedLookups++;
+        // probably offline
+        if (failedLookups == 2) break;
+
+        _addProgress(batch.length, books.length);
+        continue;
+      }
+
+      failedLookups = 0;
+
+      final booksWithCover =
+          batch.where((book) => coverUrls.containsKey(book.isbn)).toList();
+
+      _addProgress(batch.length - booksWithCover.length, books.length);
+
+      for (var j = 0; j < booksWithCover.length; j += _parallelDownloads) {
+        final group = booksWithCover.skip(j).take(_parallelDownloads).toList();
+        final results = await Future.wait(
+          group.map(
+            (book) => _downloadCover(
+              book,
+              () => bookCubit.downloadCover(book, coverUrls[book.isbn]!),
+            ),
+          ),
+        );
+
+        if (!mounted) return;
+
+        if (results.contains(null)) allDownloaded = false;
+        _addProgress(group.length, books.length);
+      }
+    }
+
+    if (!allDownloaded) errorSnackBar(LocaleKeys.cover_search_error.tr());
   }
 
-  _downloadCover(Book book) async {
-    final result = await bookCubit.downloadCoverByISBN(book);
+  Future<Map<String, String>?> _getCoverUrls(List<Book> books) async {
+    if (!mounted) return null;
 
-    if (result == true) {
-      setState(() {
-        downloadedCovers.add(book);
-      });
+    try {
+      // Open Library allows 1 request per second
+      final wait = Future.delayed(const Duration(seconds: 1));
+      final coverUrls = await OpenLibraryService().getCoverUrls(
+        books.map((book) => book.isbn!).toList(),
+      );
+      await wait;
+
+      return coverUrls;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  void _addProgress(int value, int total) {
+    setState(() {
+      _progressValue += value;
+      _progress = '$_progressValue/$total';
+    });
+  }
+
+  /// Whether the cover was saved, null when it couldn't be downloaded
+  Future<bool?> _downloadCover(
+    Book book,
+    Future<bool> Function() download,
+  ) async {
+    try {
+      final isDownloaded = await download();
+
+      if (isDownloaded && mounted) {
+        setState(() {
+          downloadedCovers.add(book);
+        });
+      }
+
+      return isDownloaded;
+    } catch (error) {
+      return null;
     }
   }
 
@@ -186,7 +277,7 @@ class _DownloadMissingCoversScreenState
 
   ElevatedButton _buildStartButton(BuildContext context) {
     return ElevatedButton(
-      onPressed: _startCoverDownload,
+      onPressed: _isDownloading ? null : _startCoverDownload,
       style: ElevatedButton.styleFrom(
         elevation: 0,
         backgroundColor: Theme.of(context).colorScheme.secondary,

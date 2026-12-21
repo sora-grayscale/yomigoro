@@ -610,6 +610,20 @@ class BookCubit extends Cubit {
     final cover = await OpenLibraryService().getCover(book.isbn!);
     if (cover == null) return false;
 
+    await _saveCover(book, cover);
+    return true;
+  }
+
+  /// False when the URL has no cover, throws when it can't be downloaded
+  Future<bool> downloadCover(Book book, String url) async {
+    final cover = await OpenLibraryService().getCoverByUrl(url);
+    if (cover == null) return false;
+
+    await _saveCover(book, cover);
+    return true;
+  }
+
+  Future<void> _saveCover(Book book, Uint8List cover) async {
     final file = File('${appDocumentsDirectory.path}/${book.id}.jpg');
     await file.writeAsBytes(cover);
 
@@ -619,7 +633,5 @@ class BookCubit extends Cubit {
       hasCover: true,
       blurHash: blurHash,
     ));
-
-    return true;
   }
 }
