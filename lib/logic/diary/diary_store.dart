@@ -113,13 +113,30 @@ class DiaryStore {
   }
 
   /// Adds or changes a work
-  Future<void> saveWork(DiaryRow work) async {
-    validateDiary([work], const []);
+  Future<void> saveWork(DiaryRow work) => save(work: work);
+
+  /// Adds or changes an entry of a work that's saved
+  Future<void> saveEntry(DiaryRow entry) => save(entry: entry);
+
+  /// Adds or changes a work, an entry of a work, or both at once, e.g. a
+  /// new movie with its first viewing: neither is saved if one can't be
+  Future<void> save({DiaryRow? work, DiaryRow? entry}) async {
     final db = await _db;
     await db.transaction((txn) async {
-      await _checkIdIsFree(txn, 'diary_entry', work['id']);
-      await txn.insert('diary_work', workToTable(work),
-          conflictAlgorithm: ConflictAlgorithm.replace);
+      if (work != null) {
+        validateDiary([work], const []);
+        await _checkIdIsFree(txn, 'diary_entry', work['id']);
+        await txn.insert('diary_work', workToTable(work),
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      if (entry != null) {
+        final works = await txn.query('diary_work',
+            where: 'id = ?', whereArgs: [entry['work_id']]);
+        validateDiary(works.map(workFromTable).toList(), [entry]);
+        await _checkIdIsFree(txn, 'diary_work', entry['id']);
+        await txn.insert('diary_entry', entryToTable(entry),
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
     });
   }
 
@@ -129,19 +146,6 @@ class DiaryStore {
       Transaction txn, String table, Object? id) async {
     final used = await txn.query(table, where: 'id = ?', whereArgs: [id]);
     if (used.isNotEmpty) throw DiaryError(DiaryError.duplicateId, id);
-  }
-
-  /// Adds or changes an entry of a work that's saved
-  Future<void> saveEntry(DiaryRow entry) async {
-    final db = await _db;
-    await db.transaction((txn) async {
-      final works = await txn
-          .query('diary_work', where: 'id = ?', whereArgs: [entry['work_id']]);
-      validateDiary(works.map(workFromTable).toList(), [entry]);
-      await _checkIdIsFree(txn, 'diary_work', entry['id']);
-      await txn.insert('diary_entry', entryToTable(entry),
-          conflictAlgorithm: ConflictAlgorithm.replace);
-    });
   }
 
   Future<void> deleteEntry(String id) async {

@@ -69,15 +69,10 @@ class Diary {
   static DiarySummary summaryOf(String? workId) =>
       DiarySummary.of(entriesOf(workId));
 
-  /// Adds or changes a work and an entry of it together, e.g. a new movie
-  /// with its first viewing. The work is checked with the entry first, so
-  /// neither is saved if one of them can't be.
+  /// Adds or changes a work, an entry, or a new work with its first entry
+  /// at once
   static Future<void> save({DiaryRow? work, DiaryRow? entry}) async {
-    if (work != null) {
-      validateDiary([work], [if (entry != null) entry]);
-      await _db.saveWork(work);
-    }
-    if (entry != null) await _db.saveEntry(entry);
+    await _db.save(work: work, entry: entry);
     await load();
   }
 

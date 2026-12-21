@@ -135,6 +135,18 @@ void main() {
     expect(read.entries.single['text'], 'やっぱり良かった');
   });
 
+  test('a new work and its first entry are saved together or not at all',
+      () async {
+    await expectLater(
+      store.save(work: _w(_work), entry: _e(_id(2), {'rating': 99})),
+      throwsA(isA<DiaryError>()),
+    );
+    expect((await store.read()).works, isEmpty);
+
+    await store.save(work: _w(_work), entry: _e(_id(2)));
+    expect((await store.read()).entries, hasLength(1));
+  });
+
   test('deleting a work deletes its entries only', () async {
     await replace(_file);
     await store.deleteWork(_work);
