@@ -1,3 +1,4 @@
+import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/database/database_controler.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/book_memo.dart';
@@ -66,8 +67,9 @@ class Repository {
     List<Book> books, {
     List<ReadingLogEntry> log = const [],
     List<BookMemo> memos = const [],
+    DiaryFile? diary,
   }) =>
-      dbController.replaceAllBooks(books, log: log, memos: memos);
+      dbController.replaceAllBooks(books, log: log, memos: memos, diary: diary);
 
   Future<List<BookMemo>> getMemos() => dbController.getMemos();
 

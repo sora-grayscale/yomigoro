@@ -607,4 +607,5 @@ abstract class LocaleKeys {
   static const decrease = 'decrease';
   static const increase = 'increase';
   static const clear_date = 'clear_date';
+  static const restore_diary_summary = 'restore_diary_summary';
 }

@@ -43,5 +43,11 @@ jobs:
     - name: Set up Flutter
       uses: ./.github/actions/setup_flutter
 
+    # the database tests open the system SQLite (see hooks in pubspec.yaml)
+    - name: Check SQLite
+      run: |
+        ldconfig -p | grep -q 'libsqlite3\.so ' ||
+          { sudo apt-get update && sudo apt-get install -y libsqlite3-dev; }
+
     - name: Run tests
       run: flutter test

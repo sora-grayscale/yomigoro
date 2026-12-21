@@ -623,5 +623,6 @@
     "reverse_order": "Reverse the order",
     "decrease": "Decrease",
     "increase": "Increase",
-    "clear_date": "Clear the date"
+    "clear_date": "Clear the date",
+    "restore_diary_summary": "Viewing diary: {} works · {} entries"
 }

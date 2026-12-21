@@ -616,5 +616,6 @@
     "reverse_order": "並び順を逆にする",
     "decrease": "減らす",
     "increase": "増やす",
-    "clear_date": "日付を消す"
+    "clear_date": "日付を消す",
+    "restore_diary_summary": "鑑賞記録 {}作品／{}件"
 }

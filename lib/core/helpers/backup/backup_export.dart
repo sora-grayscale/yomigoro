@@ -9,6 +9,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'package:openreads/database/database_provider.dart';
+import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_store.dart';
 import 'package:openreads/core/helpers/backup/backup.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
@@ -164,6 +167,8 @@ class BackupExport {
             for (final memo in await bookCubit.repository.getMemos())
               memo.toJSON(),
           ]),
+          diary: (await DiaryStore(DatabaseProvider.dbProvider.db).read())
+              .toText(),
           covers: covers,
           info: await _prepareBackupInfo(),
         ),
@@ -209,6 +214,7 @@ class _BackupContents {
     required this.challengeTargets,
     required this.readingLog,
     required this.memos,
+    required this.diary,
     required this.covers,
     required this.info,
   });
@@ -217,18 +223,21 @@ class _BackupContents {
   final String? challengeTargets;
   final String readingLog;
   final String memos;
+  final String diary;
   final Map<String, Uint8List> covers;
   final String info;
 }
 
 // a backup of version 5: books.backup, challenges.backup,
-// reading_log.backup, book_memos.backup, <id>.jpg covers and info.txt in
+// reading_log.backup, book_memos.backup, diary.backup, <id>.jpg covers and
+// info.txt in
 // a zip
 List<int> _encodeBackup(_BackupContents contents) {
   final plan = RestorePlan.parse(
     records: contents.books,
     readingLog: contents.readingLog,
     bookMemos: contents.memos,
+    diary: contents.diary,
     readCover: (id) => contents.covers['$id.jpg'],
   );
   if (plan.missingCovers != 0) throw const FormatException('Incomplete covers');
@@ -246,6 +255,8 @@ List<int> _encodeBackup(_BackupContents contents) {
   add('reading_log.backup', utf8.encode(contents.readingLog));
   // the notes on books (読書メモ), of よみごろ too
   add('book_memos.backup', utf8.encode(contents.memos));
+  // the viewing diary (鑑賞記録), with a version of its own
+  add(diaryFileName, utf8.encode(contents.diary));
   contents.covers.forEach(add);
   add('info.txt', utf8.encode(contents.info));
 
