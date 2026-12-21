@@ -144,6 +144,39 @@ void main() {
     expect(read.entries.map((e) => e['id']), [_id(5)]);
   });
 
+  test('null fields and a field called extra come back as they were', () async {
+    final file = DiaryFile([
+      _w(_work, {'year': null, 'extra': 'a later field'}),
+    ], [
+      _e(_id(2), {'date': null, 'text': null}),
+    ]);
+    await replace(DiaryFile.parse(file.toText()));
+    final read = await store.read();
+
+    expect(read.works.single['extra'], 'a later field');
+    expect(read.works.single.containsKey('year'), isFalse);
+    expect(read.entries.single.containsKey('date'), isFalse);
+    expect(DiarySummary.of(read.entries).times, 1);
+  });
+
+  test('a work and an entry can\'t have the same ID', () async {
+    await store.saveWork(_w(_work));
+    await store.saveEntry(_e(_id(2)));
+
+    await expectLater(
+      store.saveWork(_w(_id(2))),
+      throwsA(isA<DiaryError>()
+          .having((e) => e.code, 'code', DiaryError.duplicateId)),
+    );
+    await expectLater(
+      store.saveEntry(_e(_work)),
+      throwsA(isA<DiaryError>()
+          .having((e) => e.code, 'code', DiaryError.duplicateId)),
+    );
+    final text = (await store.read()).toText();
+    expect(() => DiaryFile.parse(text), returnsNormally);
+  });
+
   group('RestorePlan', () {
     final book = jsonEncode({
       'id': 1,
@@ -167,6 +200,21 @@ void main() {
 
     test('keeps the diary of the app for a backup without one', () {
       expect(plan(null).diary, isNull);
+    });
+
+    test('a backup of only a diary can be restored, of nothing can\'t', () {
+      RestorePlan noBooks(String? diary) => RestorePlan.parse(
+            records: '',
+            readingLog: null,
+            bookMemos: null,
+            diary: diary,
+            readCover: (_) => null,
+          );
+
+      expect(noBooks(_file.toText()).books, isEmpty);
+      expect(() => noBooks(null), throwsFormatException);
+      expect(() => noBooks('{"version":1,"works":[],"entries":[]}'),
+          throwsFormatException);
     });
 
     test('stops at a broken diary', () {

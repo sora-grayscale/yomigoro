@@ -6,6 +6,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:openreads/core/helpers/backup/book_records.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
+import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/book_memo.dart';
@@ -73,7 +74,6 @@ class RestorePlan {
       plan.books.add(book);
       plan.covers.add(bytes);
     }
-    if (ids.isEmpty) throw const FormatException('Empty backup');
 
     // Openreads archives can omit these files. A corrupt file must not
     // be mistaken for an empty collection.
@@ -105,6 +105,10 @@ class RestorePlan {
     }
     // a broken diary stops the restore, like a broken file of notes
     if (diary != null) plan.diary = DiaryFile.parse(diary);
+    // a backup of only a diary is fine, of nothing isn't
+    if (ids.isEmpty && (plan.diary?.works.isEmpty ?? true)) {
+      throw const FormatException('Empty backup');
+    }
     return plan;
   }
 
@@ -125,7 +129,9 @@ class RestorePlan {
                     if (diary != null)
                       LocaleKeys.restore_diary_summary.tr(args: [
                         '${diary!.works.length}',
-                        '${diary!.entries.length}'
+                        '${diary!.entries.length}',
+                        '${Diary.current.value.works.length}',
+                        '${Diary.current.value.entries.length}',
                       ]),
                     if (missingCovers > 0)
                       LocaleKeys.restore_missing_covers

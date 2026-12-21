@@ -36,8 +36,10 @@ DiaryRow _toTable(DiaryRow row, List<String> columns) {
   final result = <String, Object?>{};
   row.forEach((key, value) {
     if (columns.contains(key)) {
-      result[key] = value;
-    } else if (key != 'extra' && value != null) {
+      // an empty column is NULL, or '' for the date of an entry
+      if (value != null) result[key] = value;
+    } else if (value != null) {
+      // even a field called extra: the column is read apart from them
       extra[key] = value;
     }
   });
@@ -114,8 +116,19 @@ class DiaryStore {
   Future<void> saveWork(DiaryRow work) async {
     validateDiary([work], const []);
     final db = await _db;
-    await db.insert('diary_work', workToTable(work),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.transaction((txn) async {
+      await _checkIdIsFree(txn, 'diary_entry', work['id']);
+      await txn.insert('diary_work', workToTable(work),
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+  }
+
+  // works and entries share their IDs: one used by both would make the
+  // diary, and so every backup, invalid
+  static Future<void> _checkIdIsFree(
+      Transaction txn, String table, Object? id) async {
+    final used = await txn.query(table, where: 'id = ?', whereArgs: [id]);
+    if (used.isNotEmpty) throw DiaryError(DiaryError.duplicateId, id);
   }
 
   /// Adds or changes an entry of a work that's saved
@@ -125,6 +138,7 @@ class DiaryStore {
       final works = await txn
           .query('diary_work', where: 'id = ?', whereArgs: [entry['work_id']]);
       validateDiary(works.map(workFromTable).toList(), [entry]);
+      await _checkIdIsFree(txn, 'diary_work', entry['id']);
       await txn.insert('diary_entry', entryToTable(entry),
           conflictAlgorithm: ConflictAlgorithm.replace);
     });

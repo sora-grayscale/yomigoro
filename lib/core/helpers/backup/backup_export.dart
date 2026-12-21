@@ -85,7 +85,9 @@ class BackupExport {
     try {
       // the deleted books too, they can be restored after a restore
       final books = await bookCubit.getAllBooksIncludingDeleted();
-      if (books.isEmpty) {
+      // a diary without books is backed up too
+      final diary = await DiaryStore(DatabaseProvider.dbProvider.db).read();
+      if (books.isEmpty && diary.works.isEmpty) {
         BackupGeneral.showInfoSnackbar(LocaleKeys.backup_empty_shelf.tr());
         return null;
       }
@@ -118,6 +120,7 @@ class BackupExport {
         listOfBookJSONs,
         challengeTargets,
         coverFiles,
+        diary,
       );
     } catch (e) {
       BackupGeneral.showInfoSnackbar(e.toString());
@@ -143,6 +146,7 @@ class BackupExport {
     List<String> listOfBookJSONs,
     String? challengeTargets,
     List<File>? coverFiles,
+    DiaryFile diary,
   ) async {
     final fileName = await _prepareBackupFileName();
     final tmpFilePath = '${appTempDirectory.path}/$fileName';
@@ -167,8 +171,7 @@ class BackupExport {
             for (final memo in await bookCubit.repository.getMemos())
               memo.toJSON(),
           ]),
-          diary: (await DiaryStore(DatabaseProvider.dbProvider.db).read())
-              .toText(),
+          diary: diary.toText(),
           covers: covers,
           info: await _prepareBackupInfo(),
         ),
@@ -178,6 +181,9 @@ class BackupExport {
 
       return tmpFilePath;
     } on FormatException {
+      BackupGeneral.showInfoSnackbar(LocaleKeys.backup_invalid_data.tr());
+      return null;
+    } on DiaryError {
       BackupGeneral.showInfoSnackbar(LocaleKeys.backup_invalid_data.tr());
       return null;
     } catch (e) {
