@@ -689,5 +689,13 @@
     "diary_edit_entry": "Edit entry",
     "diary_new_title_named": "Log \"{}\" as a new work",
     "diary_gap_one": "1 year",
-    "diary_gap_about_one": "about 1 year"
+    "diary_gap_about_one": "about 1 year",
+    "diary_from_wikidata": "From Wikidata",
+    "diary_wikidata_about_title": "Looking up on Wikidata",
+    "diary_wikidata_about": "As you type a title, only the title is sent to Wikidata, a free database of works anyone can edit, to find the year and the director. Pick one and it is logged as a new work with them. What you felt and dates are never sent.",
+    "diary_wikidata_turn_off": "Turn off",
+    "diary_wikidata_setting": "Look up diary titles on Wikidata",
+    "diary_wikidata_setting_note": "Only the title is sent",
+    "diary_wikidata_new": "A new work, with what Wikidata knows",
+    "diary_series": "Series"
 }

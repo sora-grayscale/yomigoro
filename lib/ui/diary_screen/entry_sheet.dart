@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_lookup.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/main.dart';
+import 'package:openreads/resources/wikidata_search.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 
@@ -90,6 +94,11 @@ class _EntrySheetState extends State<EntrySheet> {
   late String _date = widget.entry == null ? Diary.today() : _old('date');
   late int? _rating = widget.entry?['rating'] as int?;
   late DiaryRow? _work = widget.work;
+  // a work found on Wikidata and picked, made when saved
+  WikidataWork? _found;
+  // works found on Wikidata for the title typed
+  List<WikidataWork> _results = const [];
+  Timer? _wait;
   // what the sheet opened with, to tell whether anything was changed
   late final String _openDate;
   late final int? _openRating;
@@ -119,7 +128,7 @@ class _EntrySheetState extends State<EntrySheet> {
   // a field focused or a selection moved is no change
   bool get _changed {
     if (_date != _openDate || _rating != _openRating) return true;
-    if (_work != widget.work) return true;
+    if (_work != widget.work || _found != null) return true;
     final controllers = _controllers;
     for (var i = 0; i < controllers.length; i++) {
       if (controllers[i].text != _openTexts[i]) return true;
@@ -136,6 +145,11 @@ class _EntrySheetState extends State<EntrySheet> {
     for (final controller in _controllers) {
       controller.addListener(_rebuild);
     }
+    if (widget.work == null) {
+      _title.addListener(_lookUpLater);
+      DiaryLookup.enabled.addListener(_lookUpLater);
+      DiaryLookup.load();
+    }
   }
 
   void _rebuild() {
@@ -148,6 +162,11 @@ class _EntrySheetState extends State<EntrySheet> {
       controller.dispose();
     }
     _feeling.dispose();
+    _wait?.cancel();
+    if (widget.work == null) {
+      DiaryLookup.enabled.removeListener(_lookUpLater);
+      DiaryLookup.search.cancel();
+    }
     super.dispose();
   }
 
@@ -233,16 +252,25 @@ class _EntrySheetState extends State<EntrySheet> {
       return;
     }
     var work = _work;
-    final year = work == null ? diaryYear(_year.text) : null;
+    final found = _found;
+    final year = work == null && found == null ? diaryYear(_year.text) : null;
     if (year == invalidDiaryYear) {
       setState(() => _error = LocaleKeys.diary_invalid_year.tr());
       return;
     }
     setState(() => _saving = true);
+    // a work found before is logged under, without asking
+    if (work == null && found != null) work = _byWikidata(found);
     if (work == null) {
-      final same = _sameTitled(_title.text);
+      final title = (found?.work['title'] ?? _title.text) as String;
+      // a work found may be in the diary by any name it has
+      final same = found == null
+          ? _sameTitled(title)
+          : {
+              for (final name in found.names) ..._sameTitled(name),
+            }.toList();
       if (same.isNotEmpty) {
-        final choice = await _askSameWork(_title.text, same);
+        final choice = await _askSameWork(title, same);
         if (!mounted) return;
         if (choice == null) {
           setState(() => _saving = false);
@@ -253,7 +281,15 @@ class _EntrySheetState extends State<EntrySheet> {
     }
     final now = Diary.now();
     DiaryRow? newWork;
-    if (work == null) {
+    if (work == null && found != null) {
+      newWork = {
+        ...found.work,
+        'id': Diary.newId(),
+        'created': now,
+        'updated': now,
+      };
+      work = newWork;
+    } else if (work == null) {
       newWork = {
         'id': Diary.newId(),
         'kind': 'movie',
@@ -342,7 +378,9 @@ class _EntrySheetState extends State<EntrySheet> {
   Widget build(BuildContext context) {
     final work = _work;
     final summary = work == null ? null : Diary.summaryOf(work['id'] as String);
-    final canSave = !_saving && (work != null || _title.text.trim().isNotEmpty);
+    final found = _found;
+    final canSave = !_saving &&
+        (work != null || found != null || _title.text.trim().isNotEmpty);
     final colors = Theme.of(context).colorScheme;
 
     return PopScope(
@@ -406,6 +444,8 @@ class _EntrySheetState extends State<EntrySheet> {
                   children: [
                     if (work != null)
                       _buildWork(work, summary!)
+                    else if (found != null)
+                      _buildFound(found)
                     else
                       _buildTitleField(),
                     const SizedBox(height: 12),
@@ -435,7 +475,7 @@ class _EntrySheetState extends State<EntrySheet> {
                           : Text(_detailsLine,
                               maxLines: 1, overflow: TextOverflow.ellipsis),
                       children: [
-                        if (work == null) ...[
+                        if (work == null && found == null) ...[
                           _field(_year, LocaleKeys.diary_year.tr(),
                               keyboard: TextInputType.number),
                           _field(_creators, LocaleKeys.diary_creators.tr()),
@@ -608,7 +648,7 @@ class _EntrySheetState extends State<EntrySheet> {
   }
 
   String get _detailsLine => [
-        if (_work == null) ...[
+        if (_work == null && _found == null) ...[
           _year.text,
           _creators.text,
           _reading.text,
@@ -624,6 +664,161 @@ class _EntrySheetState extends State<EntrySheet> {
     setState(() => _work = work);
     _feeling.requestFocus();
   }
+
+  /// A work found on Wikidata picked: the one in the diary of the same
+  /// item, else a new work made of it when saved
+  void _pickFound(WikidataWork found) {
+    final work = _byWikidata(found);
+    if (work != null) return _pick(work);
+    setState(() => _found = found);
+    _feeling.requestFocus();
+  }
+
+  /// The work in the diary of the item [found] is, if any
+  DiaryRow? _byWikidata(WikidataWork found) {
+    final id = found.id;
+    for (final work in Diary.current.value.works) {
+      final ids = work['external_ids'];
+      if (ids is Map && ids['wikidata'] == id) return work;
+    }
+    return null;
+  }
+
+  /// Looks the title up on Wikidata when typing pauses. Text still being
+  /// composed by an input method isn't looked up.
+  void _lookUpLater() {
+    _wait?.cancel();
+    if (_work != null || _found != null) return;
+    final value = _title.value;
+    if (value.composing.isValid) return;
+    if (diaryFold(value.text).runes.length < 2 ||
+        DiaryLookup.enabled.value != true) {
+      DiaryLookup.search.cancel();
+      if (_results.isNotEmpty) setState(() => _results = const []);
+      return;
+    }
+    _wait = Timer(const Duration(milliseconds: 500), () async {
+      final text = value.text;
+      final results = await DiaryLookup.search.search(text);
+      // a later title, or none, is looked up by then
+      if (!mounted || _title.text != text) return;
+      setState(() => _results = results);
+    });
+  }
+
+  Future<void> _aboutWikidata() async {
+    final off = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(LocaleKeys.diary_wikidata_about_title.tr()),
+        content: Text(LocaleKeys.diary_wikidata_about.tr()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(LocaleKeys.diary_wikidata_turn_off.tr()),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(LocaleKeys.ok.tr()),
+          ),
+        ],
+      ),
+    );
+    if (off == true) await DiaryLookup.setEnabled(false);
+  }
+
+  /// A work found on Wikidata, to be made when saved
+  Widget _buildFound(WikidataWork picked) {
+    final found = picked.work;
+    final style = DiaryText(context);
+    final line = [
+      if (found['kind'] == 'series') LocaleKeys.diary_series.tr(),
+      diaryWorkLine(found),
+      if (found['original_title'] is String) found['original_title'] as String,
+    ].where((text) => text.isNotEmpty).join(' · ');
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(found['title'] as String,
+                  style: Theme.of(context).textTheme.titleLarge),
+              if (line.isNotEmpty) Text(line, style: style.meta),
+              Text(LocaleKeys.diary_wikidata_new.tr(), style: style.accent),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: LocaleKeys.clear_field.tr(),
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () => setState(() => _found = null),
+        ),
+      ],
+    );
+  }
+
+  /// Works found on Wikidata but those already among [shown]
+  Widget _buildResults(List<DiaryRow> shown) {
+    final style = DiaryText(context);
+    final ids = {
+      for (final work in shown) (work['external_ids'] as Map?)?['wikidata'],
+    };
+    final results = [
+      for (final found in _results)
+        if (!ids.contains(found.id)) found,
+    ];
+    if (results.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child:
+                  Text(LocaleKeys.diary_from_wikidata.tr(), style: style.meta),
+            ),
+            IconButton(
+              tooltip: LocaleKeys.diary_wikidata_about_title.tr(),
+              visualDensity: VisualDensity.compact,
+              iconSize: 18,
+              icon: const Icon(Icons.info_outline_rounded),
+              onPressed: _aboutWikidata,
+            ),
+          ],
+        ),
+        for (final found in results)
+          InkWell(
+            onTap: () => _pickFound(found),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Icon(Icons.travel_explore_rounded,
+                      size: 18, color: style.colors.onSurfaceVariant),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(found.work['title'] as String, style: style.title),
+                        if (_foundLine(found.work).isNotEmpty)
+                          Text(_foundLine(found.work), style: style.meta),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _foundLine(DiaryRow found) => [
+        if (found['kind'] == 'series') LocaleKeys.diary_series.tr(),
+        diaryWorkLine(found),
+      ].where((text) => text.isNotEmpty).join(' · ');
 
   Widget _buildTitleField() {
     final diary = Diary.current.value;
@@ -700,6 +895,7 @@ class _EntrySheetState extends State<EntrySheet> {
                 ),
               ),
             ),
+          _buildResults(suggestions),
           // what saving does when none of them is picked
           if (_sameTitled(_title.text).isEmpty)
             Padding(

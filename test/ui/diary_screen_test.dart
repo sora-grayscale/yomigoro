@@ -1,16 +1,22 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:openreads/database/ja_columns.dart';
 import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_lookup.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_store.dart';
 import 'package:openreads/main.dart' show snackbarKey;
+import 'package:openreads/resources/wikidata_search.dart';
 import 'package:openreads/ui/diary_screen/diary_screen.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:openreads/ui/diary_screen/work_screen.dart';
 import 'package:path/path.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'harness.dart';
@@ -392,6 +398,161 @@ void main() {
       await tester.tap(find.byTooltip('キャンセル'));
       await tester.pumpAndSettle();
       expect(find.text('変更を破棄しますか？'), findsOneWidget);
+    });
+
+    group('looking up on Wikidata', () {
+      late List<Uri> asked;
+
+      setUp(() {
+        SharedPreferences.setMockInitialValues({});
+        asked = [];
+        final sparql =
+            File('test/fixtures/wikidata/sparql.json').readAsStringSync();
+        DiaryLookup.search = WikidataSearch(
+          client: MockClient((request) async {
+            asked.add(request.url);
+            final body = request.url.host == 'query.wikidata.org'
+                ? sparql
+                : jsonEncode({
+                    'query': {
+                      'search': [
+                        {'title': 'Q117663112'},
+                        {'title': 'Q485983'},
+                      ],
+                    },
+                  });
+            return http.Response.bytes(utf8.encode(body), 200);
+          }),
+        );
+        DiaryLookup.enabled.value = true;
+      });
+      tearDown(() {
+        DiaryLookup.enabled.value = false;
+        DiaryLookup.search = WikidataSearch();
+      });
+
+      Future<void> typeTitle(WidgetTester tester, String title) async {
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.widgetWithText(TextField, '題名'), title);
+        // typing pauses
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('a work found is logged with what Wikidata knows',
+          (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        await typeTitle(tester, 'パーフェクトデイズ');
+        expect(find.text('Wikidataから'), findsOneWidget);
+        expect(find.text('2023 · ヴィム・ヴェンダース'), findsOneWidget);
+        // only the title is sent
+        expect(asked.first.queryParameters['srsearch'],
+            startsWith('パーフェクトデイズ haswbstatement:'));
+
+        await tester.tap(find.text('PERFECT DAYS'));
+        await tester.pumpAndSettle();
+        expect(find.text('Wikidataの情報で新しく記録'), findsOneWidget);
+        expect(find.widgetWithText(TextField, '題名'), findsNothing);
+        await tester.enterText(find.widgetWithText(TextField, '感じたこと'), '木漏れ日');
+        await tester.tap(find.widgetWithText(FilledButton, '保存'));
+        await settle(tester, () => Diary.current.value.works.isNotEmpty);
+
+        final work = Diary.current.value.works.single;
+        expect(work['title'], 'PERFECT DAYS');
+        expect(work['title_reading'], 'パーフェクトデイズ');
+        expect(work['year'], 2023);
+        expect(work['creators'], 'ヴィム・ヴェンダース');
+        expect((work['external_ids'] as Map)['wikidata'], 'Q117663112');
+        expect(Diary.current.value.entries.single['text'], '木漏れ日');
+      });
+
+      testWidgets('a work found again is the one in the diary', (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        Diary.save(
+          work: _w(_spirited, 'パーフェクト・デイズ', {
+            'external_ids': {'wikidata': 'Q117663112'},
+          }),
+          entry: _e(1, _spirited, {'date': '2026-12-01'}),
+        );
+        await settle(tester, () => Diary.current.value.works.isNotEmpty);
+        await typeTitle(tester, 'PERFECT DAYS');
+        await tester.tap(find.text('2023 · ヴィム・ヴェンダース'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('記録すると2回観たことに'), findsOneWidget);
+        await tester.tap(find.widgetWithText(FilledButton, '保存'));
+        await settle(tester, () => Diary.current.value.entries.length == 2);
+        expect(Diary.current.value.works, hasLength(1));
+      });
+
+      testWidgets('a work found that may be one in the diary asks',
+          (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        Diary.save(
+          work: _w(_spirited, 'パーフェクトデイズ'),
+          entry: _e(1, _spirited, {'date': '2026-12-01'}),
+        );
+        await settle(tester, () => Diary.current.value.works.isNotEmpty);
+        await typeTitle(tester, 'perfect');
+        await tester.tap(find.text('2023 · ヴィム・ヴェンダース'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, '保存'));
+        await tester.pumpAndSettle();
+        // by the reading Wikidata has for it
+        expect(find.textContaining('「PERFECT DAYS」と同じ題名'), findsOneWidget);
+        await tester.tap(find.widgetWithText(ListTile, 'パーフェクトデイズ'));
+        await settle(tester, () => Diary.current.value.entries.length == 2);
+        expect(Diary.current.value.works, hasLength(1));
+      });
+
+      testWidgets('a work found can be let go of', (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        await typeTitle(tester, 'シュレック');
+        await tester.tap(find.text('シュレック2'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('消去'));
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(TextField, 'シュレック'), findsOneWidget);
+        expect(find.text('シュレック2'), findsOneWidget);
+      });
+
+      testWidgets('turned off, nothing is sent', (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        await typeTitle(tester, 'パーフェクトデイズ');
+        await tester.tap(find.byTooltip('Wikidataで調べる'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('調べない'));
+        await tester.pumpAndSettle();
+        expect(find.text('Wikidataから'), findsNothing);
+        expect(DiaryLookup.enabled.value, isFalse);
+
+        asked.clear();
+        await tester.enterText(find.widgetWithText(TextField, '題名'), 'シュレック');
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+        expect(asked, isEmpty);
+        expect(find.text('シュレック2'), findsNothing);
+      });
+
+      testWidgets('a title still being composed is not sent', (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pumpAndSettle();
+        tester.testTextInput.updateEditingValue(const TextEditingValue(
+          text: 'ぱーふぇ',
+          selection: TextSelection.collapsed(offset: 4),
+          composing: TextRange(start: 0, end: 4),
+        ));
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+        expect(asked, isEmpty);
+      });
     });
   });
 }
