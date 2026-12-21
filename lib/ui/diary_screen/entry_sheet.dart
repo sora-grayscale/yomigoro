@@ -276,6 +276,9 @@ class _EntrySheetState extends State<EntrySheet> {
                   ),
                 if (typed) ...[
                   const SizedBox(height: 16),
+                  Text(LocaleKeys.diary_new_work_kind.tr(),
+                      style: DiaryText(context).meta),
+                  const SizedBox(height: 4),
                   DiaryKindChips(
                     chosen: kind,
                     onChosen: (chosen) => setKind(() => kind = chosen!),

@@ -178,7 +178,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
     final typed = diaryFold(_filter.text);
     // kinds are told only when there are works of more than one
     final kinds = diaryKindsOf(diary.works);
-    // a kind no longer there isn't chosen again when it comes back
+    // a kind no longer there isn't chosen again when it comes back; set
+    // while building on purpose, as nothing else shows it
     if (kinds.length < 2 || !kinds.contains(_kind)) _kind = null;
     final kind = _kind;
     final byId = {for (final work in diary.works) work['id']: work};

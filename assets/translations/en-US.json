@@ -705,6 +705,7 @@
     "diary_count": "{} logged",
     "diary_started": "Started {}",
     "diary_watched_more": "Watched more",
+    "diary_new_work_kind": "Kind, if a new work",
     "diary_kind": "Kind",
     "diary_wikidata_not_saved": "Turned off, but the setting could not be saved. It may be on again when the app restarts.",
     "diary_change": "Change",
