@@ -663,5 +663,7 @@
     "diary_filter_works": "題名で絞り込む",
     "diary_unknown_entry": "この版では表示できない記録",
     "diary_year_heading": "{}年",
-    "diary_new_title": "新しい作品として記録"
+    "diary_new_title": "新しい作品として記録",
+    "diary_save_failed": "保存できませんでした（{}）",
+    "diary_invalid_year": "公開年は 1〜9999 の数字で入れてください"
 }

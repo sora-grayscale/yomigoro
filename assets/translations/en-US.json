@@ -670,5 +670,7 @@
     "diary_filter_works": "Filter by title",
     "diary_unknown_entry": "An entry this version can't show",
     "diary_year_heading": "{}",
-    "diary_new_title": "Log as a new work"
+    "diary_new_title": "Log as a new work",
+    "diary_save_failed": "Couldn't save ({})",
+    "diary_invalid_year": "Enter the year as a number from 1 to 9999"
 }
