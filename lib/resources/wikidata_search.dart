@@ -205,8 +205,8 @@ class WikidataSearch {
     if (int.tryParse(text) == null && text.isNotEmpty) {
       try {
         wait = HttpDate.parse(text).difference(now.toUtc());
-      } on FormatException {
-        // as if not said
+      } catch (_) {
+        // HttpDate.parse throws HttpException: as if not said
       }
     }
     const least = Duration(seconds: 10), most = Duration(minutes: 10);

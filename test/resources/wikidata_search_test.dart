@@ -265,6 +265,21 @@ void main() {
     expect(await search.search('夜明けのすべて'), isNotNull);
   });
 
+  test('a Retry-After that is neither waits ten seconds', () async {
+    var now = DateTime.utc(2026, 12, 21, 12);
+    final server = _Server()
+      ..status = 429
+      ..headers = {'retry-after': 'soon'};
+    final search = WikidataSearch(client: server.client, clock: () => now);
+    expect(await search.search('怪物'), isNull);
+    server.status = 200;
+    now = now.add(const Duration(seconds: 9));
+    expect(await search.search('怪物'), isNull);
+    expect(server.requests, hasLength(1));
+    now = now.add(const Duration(seconds: 2));
+    expect(await search.search('怪物'), isNotEmpty);
+  });
+
   test('a new search ends the one before', () async {
     final server = _Server()..hold = Completer<void>();
     final search = WikidataSearch(client: server.client);
