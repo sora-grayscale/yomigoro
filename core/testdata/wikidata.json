@@ -1,0 +1,6185 @@
+{
+ "items": {
+  "Q105972097": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "怪物"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q7302866"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-01-06T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q105972097",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Kaibutsu"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "怪物"
+    }
+   },
+   "sitelinks": 7
+  },
+  "Q107107865": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "ドライブ・マイ・カー"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "374583"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2508": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "95488"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2509": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "mv72095"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt14039582"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "758866"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q17220313"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-08-20T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-12-23T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2022-03-17T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-11-24T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "drive-my-car"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P7222": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "94037"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P8055": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "B09T5QXH6B"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.yjsrt5pn0yjvl57dyq5t7a6l"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q107107865",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Drive My Car"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "ドライブ・マイ・カー"
+    }
+   },
+   "sitelinks": 33
+  },
+  "Q107801214": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "ルックバック"
+        }
+       }
+      },
+      "rank": "preferred"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "Look Back"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q21202185"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-07-19T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q107801214",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Look Back"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "ルックバック"
+    }
+   },
+   "sitelinks": 19
+  },
+  "Q110826859": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q4167410"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q110826859",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Drive My Car"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "ドライブ・マイ・カー"
+    }
+   },
+   "sitelinks": 4
+  },
+  "Q116687945": {
+   "aliases": {
+    "en": [
+     {
+      "language": "en",
+      "value": "Kaibutsu"
+     }
+    ]
+   },
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "怪物"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "81716891"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "385771"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2508": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "98185"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2509": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "mv79514"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt23736044"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "1050035"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q740758"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-05-17T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-06-02T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-06-22T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-06-30T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-07-07T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-09-14T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-09-21T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-09-29T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-10-04T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-10-07T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-10-08T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-10-11T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-10-16T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-10-28T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-10-31T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-11-12T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-11-22T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-11-29T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-12-07T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-12-22T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-12-27T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2024-03-15T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2024-03-21T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "monster-2023"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P7222": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "98367"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P8055": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "B0CTKZ2VRB"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.1nye3kowugv0kp2oark2qth3z"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q116687945",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Monster"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "怪物"
+    }
+   },
+   "sitelinks": 26
+  },
+  "Q117663112": {
+   "aliases": {
+    "ja": [
+     {
+      "language": "ja",
+      "value": "パーフェクトデイズ"
+     }
+    ]
+   },
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "Perfect Days"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "81716892"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "389592"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2508": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "98523"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2509": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "mv81762"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt27503384"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "976893"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q55411"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-05-25T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-06-12T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-07-20T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-09-01T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-09-04T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-09-07T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-11-29T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-12-14T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-12-14T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-12-21T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-12-22T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2024-02-22T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2024-02-07T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "perfect-days-2023"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P7222": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "99306"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.4144icbf4p6lsxokikch0zfzq"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q117663112",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Perfect Days"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "PERFECT DAYS"
+    }
+   },
+   "sitelinks": 32
+  },
+  "Q119440783": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "怪物"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q2421000"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q732577"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-04-24T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q119440783",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Kaibutsu"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "怪物"
+    }
+   },
+   "sitelinks": 0
+  },
+  "Q120336258": {
+   "aliases": {
+    "en": [
+     {
+      "language": "en",
+      "value": "Yoake no Subete"
+     }
+    ]
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q7725634"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 9,
+         "time": "+2024-00-00T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q120336258",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "All The Long Nights"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "夜明けのすべて"
+    }
+   },
+   "sitelinks": 6
+  },
+  "Q1242182": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "Dont Look Back"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "320103"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "16394"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2508": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "6539"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2509": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "mv6527"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt0061589"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "135"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q225852"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 9,
+         "time": "+1967-01-01T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "dont-look-back-1967"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.e907v5g0u1kxuzo41osmcszp"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q1242182",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Dont Look Back"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "ドント・ルック・バック"
+    }
+   },
+   "sitelinks": 16
+  },
+  "Q124482835": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "怪物の木こり"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "81708886"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "389730"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2508": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "98563"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt28090490"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "1137142"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q185421"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-10-13T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "lumberjack-the-monster"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P7222": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "99644"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.2kl72lcatg2ppdaj7vjr4x0vw"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q124482835",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Lumberjack the Monster"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "怪物の木こり"
+    }
+   },
+   "sitelinks": 9
+  },
+  "Q124577250": {
+   "aliases": {
+    "en": [
+     {
+      "language": "en",
+      "value": "Yoake no Subete"
+     }
+    ]
+   },
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "夜明けのすべて"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "81771388"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt26731970"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "1086011"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q17230470"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2024-02-09T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "all-the-long-nights"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.64je006f7tcdeda3y2t6k15tt"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q124577250",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "All The Long Nights"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "夜明けのすべて"
+    }
+   },
+   "sitelinks": 0
+  },
+  "Q127526724": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "ルックバック"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "393577"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q20650540"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt31711040"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4086": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "58125"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "1244492"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q38276825"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2024-06-28T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2024-08-01T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2024-10-04T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2024-10-26T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "look-back-2024"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.30l1rtrioxjz4dj5m53na22m2"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q127526724",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Look Back"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "ルックバック"
+    }
+   },
+   "sitelinks": 8
+  },
+  "Q130598250": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt26678995"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "1001196"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2023-04-23T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "spirited-away-live-on-stage"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q130598250",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Spirited Away: Live On Stage"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "舞台『千と千尋の神隠し』"
+    }
+   },
+   "sitelinks": 1
+  },
+  "Q137190293": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "ルックバック"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt39094466"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "1591675"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q740758"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2026-09-06T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2026-09-11T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2026-11-12T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2027-05-06T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "look-back-2026"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P7222": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "105185"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q137190293",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Look Back"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "ルックバック"
+    }
+   },
+   "sitelinks": 14
+  },
+  "Q140690388": {
+   "aliases": {
+    "en": [
+     {
+      "language": "en",
+      "value": "Don't Look Back in Anger"
+     }
+    ]
+   },
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "Oasis: Don't Look Back in Anger"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "406573"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt36152310"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "1447853"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q113155402"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q97118888"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2026-09-10T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "dont-look-back-in-anger"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q140690388",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Oasis: Don't Look Back in Anger"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "オアシス：ドント・ルック・バック・イン・アンガー"
+    }
+   },
+   "sitelinks": 3
+  },
+  "Q140696833": {
+   "aliases": {
+    "en": [
+     {
+      "language": "en",
+      "value": "Kaibutsu"
+     }
+    ]
+   },
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "怪物"
+        }
+       }
+      },
+      "rank": "preferred"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "The Beast"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q102364578"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt36457354"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2025-05-11T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q140696833",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "The Beast"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "怪物"
+    }
+   },
+   "sitelinks": 0
+  },
+  "Q141598668": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "怪物"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q15416"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt3020092"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "1097015"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q141598668",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "怪物"
+    }
+   },
+   "sitelinks": 0
+  },
+  "Q142372566": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q102364578"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-05-09T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q142372566",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Monsters"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "怪物"
+    }
+   },
+   "sitelinks": 0
+  },
+  "Q15407653": {
+   "aliases": {
+    "en": [
+     {
+      "language": "en",
+      "value": "Cobbler"
+     }
+    ]
+   },
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "The Cobbler"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "80017442"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "352255"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt3203616"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "238215"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q514527"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2014-09-11T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2015-03-12T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2015-03-13T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "the-cobbler-2014"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.7k9qgxny3oo0oo0ajc4dsen26"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q15407653",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "The Cobbler"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "靴職人と魔法のミシン"
+    }
+   },
+   "sitelinks": 23
+  },
+  "Q155653": {
+   "aliases": {
+    "en": [
+     {
+      "language": "en",
+      "value": "Sen to Chihiro no Kamikakushi"
+     }
+    ],
+    "ja": [
+     {
+      "language": "ja",
+      "value": "千と千尋"
+     }
+    ]
+   },
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "千と千尋の神隠し"
+        }
+       }
+      },
+      "rank": "preferred"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "Spirited Away"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ru",
+         "text": "Унесённые призраками"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "60023642"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "163027"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2508": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "32651"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2509": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "mv32115"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q20650540"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt0245429"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4086": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "199"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "129"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q55400"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2001-07-20T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2003-06-19T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2002-09-20T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2024-11-28T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "spirited-away"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P7222": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "1639"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P8055": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "B081GJPV9P"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.20eiqqikjqp0aibugjcx9s41p"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q155653",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Spirited Away"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "千と千尋の神隠し"
+    }
+   },
+   "sitelinks": 110
+  },
+  "Q16187643": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ko",
+         "text": "내 청춘에게 고함"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "326171"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt0835823"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "381860"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q110456"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2006-07-13T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "dont-look-back-2006"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q16187643",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Don't Look Back"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "ドント・ルック・バック"
+    }
+   },
+   "sitelinks": 2
+  },
+  "Q17223495": {
+   "aliases": {
+    "ja": [
+     {
+      "language": "ja",
+      "value": "Doraibu mai kā"
+     }
+    ]
+   },
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "ドライブ・マイ・カー"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q7725634"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 9,
+         "time": "+2013-00-00T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q17223495",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Drive My Car"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "ドライブ・マイ・カー"
+    }
+   },
+   "sitelinks": 2
+  },
+  "Q17227060": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q7725634"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2011-06-03T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q17227060",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Monster"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "怪物"
+    }
+   },
+   "sitelinks": 1
+  },
+  "Q18200409": {
+   "aliases": {
+    "en": [
+     {
+      "language": "en",
+      "value": "Monster Calls"
+     }
+    ]
+   },
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "A Monster Calls"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "80022607"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "359289"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2508": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "87805"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt3416532"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "258230"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q932019"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2016-09-09T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2016-10-07T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2016-10-13T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2016-10-14T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2016-10-20T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "a-monster-calls"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.48jwix00dr2kh0w3n2vm1c7hj"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q18200409",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "A Monster Calls"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "怪物はささやく"
+    }
+   },
+   "sitelinks": 34
+  },
+  "Q18684117": {
+   "aliases": {
+    "en": [
+     {
+      "language": "en",
+      "value": "Bakemono no Ko"
+     },
+     {
+      "language": "en",
+      "value": "Boy and the Beast"
+     }
+    ],
+    "ja": [
+     {
+      "language": "ja",
+      "value": "The Boy and The Beast"
+     }
+    ]
+   },
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "バケモノの子"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "80063800"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q20650540"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt4272866"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4086": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "28805"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "315465"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q720771"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2015-07-11T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2016-07-01T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2016-01-14T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "the-boy-and-the-beast"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.2ame68ohvp4g4yaoyx4pid08p"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q18684117",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "The Boy and the Beast"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "バケモノの子"
+    }
+   },
+   "sitelinks": 27
+  },
+  "Q207659": {
+   "aliases": {
+    "ja": [
+     {
+      "language": "ja",
+      "value": "スペースジャム"
+     }
+    ]
+   },
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "Space Jam"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "986399"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "54724"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2508": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "30219"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2509": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "mv29966"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q202866"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt0117705"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "2300"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q1691559"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q13600413"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q2926483"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+1996-11-15T00:00:00Z"
+        }
+       }
+      },
+      "rank": "preferred"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+1997-02-06T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+1996-12-05T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+1996-12-06T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+1996-12-12T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+1996-12-21T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 9,
+         "time": "+1996-00-00T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "space-jam"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P7222": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "46003"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P8055": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "amzn1.dv.gti.5cb528b8-88c5-21b1-63fc-44cc29dc1c8a"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.6gplwd3epyc7s5aks2qzwtsic"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q207659",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "スペース・ジャム"
+    }
+   },
+   "sitelinks": 59
+  },
+  "Q2595003": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q7725634"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q2595003",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Wunderer"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "怪物"
+    }
+   },
+   "sitelinks": 2
+  },
+  "Q276453": {
+   "aliases": {
+    "en": [
+     {
+      "language": "en",
+      "value": "monstrosity"
+     }
+    ],
+    "ja": [
+     {
+      "language": "ja",
+      "value": "モンスター"
+     }
+    ]
+   },
+   "claims": {},
+   "id": "Q276453",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "monster"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "怪物"
+    }
+   },
+   "sitelinks": 79
+  },
+  "Q3228258": {
+   "aliases": {
+    "en": [
+     {
+      "language": "en",
+      "value": "Spirited Away OST"
+     },
+     {
+      "language": "en",
+      "value": "Spirited Away"
+     },
+     {
+      "language": "en",
+      "value": "Miyazaki's Spirited Away [Original Soundtrack]"
+     }
+    ]
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q482994"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 9,
+         "time": "+2001-00-00T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 9,
+         "time": "+2002-00-00T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q3228258",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Music of Spirited Away"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "千と千尋の神隠し サウンドトラック"
+    }
+   },
+   "sitelinks": 4
+  },
+  "Q37789259": {
+   "aliases": {
+    "en": [
+     {
+      "language": "en",
+      "value": "KiraKira☆PreCure à la Mode: Crisply! The Memory of Mille-feuille!"
+     }
+    ]
+   },
+   "claims": {
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "358893"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2508": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "87989"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2509": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "mv62252"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q20650540"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt7573426"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4086": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "35206"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "512252"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q104519241"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 9,
+         "time": "+2017-00-00T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "kirakiraprecure-a-la-mode-the-movie-crisply-the-memory-of-mille-feuille"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P7222": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "86301"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q37789259",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Kirakira Pretty Cure a la Mode the Movie: Crisply! The Memory of Mille-feuille!"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "映画 キラキラ☆プリキュアアラモード パリッと!想い出のミルフィーユ!"
+    }
+   },
+   "sitelinks": 7
+  },
+  "Q483815": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "Shrek"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "60020686"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "235237"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2508": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "32577"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2509": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "mv32041"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q202866"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt0126029"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "808"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q432845"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q4011210"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2001-07-05T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2001-04-22T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2001-05-18T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 9,
+         "time": "+2001-00-00T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "shrek"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P7222": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "1169"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.1xebq6b6acn6az49exa5ybl1c"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q483815",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "シュレック"
+    }
+   },
+   "sitelinks": 113
+  },
+  "Q485983": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "Shrek 2"
+        }
+       }
+      },
+      "rank": "preferred"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ru",
+         "text": "Шрек 2"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "60034572"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "319256"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2508": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "34866"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2509": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "mv33889"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q202866"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt0298148"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "809"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q432845"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q269497"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q521501"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2004-05-15T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2004-07-01T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2004-06-23T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2004-05-19T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "shrek-2"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P7222": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "1170"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.3g9nq6j649cdby6m25tf16tca"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q485983",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "シュレック2"
+    }
+   },
+   "sitelinks": 72
+  },
+  "Q486588": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "Shrek the Third"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "70047102"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "326746"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2508": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "38059"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2509": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "mv36196"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q202866"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt0413267"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "810"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q283700"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q7288869"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2007-05-06T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2007-06-21T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2007-06-13T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2007-05-18T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "shrek-the-third"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P7222": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "1815"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.61santk7eyk652ww95u2o60vr"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q486588",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "シュレック3"
+    }
+   },
+   "sitelinks": 61
+  },
+  "Q488222": {
+   "aliases": {
+    "en": [
+     {
+      "language": "en",
+      "value": "Goemul"
+     },
+     {
+      "language": "en",
+      "value": "Monster"
+     },
+     {
+      "language": "en",
+      "value": "Host"
+     },
+     {
+      "language": "en",
+      "value": "Mutant"
+     }
+    ],
+    "ja": [
+     {
+      "language": "ja",
+      "value": "グエムル"
+     }
+    ]
+   },
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ko",
+         "text": "괴물"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "70059029"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "324946"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2508": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "37218"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2509": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "mv35361"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt0468492"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "1255"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q495980"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2006-05-21T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2007-03-29T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2006-07-27T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2007-03-30T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "the-host"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.k1e6cehkytpyaw0ksg5l5paa"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q488222",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "The Host"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "グエムル-漢江の怪物-"
+    }
+   },
+   "sitelinks": 32
+  },
+  "Q56850065": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "Space Jam: A New Legacy"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1874": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "81406700"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "376631"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2508": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "95400"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2509": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "mv72717"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q202866"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt3554046"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "379686"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q3843845"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q13600330"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-07-16T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-07-15T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-07-21T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-07-23T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-07-30T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-08-27T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-09-02T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-09-03T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-09-10T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-09-23T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2021-07-14T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "space-jam-a-new-legacy"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P7222": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "92525"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P8055": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "amzn1.dv.gti.d4451078-502a-4305-8819-393bb3a464b2"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.1t3dw4fhn5k9dcnva1mc9o1bq"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q56850065",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "スペース・ジャム ア・ニュー・レガシー"
+    }
+   },
+   "sitelinks": 46
+  },
+  "Q7316040": {
+   "aliases": {},
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "Rest Stop: Don't Look Back"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2465": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "331707"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt0995863"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4947": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "19066"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q114312516"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 9,
+         "time": "+2008-01-01T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+2008-09-30T00:00:00Z"
+        }
+       }
+      },
+      "rank": "preferred"
+     }
+    ],
+    "P6127": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "rest-stop-dont-look-back"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P9586": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "umc.cmc.6q1ukrdjrf51rfxaonnj6sesm"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q7316040",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Rest Stop: Don't Look Back"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "レストストップ2 ドント・ルック・バック"
+    }
+   },
+   "sitelinks": 8
+  },
+  "Q900000001": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q5398426"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt0000001"
+       }
+      },
+      "rank": "deprecated"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt0000002"
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "tt0000003"
+       }
+      },
+      "rank": "preferred"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q900000101"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q900000102"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q900000103"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q900000104"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q900000105"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 8,
+         "time": "+1990-00-00T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 10,
+         "time": "+1999-03-00T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 11,
+         "time": "+1995-01-01T00:00:00Z"
+        }
+       }
+      },
+      "rank": "deprecated"
+     }
+    ]
+   },
+   "id": "Q900000001",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Only English"
+    }
+   },
+   "sitelinks": {
+    "enwiki": {
+     "site": "enwiki",
+     "title": "Only English"
+    },
+    "jawiki": {
+     "site": "jawiki",
+     "title": "x"
+    }
+   }
+  },
+  "Q900000002": {
+   "aliases": {
+    "ja": [
+     {
+      "language": "ja",
+      "value": "よみつき"
+     }
+    ]
+   },
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "ja",
+         "text": "読み付き"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1814": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "よみつき"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q24862"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q900000002",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "読み付き"
+    }
+   },
+   "sitelinks": 0
+  },
+  "Q900000003": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q7725634"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q900000003",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "小説"
+    }
+   },
+   "sitelinks": 300
+  },
+  "Q909909": {
+   "aliases": {
+    "ja": [
+     {
+      "language": "ja",
+      "value": "ドライブ・マイ・カー"
+     }
+    ]
+   },
+   "claims": {
+    "P1476": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "language": "en",
+         "text": "Drive My Car"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q105543609"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "precision": 10,
+         "time": "+1965-10-00T00:00:00Z"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q909909",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Drive My Car"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "ドライヴ・マイ・カー"
+    }
+   },
+   "sitelinks": 21
+  },
+  "Q900000004": {
+   "id": "Q900000004",
+   "labels": {
+    "mul": {
+     "language": "mul",
+     "value": "Mul Name"
+    }
+   },
+   "aliases": {
+    "ja": [
+     {
+      "language": "ja",
+      "value": "オンリー"
+     }
+    ]
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q5398426"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P580": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "time": "+2010-04-01T00:00:00Z",
+         "precision": 11
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q900000106"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": 0
+  }
+ },
+ "names": {
+  "Q104519241": {
+   "en": {
+    "language": "en",
+    "value": "Yutaka Tsuchida"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "土田豊"
+   }
+  },
+  "Q110456": {
+   "en": {
+    "language": "en",
+    "value": "Kim Yong-nam"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "金永南"
+   }
+  },
+  "Q113155402": {
+   "en": {
+    "language": "en",
+    "value": "Will Lovelace"
+   }
+  },
+  "Q114312516": {
+   "en": {
+    "language": "en",
+    "value": "Shawn Papazian"
+   }
+  },
+  "Q13600330": {
+   "en": {
+    "language": "en",
+    "value": "Spike Brandt"
+   }
+  },
+  "Q13600413": {
+   "en": {
+    "language": "en",
+    "value": "Tony Cervone"
+   }
+  },
+  "Q1691559": {
+   "en": {
+    "language": "en",
+    "value": "Joe Pytka"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "ジョー・ピトカ"
+   }
+  },
+  "Q17220313": {
+   "en": {
+    "language": "en",
+    "value": "Ryusuke Hamaguchi"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "濱口竜介"
+   }
+  },
+  "Q17230470": {
+   "en": {
+    "language": "en",
+    "value": "Shō Miyake"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "三宅唱"
+   }
+  },
+  "Q185421": {
+   "en": {
+    "language": "en",
+    "value": "Takashi Miike"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "三池崇史"
+   }
+  },
+  "Q225852": {
+   "en": {
+    "language": "en",
+    "value": "D. A. Pennebaker"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "D・A・ペネベイカー"
+   }
+  },
+  "Q269497": {
+   "en": {
+    "language": "en",
+    "value": "Kelly Asbury"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "ケリー・アズベリー"
+   }
+  },
+  "Q283700": {
+   "en": {
+    "language": "en",
+    "value": "Chris Miller"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "クリス・ミラー"
+   }
+  },
+  "Q2926483": {
+   "en": {
+    "language": "en",
+    "value": "Bruce W. Smith"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "ブルース・W・スミス"
+   }
+  },
+  "Q38276825": {
+   "en": {
+    "language": "en",
+    "value": "Kiyotaka Oshiyama"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "押山清高"
+   }
+  },
+  "Q3843845": {
+   "en": {
+    "language": "en",
+    "value": "Malcolm D. Lee"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "マルコム・D・リー"
+   }
+  },
+  "Q4011210": {
+   "en": {
+    "language": "en",
+    "value": "Vicky Jenson"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "ヴィッキー・ジェンソン"
+   }
+  },
+  "Q432845": {
+   "en": {
+    "language": "en",
+    "value": "Andrew Adamson"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "アンドリュー・アダムソン"
+   }
+  },
+  "Q495980": {
+   "en": {
+    "language": "en",
+    "value": "Bong Joon-ho"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "ポン・ジュノ"
+   }
+  },
+  "Q514527": {
+   "en": {
+    "language": "en",
+    "value": "Tom McCarthy"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "トム・マッカーシー"
+   }
+  },
+  "Q521501": {
+   "en": {
+    "language": "en",
+    "value": "Conrad Vernon"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "コンラッド・ヴァーノン"
+   }
+  },
+  "Q55400": {
+   "en": {
+    "language": "en",
+    "value": "Hayao Miyazaki"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "宮崎駿"
+   }
+  },
+  "Q55411": {
+   "en": {
+    "language": "en",
+    "value": "Wim Wenders"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "ヴィム・ヴェンダース"
+   }
+  },
+  "Q720771": {
+   "en": {
+    "language": "en",
+    "value": "Mamoru Hosoda"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "細田守"
+   }
+  },
+  "Q7288869": {
+   "en": {
+    "language": "en",
+    "value": "Raman Hui"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "ラマン・ヒュイ"
+   }
+  },
+  "Q740758": {
+   "en": {
+    "language": "en",
+    "value": "Hirokazu Kore-eda"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "是枝裕和"
+   }
+  },
+  "Q900000101": {
+   "en": {
+    "language": "en",
+    "value": "Ann"
+   }
+  },
+  "Q900000102": {
+   "en": {
+    "language": "en",
+    "value": "Jiro"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "二郎"
+   }
+  },
+  "Q900000103": {},
+  "Q900000104": {
+   "en": {
+    "language": "en",
+    "value": "Dee"
+   }
+  },
+  "Q900000105": {
+   "en": {
+    "language": "en",
+    "value": "Eve"
+   }
+  },
+  "Q932019": {
+   "en": {
+    "language": "en",
+    "value": "J. A. Bayona"
+   },
+   "ja": {
+    "language": "ja",
+    "value": "フアン・アントニオ・バヨナ"
+   }
+  },
+  "Q97118888": {
+   "en": {
+    "language": "en",
+    "value": "Dylan Southern"
+   }
+  },
+  "Q900000106": {
+   "mul": {
+    "language": "mul",
+    "value": "Mul Director"
+   }
+  }
+ },
+ "rank": [
+  {
+   "expect": [
+    "Q116687945",
+    "Q18200409",
+    "Q124482835",
+    "Q483815",
+    "Q485983",
+    "Q486588",
+    "Q207659",
+    "Q56850065",
+    "Q488222",
+    "Q18684117"
+   ],
+   "found": [
+    "Q488222",
+    "Q483815",
+    "Q116687945",
+    "Q485983",
+    "Q486588",
+    "Q18684117",
+    "Q18200409",
+    "Q124482835",
+    "Q56850065",
+    "Q207659",
+    "Q276453",
+    "Q105972097",
+    "Q17227060",
+    "Q2595003",
+    "Q119440783",
+    "Q141598668",
+    "Q142372566",
+    "Q140696833"
+   ],
+   "name": "怪物",
+   "typed": "怪物"
+  },
+  {
+   "expect": [
+    "Q124577250"
+   ],
+   "found": [
+    "Q124577250",
+    "Q120336258"
+   ],
+   "name": "夜明けのすべて",
+   "typed": "夜明けのすべて"
+  },
+  {
+   "expect": [
+    "Q107107865"
+   ],
+   "found": [
+    "Q107107865",
+    "Q909909",
+    "Q17223495",
+    "Q110826859"
+   ],
+   "name": "ドライブ・マイ・カー",
+   "typed": "ドライブ・マイ・カー"
+  },
+  {
+   "expect": [
+    "Q137190293",
+    "Q127526724",
+    "Q1242182",
+    "Q7316040",
+    "Q140690388",
+    "Q16187643"
+   ],
+   "found": [
+    "Q137190293",
+    "Q1242182",
+    "Q16187643",
+    "Q127526724",
+    "Q140690388",
+    "Q7316040",
+    "Q107801214"
+   ],
+   "name": "ルックバック",
+   "typed": "ルックバック"
+  },
+  {
+   "expect": [
+    "Q117663112"
+   ],
+   "found": [
+    "Q117663112"
+   ],
+   "name": "パーフェクトデイズ",
+   "typed": "パーフェクトデイズ"
+  },
+  {
+   "expect": [
+    "Q155653",
+    "Q130598250"
+   ],
+   "found": [
+    "Q155653",
+    "Q130598250",
+    "Q3228258"
+   ],
+   "name": "千と千尋の神隠し",
+   "typed": "千と千尋の神隠し"
+  },
+  {
+   "expect": [
+    "Q155653",
+    "Q15407653",
+    "Q37789259",
+    "Q130598250"
+   ],
+   "found": [
+    "Q155653",
+    "Q37789259",
+    "Q130598250",
+    "Q15407653",
+    "Q3228258"
+   ],
+   "name": "千と千",
+   "typed": "千と千"
+  },
+  {
+   "expect": [
+    "Q900000002"
+   ],
+   "found": [
+    "Q900000003",
+    "Q900000002"
+   ],
+   "name": "not works are left out however known",
+   "typed": "小説"
+  },
+  {
+   "expect": [
+    "Q107107865"
+   ],
+   "found": [
+    "Q909909",
+    "Q107107865"
+   ],
+   "name": "folded: spaces, middle dots and half-width kana",
+   "typed": "ﾄﾞﾗｲﾌﾞ マイ カー"
+  },
+  {
+   "expect": [
+    "Q155653",
+    "Q130598250"
+   ],
+   "found": [
+    "Q130598250",
+    "Q155653"
+   ],
+   "name": "an English alias counts",
+   "typed": "spirited"
+  },
+  {
+   "expect": [
+    "Q116687945"
+   ],
+   "found": [
+    "Q116687945",
+    "Q116687945"
+   ],
+   "name": "the same item twice is once",
+   "typed": "怪物"
+  },
+  {
+   "name": "a name for all languages counts",
+   "typed": "mul",
+   "found": [
+    "Q900000001",
+    "Q900000004"
+   ],
+   "expect": [
+    "Q900000004",
+    "Q900000001"
+   ]
+  }
+ ],
+ "works": [
+  {
+   "expect": {
+    "creators": "是枝裕和",
+    "external_ids": {
+     "allcinema": "385771",
+     "apple_tv": "umc.cmc.1nye3kowugv0kp2oark2qth3z",
+     "eigacom": "98367",
+     "imdb": "tt23736044",
+     "kinenote": "98185",
+     "letterboxd": "monster-2023",
+     "moviewalker": "mv79514",
+     "netflix": "81716891",
+     "prime_video": "B0CTKZ2VRB",
+     "tmdb_movie": "1050035",
+     "wikidata": "Q116687945"
+    },
+    "kind": "movie",
+    "title": "怪物",
+    "year": 2023
+   },
+   "item": "Q116687945",
+   "name": "Japanese film: the title is its own original",
+   "typed": "怪物"
+  },
+  {
+   "expect": {
+    "creators": "ヴィム・ヴェンダース",
+    "external_ids": {
+     "allcinema": "389592",
+     "apple_tv": "umc.cmc.4144icbf4p6lsxokikch0zfzq",
+     "eigacom": "99306",
+     "imdb": "tt27503384",
+     "kinenote": "98523",
+     "letterboxd": "perfect-days-2023",
+     "moviewalker": "mv81762",
+     "netflix": "81716892",
+     "tmdb_movie": "976893",
+     "wikidata": "Q117663112"
+    },
+    "kind": "movie",
+    "title": "PERFECT DAYS",
+    "title_reading": "パーフェクトデイズ",
+    "year": 2023
+   },
+   "item": "Q117663112",
+   "name": "typed kana that is an alias is the reading",
+   "typed": "パーフェクトデイズ"
+  },
+  {
+   "expect": {
+    "creators": "ヴィム・ヴェンダース",
+    "external_ids": {
+     "allcinema": "389592",
+     "apple_tv": "umc.cmc.4144icbf4p6lsxokikch0zfzq",
+     "eigacom": "99306",
+     "imdb": "tt27503384",
+     "kinenote": "98523",
+     "letterboxd": "perfect-days-2023",
+     "moviewalker": "mv81762",
+     "netflix": "81716892",
+     "tmdb_movie": "976893",
+     "wikidata": "Q117663112"
+    },
+    "kind": "movie",
+    "title": "PERFECT DAYS",
+    "year": 2023
+   },
+   "item": "Q117663112",
+   "name": "typed title isn't a reading",
+   "typed": "perfect days"
+  },
+  {
+   "expect": {
+    "creators": "是枝裕和",
+    "external_ids": {
+     "allcinema": "385771",
+     "apple_tv": "umc.cmc.1nye3kowugv0kp2oark2qth3z",
+     "eigacom": "98367",
+     "imdb": "tt23736044",
+     "kinenote": "98185",
+     "letterboxd": "monster-2023",
+     "moviewalker": "mv79514",
+     "netflix": "81716891",
+     "prime_video": "B0CTKZ2VRB",
+     "tmdb_movie": "1050035",
+     "wikidata": "Q116687945"
+    },
+    "kind": "movie",
+    "title": "怪物",
+    "year": 2023
+   },
+   "item": "Q116687945",
+   "name": "kana that isn't a name of it isn't a reading",
+   "typed": "かいぶつ"
+  },
+  {
+   "expect": {
+    "creators": "宮崎駿",
+    "external_ids": {
+     "allcinema": "163027",
+     "apple_tv": "umc.cmc.20eiqqikjqp0aibugjcx9s41p",
+     "eigacom": "1639",
+     "imdb": "tt0245429",
+     "kinenote": "32651",
+     "letterboxd": "spirited-away",
+     "mal": "199",
+     "moviewalker": "mv32115",
+     "netflix": "60023642",
+     "prime_video": "B081GJPV9P",
+     "tmdb_movie": "129",
+     "wikidata": "Q155653"
+    },
+    "kind": "movie",
+    "title": "千と千尋の神隠し",
+    "year": 2001
+   },
+   "item": "Q155653",
+   "name": "the label wins over a part typed; the first release year",
+   "typed": "千と千"
+  },
+  {
+   "expect": {
+    "creators": "アンドリュー・アダムソン、ケリー・アズベリー、コンラッド・ヴァーノン",
+    "external_ids": {
+     "allcinema": "319256",
+     "apple_tv": "umc.cmc.3g9nq6j649cdby6m25tf16tca",
+     "eigacom": "1170",
+     "imdb": "tt0298148",
+     "kinenote": "34866",
+     "letterboxd": "shrek-2",
+     "moviewalker": "mv33889",
+     "netflix": "60034572",
+     "tmdb_movie": "809",
+     "wikidata": "Q485983"
+    },
+    "kind": "movie",
+    "original_title": "Shrek 2",
+    "title": "シュレック2",
+    "year": 2004
+   },
+   "item": "Q485983",
+   "name": "foreign film: the original title and directors",
+   "typed": "シュレック"
+  },
+  {
+   "expect": {
+    "creators": "ポン・ジュノ",
+    "external_ids": {
+     "allcinema": "324946",
+     "apple_tv": "umc.cmc.k1e6cehkytpyaw0ksg5l5paa",
+     "imdb": "tt0468492",
+     "kinenote": "37218",
+     "letterboxd": "the-host",
+     "moviewalker": "mv35361",
+     "netflix": "70059029",
+     "tmdb_movie": "1255",
+     "wikidata": "Q488222"
+    },
+    "kind": "movie",
+    "original_title": "괴물",
+    "title": "グエムル-漢江の怪物-",
+    "year": 2006
+   },
+   "item": "Q488222",
+   "name": "the original title in its own language",
+   "typed": "グエムル-漢江の怪物-"
+  },
+  {
+   "expect": {
+    "creators": "ポン・ジュノ",
+    "external_ids": {
+     "allcinema": "324946",
+     "apple_tv": "umc.cmc.k1e6cehkytpyaw0ksg5l5paa",
+     "imdb": "tt0468492",
+     "kinenote": "37218",
+     "letterboxd": "the-host",
+     "moviewalker": "mv35361",
+     "netflix": "70059029",
+     "tmdb_movie": "1255",
+     "wikidata": "Q488222"
+    },
+    "kind": "movie",
+    "original_title": "괴물",
+    "title": "グエムル-漢江の怪物-",
+    "year": 2006
+   },
+   "item": "Q488222",
+   "name": "a short name in kana isn't the reading of a title with kana",
+   "typed": "グエムル"
+  },
+  {
+   "expect": {
+    "creators": "押山清高",
+    "external_ids": {
+     "allcinema": "393577",
+     "apple_tv": "umc.cmc.30l1rtrioxjz4dj5m53na22m2",
+     "imdb": "tt31711040",
+     "letterboxd": "look-back-2024",
+     "mal": "58125",
+     "tmdb_movie": "1244492",
+     "wikidata": "Q127526724"
+    },
+    "kind": "movie",
+    "title": "ルックバック",
+    "year": 2024
+   },
+   "item": "Q127526724",
+   "name": "two films of one title keep their own IDs",
+   "typed": "ルックバック"
+  },
+  {
+   "expect": {
+    "creators": "Ann、二郎、Dee",
+    "external_ids": {
+     "imdb": "tt0000003",
+     "wikidata": "Q900000001"
+    },
+    "kind": "series",
+    "title": "Only English",
+    "year": 1999
+   },
+   "item": "Q900000001",
+   "name": "no Japanese label: the English label, not a title begun",
+   "typed": " てすと "
+  },
+  {
+   "expect": {
+    "creators": "Ann、二郎、Dee",
+    "external_ids": {
+     "imdb": "tt0000003",
+     "wikidata": "Q900000001"
+    },
+    "kind": "series",
+    "title": "Only English",
+    "year": 1999
+   },
+   "item": "Q900000001",
+   "name": "no Japanese label, nothing typed: the English label",
+   "typed": ""
+  },
+  {
+   "name": "no Japanese label: the name typed, as written there",
+   "item": "Q900000001",
+   "typed": "only  english",
+   "expect": {
+    "creators": "Ann、二郎、Dee",
+    "external_ids": {
+     "imdb": "tt0000003",
+     "wikidata": "Q900000001"
+    },
+    "kind": "series",
+    "title": "Only English",
+    "year": 1999
+   }
+  },
+  {
+   "name": "a Japanese alias typed; the label for all languages; the start of a series",
+   "item": "Q900000004",
+   "typed": "おんりー",
+   "expect": {
+    "creators": "Mul Director",
+    "external_ids": {
+     "wikidata": "Q900000004"
+    },
+    "kind": "series",
+    "original_title": "Mul Name",
+    "title": "オンリー",
+    "year": 2010
+   }
+  },
+  {
+   "name": "the label for all languages as the title",
+   "item": "Q900000004",
+   "typed": "x",
+   "expect": {
+    "creators": "Mul Director",
+    "external_ids": {
+     "wikidata": "Q900000004"
+    },
+    "kind": "series",
+    "title": "Mul Name",
+    "year": 2010
+   }
+  },
+  {
+   "expect": {
+    "external_ids": {
+     "wikidata": "Q900000002"
+    },
+    "kind": "movie",
+    "title": "読み付き",
+    "title_reading": "よみつき"
+   },
+   "item": "Q900000002",
+   "name": "a reading of its own",
+   "typed": "読み付き"
+  },
+  {
+   "expect": null,
+   "item": "Q900000003",
+   "name": "not a work",
+   "typed": "小説"
+  }
+ ],
+ "names_of": [
+  {
+   "name": "Japanese first, then English, aliases after each label",
+   "item": "Q155653",
+   "expect": [
+    "千と千尋の神隠し",
+    "千と千尋",
+    "Spirited Away",
+    "Sen to Chihiro no Kamikakushi"
+   ]
+  },
+  {
+   "name": "names written differently are each kept",
+   "item": "Q117663112",
+   "expect": [
+    "PERFECT DAYS",
+    "パーフェクトデイズ",
+    "Perfect Days"
+   ]
+  },
+  {
+   "name": "only a label",
+   "item": "Q900000003",
+   "expect": [
+    "小説"
+   ]
+  },
+  {
+   "name": "names for all languages last",
+   "item": "Q900000004",
+   "expect": [
+    "オンリー",
+    "Mul Name"
+   ]
+  }
+ ],
+ "kinds": {
+  "Q11424": "movie",
+  "Q24862": "movie",
+  "Q202866": "movie",
+  "Q20650540": "movie",
+  "Q93204": "movie",
+  "Q506240": "movie",
+  "Q229390": "movie",
+  "Q5398426": "series",
+  "Q63952888": "series",
+  "Q581714": "series",
+  "Q526877": "series",
+  "Q117467246": "series",
+  "Q1107": "series",
+  "Q1259759": "series",
+  "Q3464665": "series",
+  "Q100269041": "series",
+  "Q220898": "series",
+  "Q1047299": "series"
+ }
+}

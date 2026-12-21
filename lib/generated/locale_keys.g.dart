@@ -673,4 +673,19 @@ abstract class LocaleKeys {
   static const diary_new_title_named = 'diary_new_title_named';
   static const diary_gap_one = 'diary_gap_one';
   static const diary_gap_about_one = 'diary_gap_about_one';
+  static const diary_from_wikidata = 'diary_from_wikidata';
+  static const diary_wikidata_about_title = 'diary_wikidata_about_title';
+  static const diary_wikidata_about = 'diary_wikidata_about';
+  static const diary_wikidata_turn_off = 'diary_wikidata_turn_off';
+  static const diary_wikidata_setting = 'diary_wikidata_setting';
+  static const diary_wikidata_setting_note = 'diary_wikidata_setting_note';
+  static const diary_wikidata_new = 'diary_wikidata_new';
+  static const diary_series = 'diary_series';
+  static const diary_wikidata_not_saved = 'diary_wikidata_not_saved';
+  static const diary_change = 'diary_change';
+  static const diary_wikidata_notice = 'diary_wikidata_notice';
+  static const diary_wikidata_looking = 'diary_wikidata_looking';
+  static const diary_wikidata_failed = 'diary_wikidata_failed';
+  static const diary_wikidata_none = 'diary_wikidata_none';
+  static const diary_and_others = 'diary_and_others';
 }

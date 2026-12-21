@@ -138,9 +138,15 @@ func text(row Row, key string) string {
 
 // Blank tells if s has only white space, a byte order mark counted as one
 func Blank(s string) bool {
+	return trim(s) == ""
+}
+
+// trim takes white space and byte order marks off both ends, as trim()
+// in Dart does
+func trim(s string) string {
 	return strings.TrimFunc(s, func(r rune) bool {
 		return unicode.IsSpace(r) || r == '\uFEFF'
-	}) == ""
+	})
 }
 
 // ValidID tells if id is a UUID in lowercase with hyphens
