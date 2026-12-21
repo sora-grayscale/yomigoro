@@ -425,6 +425,7 @@ void main() {
           }),
         );
         DiaryLookup.enabled.value = true;
+        DiaryLookup.isNoticed = true;
       });
       tearDown(() {
         DiaryLookup.enabled.value = false;
@@ -505,7 +506,88 @@ void main() {
         expect(find.textContaining('「PERFECT DAYS」と同じ題名'), findsOneWidget);
         await tester.tap(find.widgetWithText(ListTile, 'パーフェクトデイズ'));
         await settle(tester, () => Diary.current.value.entries.length == 2);
-        expect(Diary.current.value.works, hasLength(1));
+        // and gets what Wikidata knows of it
+        final work = Diary.current.value.works.single;
+        expect(work['title'], 'パーフェクトデイズ');
+        expect(work['year'], 2023);
+        expect((work['external_ids'] as Map)['wikidata'], 'Q117663112');
+      });
+
+      testWidgets('a work found that is shown from the diary is not again',
+          (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        Diary.save(
+          work: _w(_spirited, 'パーフェクト・デイズ'),
+          entry: _e(1, _spirited, {'date': '2026-12-01'}),
+        );
+        await settle(tester, () => Diary.current.value.works.isNotEmpty);
+        await typeTitle(tester, 'パーフェクト');
+        expect(find.text('パーフェクト・デイズ'), findsOneWidget);
+        expect(find.text('PERFECT DAYS'), findsNothing);
+        expect(find.text('シュレック2'), findsOneWidget);
+      });
+
+      testWidgets('what was found for another title goes at once',
+          (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        await typeTitle(tester, 'シュレック');
+        expect(find.text('シュレック2'), findsOneWidget);
+        await tester.enterText(find.widgetWithText(TextField, '題名'), '怪物');
+        await tester.pump();
+        expect(find.text('シュレック2'), findsNothing);
+        expect(find.text('Wikidataで探しています'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+        expect(find.text('Wikidataから'), findsOneWidget);
+      });
+
+      testWidgets('moving the cursor asks nothing again', (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        await typeTitle(tester, 'シュレック');
+        final count = asked.length;
+        tester.testTextInput.updateEditingValue(const TextEditingValue(
+          text: 'シュレック',
+          selection: TextSelection.collapsed(offset: 2),
+        ));
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+        expect(asked, hasLength(count));
+        expect(find.text('シュレック2'), findsOneWidget);
+      });
+
+      testWidgets('Wikidata out of reach is said, and saving still works',
+          (tester) async {
+        DiaryLookup.search = WikidataSearch(
+            client: MockClient(
+                (_) async => throw const SocketException('offline')));
+        await open(tester);
+        await pumpHome(tester);
+        await typeTitle(tester, 'シュレック');
+        expect(find.text('Wikidataにつながりません'), findsOneWidget);
+        await tester.tap(find.widgetWithText(FilledButton, '保存'));
+        await settle(tester, () => Diary.current.value.works.isNotEmpty);
+        expect(Diary.current.value.works.single['title'], 'シュレック');
+      });
+
+      testWidgets('the first time, what is sent is said before typing',
+          (tester) async {
+        DiaryLookup.isNoticed = false;
+        await open(tester);
+        await pumpHome(tester);
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pumpAndSettle();
+        expect(find.text('題名を打つと、題名だけをWikidataに送って作品を探します。'), findsOneWidget);
+        expect(asked, isEmpty);
+        await tester.tap(find.widgetWithText(TextButton, '調べない'));
+        await tester.pumpAndSettle();
+        expect(DiaryLookup.enabled.value, isFalse);
+        await tester.enterText(find.widgetWithText(TextField, '題名'), 'シュレック');
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+        expect(asked, isEmpty);
       });
 
       testWidgets('a work found can be let go of', (tester) async {
@@ -514,7 +596,7 @@ void main() {
         await typeTitle(tester, 'シュレック');
         await tester.tap(find.text('シュレック2'));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('消去'));
+        await tester.tap(find.widgetWithText(TextButton, '変更'));
         await tester.pumpAndSettle();
         expect(find.widgetWithText(TextField, 'シュレック'), findsOneWidget);
         expect(find.text('シュレック2'), findsOneWidget);
@@ -537,6 +619,21 @@ void main() {
         await tester.pumpAndSettle();
         expect(asked, isEmpty);
         expect(find.text('シュレック2'), findsNothing);
+      });
+
+      testWidgets('Latin being composed is sent', (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pumpAndSettle();
+        tester.testTextInput.updateEditingValue(const TextEditingValue(
+          text: 'shrek',
+          selection: TextSelection.collapsed(offset: 5),
+          composing: TextRange(start: 0, end: 5),
+        ));
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+        expect(asked, isNotEmpty);
       });
 
       testWidgets('a title still being composed is not sent', (tester) async {

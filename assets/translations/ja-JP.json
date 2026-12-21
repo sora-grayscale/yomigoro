@@ -685,10 +685,17 @@
     "diary_gap_about_one": "約1年",
     "diary_from_wikidata": "Wikidataから",
     "diary_wikidata_about_title": "Wikidataで調べる",
-    "diary_wikidata_about": "題名を打つと、題名だけをWikidata（だれでも編集できる作品のデータベース）に送って、公開年や監督を調べます。選ぶと、その情報で新しい作品として記録します。感じたことや日付は送りません。",
+    "diary_wikidata_about": "題名を打つと、題名だけをWikidata（だれでも編集できる作品のデータベース）に送って、公開年や監督を調べます。選ぶと、その情報で新しい作品として記録します。感じたことや日付は送りません。Wikidataを運営するウィキメディア財団には、ほかのサイトと同じく端末のIPアドレスが伝わります。",
     "diary_wikidata_turn_off": "調べない",
     "diary_wikidata_setting": "鑑賞記録の題名をWikidataで調べる",
     "diary_wikidata_setting_note": "題名だけを送ります",
     "diary_wikidata_new": "Wikidataの情報で新しく記録",
-    "diary_series": "シリーズ"
+    "diary_series": "シリーズ",
+    "diary_wikidata_not_saved": "Wikidataで調べるのを止めましたが、設定を保存できませんでした。アプリを開き直すと元に戻ることがあります。",
+    "diary_change": "変更",
+    "diary_wikidata_notice": "題名を打つと、題名だけをWikidataに送って作品を探します。",
+    "diary_wikidata_looking": "Wikidataで探しています",
+    "diary_wikidata_failed": "Wikidataにつながりません",
+    "diary_wikidata_none": "Wikidataでは見つかりません",
+    "diary_and_others": "{}ほか{}人"
 }

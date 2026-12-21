@@ -5285,6 +5285,63 @@
     }
    },
    "sitelinks": 21
+  },
+  "Q900000004": {
+   "id": "Q900000004",
+   "labels": {
+    "mul": {
+     "language": "mul",
+     "value": "Mul Name"
+    }
+   },
+   "aliases": {
+    "ja": [
+     {
+      "language": "ja",
+      "value": "オンリー"
+     }
+    ]
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q5398426"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P580": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "time": "+2010-04-01T00:00:00Z",
+         "precision": 11
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q900000106"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": 0
   }
  },
  "names": {
@@ -5576,6 +5633,12 @@
     "language": "en",
     "value": "Dylan Southern"
    }
+  },
+  "Q900000106": {
+   "mul": {
+    "language": "mul",
+    "value": "Mul Director"
+   }
   }
  },
  "rank": [
@@ -5744,6 +5807,18 @@
    ],
    "name": "the same item twice is once",
    "typed": "怪物"
+  },
+  {
+   "name": "a name for all languages counts",
+   "typed": "mul",
+   "found": [
+    "Q900000001",
+    "Q900000004"
+   ],
+   "expect": [
+    "Q900000004",
+    "Q900000001"
+   ]
   }
  ],
  "works": [
@@ -5965,12 +6040,11 @@
      "wikidata": "Q900000001"
     },
     "kind": "series",
-    "original_title": "Only English",
-    "title": "てすと",
+    "title": "Only English",
     "year": 1999
    },
    "item": "Q900000001",
-   "name": "no Japanese label: the title typed, English as the original",
+   "name": "no Japanese label: the English label, not a title begun",
    "typed": " てすと "
   },
   {
@@ -5987,6 +6061,50 @@
    "item": "Q900000001",
    "name": "no Japanese label, nothing typed: the English label",
    "typed": ""
+  },
+  {
+   "name": "no Japanese label: the name typed, as written there",
+   "item": "Q900000001",
+   "typed": "only  english",
+   "expect": {
+    "creators": "Ann、二郎、Dee",
+    "external_ids": {
+     "imdb": "tt0000003",
+     "wikidata": "Q900000001"
+    },
+    "kind": "series",
+    "title": "Only English",
+    "year": 1999
+   }
+  },
+  {
+   "name": "a Japanese alias typed; the label for all languages; the start of a series",
+   "item": "Q900000004",
+   "typed": "おんりー",
+   "expect": {
+    "creators": "Mul Director",
+    "external_ids": {
+     "wikidata": "Q900000004"
+    },
+    "kind": "series",
+    "original_title": "Mul Name",
+    "title": "オンリー",
+    "year": 2010
+   }
+  },
+  {
+   "name": "the label for all languages as the title",
+   "item": "Q900000004",
+   "typed": "x",
+   "expect": {
+    "creators": "Mul Director",
+    "external_ids": {
+     "wikidata": "Q900000004"
+    },
+    "kind": "series",
+    "title": "Mul Name",
+    "year": 2010
+   }
   },
   {
    "expect": {
@@ -6034,6 +6152,34 @@
    "expect": [
     "小説"
    ]
+  },
+  {
+   "name": "names for all languages last",
+   "item": "Q900000004",
+   "expect": [
+    "オンリー",
+    "Mul Name"
+   ]
   }
- ]
+ ],
+ "kinds": {
+  "Q11424": "movie",
+  "Q24862": "movie",
+  "Q202866": "movie",
+  "Q20650540": "movie",
+  "Q93204": "movie",
+  "Q506240": "movie",
+  "Q229390": "movie",
+  "Q5398426": "series",
+  "Q63952888": "series",
+  "Q581714": "series",
+  "Q526877": "series",
+  "Q117467246": "series",
+  "Q1107": "series",
+  "Q1259759": "series",
+  "Q3464665": "series",
+  "Q100269041": "series",
+  "Q220898": "series",
+  "Q1047299": "series"
+ }
 }

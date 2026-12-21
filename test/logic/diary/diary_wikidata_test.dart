@@ -47,4 +47,8 @@ void main() {
       });
     }
   });
+
+  test('the classes looked for, and their kinds', () {
+    expect(wikidataKinds, _cases['kinds']);
+  });
 }

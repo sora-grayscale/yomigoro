@@ -30,6 +30,11 @@ var WikidataKinds = map[string]string{
 	"Q526877":    "series", // web series
 	"Q117467246": "series", // animated television series
 	"Q1107":      "series", // anime
+	"Q1259759":   "series", // miniseries
+	"Q3464665":   "series", // television series season
+	"Q100269041": "series", // anime television series season
+	"Q220898":    "series", // original video animation
+	"Q1047299":   "series", // original net animation
 }
 
 // WikidataIDs are the keys of external_ids for properties of an item
@@ -46,6 +51,30 @@ var WikidataIDs = []struct{ Property, Key string }{
 	{"P8055", "prime_video"},
 	{"P9586", "apple_tv"},
 	{"P4086", "mal"},
+}
+
+// The languages of labels read, in order: Japanese, English, and "mul",
+// the label for all languages that Wikidata moves names written alike in
+// every language to
+var wikidataLanguages = []string{"ja", "en", "mul"}
+
+// otherTitle is the title of an item without a Japanese label: its name
+// that is the title typed, as it is written there; else its English label,
+// or the one for all languages; else the title typed. A title only begun
+// isn't taken for the title.
+func otherTitle(item Row, typed string) string {
+	query := Fold(typed)
+	for _, name := range WikidataNames(item) {
+		if query != "" && Fold(name) == query {
+			return name
+		}
+	}
+	for _, lang := range []string{"en", "mul"} {
+		if name := label(item, "labels", lang); !Blank(name) {
+			return name
+		}
+	}
+	return trim(typed)
 }
 
 // most directors put in creators
@@ -112,11 +141,19 @@ func WikidataKind(item Row) string {
 	return ""
 }
 
-// wikidataYear is the first year it came out anywhere, 0 if unknown.
-// Dates less precise than a year are left out.
+// wikidataYear is the first year it came out anywhere, 0 if unknown:
+// by the publication dates (P577), else, as most series have only that,
+// the start (P580). Dates less precise than a year are left out.
 func wikidataYear(item Row) int {
+	if year := earliestYear(item, "P577"); year > 0 {
+		return year
+	}
+	return earliestYear(item, "P580")
+}
+
+func earliestYear(item Row, property string) int {
 	year := 0
-	for _, v := range values(item, "P577") {
+	for _, v := range values(item, property) {
 		m, _ := v.(map[string]any)
 		t, _ := m["time"].(string)
 		precision, _ := integer(m["precision"])
@@ -175,7 +212,7 @@ func isKana(s string) bool {
 }
 
 // WorkFromWikidata makes the fields of a work from an item: the Japanese
-// label as the title, or the title typed if there's none; the title in
+// label as the title, or if there's none another name (see otherTitle); the title in
 // its own language as the original title, if that isn't the title; the year it first came out; up to three
 // directors, by names (Q-id to labels in ja and en, as wbgetentities
 // gives them); a reading only when the item has one, or when the title is
@@ -191,10 +228,7 @@ func WorkFromWikidata(item Row, names map[string]any, typed string) Row {
 	title := label(item, "labels", "ja")
 	japanese := !Blank(title)
 	if !japanese {
-		title = trim(typed)
-	}
-	if Blank(title) {
-		title = label(item, "labels", "en")
+		title = otherTitle(item, typed)
 	}
 	work["title"] = title
 
@@ -210,7 +244,7 @@ func WorkFromWikidata(item Row, names map[string]any, typed string) Row {
 		}
 	}
 	if len(titles) == 0 && !japanese {
-		titles = append(titles, label(item, "labels", "en"))
+		titles = append(titles, label(item, "labels", "en"), label(item, "labels", "mul"))
 	}
 	original := ""
 	for _, s := range titles {
@@ -247,9 +281,11 @@ func WorkFromWikidata(item Row, names map[string]any, typed string) Row {
 	var creators []string
 	for _, v := range values(item, "P57") {
 		labels, _ := names[entityID(v)].(map[string]any)
-		name := label(Row{"labels": labels}, "labels", "ja")
-		if Blank(name) {
-			name = label(Row{"labels": labels}, "labels", "en")
+		name := ""
+		for _, lang := range wikidataLanguages {
+			if name = label(Row{"labels": labels}, "labels", lang); !Blank(name) {
+				break
+			}
 		}
 		if !Blank(name) && len(creators) < wikidataCreators {
 			creators = append(creators, name)
@@ -278,11 +314,11 @@ func WorkFromWikidata(item Row, names map[string]any, typed string) Row {
 
 // WikidataNames are the names of an item a work in the diary may have as
 // its title, reading or original title: the labels and aliases in Japanese,
-// then in English, each once
+// then in English, then those for all languages (mul), each once
 func WikidataNames(item Row) []string {
 	var names []string
 	seen := map[string]bool{}
-	for _, lang := range []string{"ja", "en"} {
+	for _, lang := range wikidataLanguages {
 		for _, name := range append([]string{label(item, "labels", lang)}, aliases(item, lang)...) {
 			if !Blank(name) && !seen[name] {
 				seen[name] = true
@@ -314,7 +350,7 @@ func RankWikidata(typed string, items []Row) []string {
 		}
 		seen[id] = true
 		tier := 2
-		for _, lang := range []string{"ja", "en"} {
+		for _, lang := range wikidataLanguages {
 			for _, name := range append([]string{label(item, "labels", lang)}, aliases(item, lang)...) {
 				folded := Fold(name)
 				switch {

@@ -26,6 +26,7 @@ type wikidataCases struct {
 		Typed  string `json:"typed"`
 		Expect Row    `json:"expect"`
 	} `json:"works"`
+	Kinds   map[string]string `json:"kinds"`
 	NamesOf []struct {
 		Name   string   `json:"name"`
 		Item   string   `json:"item"`
@@ -93,5 +94,11 @@ func TestWikidataNames(t *testing.T) {
 		if got := WikidataNames(c.Items[n.Item]); !reflect.DeepEqual(got, n.Expect) {
 			t.Errorf("%s: got %v, want %v", n.Name, got, n.Expect)
 		}
+	}
+}
+
+func TestWikidataKinds(t *testing.T) {
+	if c := loadWikidata(t); !reflect.DeepEqual(WikidataKinds, c.Kinds) {
+		t.Errorf("got %v, want %v", WikidataKinds, c.Kinds)
 	}
 }

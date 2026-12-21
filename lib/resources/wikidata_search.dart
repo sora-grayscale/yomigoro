@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HttpDate;
 
 import 'package:http/http.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
@@ -19,16 +20,19 @@ class WikidataWork {
 
 /// Looks up works on Wikidata by a title typed. Only the title is sent.
 ///
-/// Two requests: the full text search of wikidata.org, limited to items of
-/// the classes in [wikidataKinds], for up to ten items; then one SPARQL
+/// Two or three requests: the full text search of wikidata.org, limited to
+/// items of the classes in [wikidataKinds], for up to ten items; when that
+/// finds less than three, the search of names by their start too, as the
+/// full text search finds only whole words (インセプ finds nothing, where
+/// インセプション is found by its start); then one SPARQL
 /// query for what the diary takes of them, a few kilobytes, where
 /// wbgetentities would send every claim, hundreds of kilobytes for famous
 /// films. The rows come back in the shape of wbgetentities, which the
 /// rules in diary_wikidata.dart (and core/diary in Go) read.
 ///
-/// One search at a time: a new one aborts the one before. Failures give
-/// no works, as the diary is kept the same without them. After 429 or 503
-/// nothing is asked for a while, as Wikimedia asks of clients.
+/// One search at a time: a new one aborts the one before. After 429 or a
+/// server error nothing is asked for a while, as Wikimedia asks of
+/// clients.
 class WikidataSearch {
   WikidataSearch({Client? client, DateTime Function()? clock})
       : _client = client,
@@ -38,6 +42,7 @@ class WikidataSearch {
       'Yomigoro (https://github.com/sora-grayscale/yomigoro)';
   static const _timeout = Duration(seconds: 5);
   static const _found = 10;
+  static const _longest = 100;
 
   final Client? _client;
   Client? _owned;
@@ -61,16 +66,17 @@ class WikidataSearch {
   }
 
   /// Works of the title [typed], the best first, as new works without an
-  /// id: up to three, or five when the fourth and fifth are of this very
-  /// title too. Empty when the title is too short, the search failed or
-  /// was cancelled.
-  Future<List<WikidataWork>> search(String typed) async {
+  /// id: up to three, or five when the fourth and fifth have a name that is
+  /// the title typed. Empty when none is found or the title is too short;
+  /// null when Wikidata couldn't be asked: no network, an error, a pause
+  /// after one, or a newer search.
+  Future<List<WikidataWork>?> search(String typed) async {
     final key = diaryFold(typed);
     if (key.runes.length < 2) return const [];
     var found = _cache.remove(key);
     if (found == null) {
       found = await _search(typed);
-      if (found == null) return const [];
+      if (found == null) return null;
     }
     _cache[key] = found;
     if (_cache.length > 50) _cache.remove(_cache.keys.first);
@@ -80,9 +86,10 @@ class WikidataSearch {
       final item = found.items.firstWhere((item) => item['id'] == id);
       final work = workFromWikidata(item, found.names, typed);
       if (work == null) continue;
-      final exact = diaryFold(work['title']) == key;
+      final names = wikidataNames(item);
+      final exact = names.any((name) => diaryFold(name) == key);
       if (works.length >= 3 && !exact || works.length >= 5) break;
-      works.add(WikidataWork(work, wikidataNames(item)));
+      works.add(WikidataWork(work, names));
     }
     return works;
   }
@@ -92,9 +99,11 @@ class WikidataSearch {
     if (until != null && _now().isBefore(until)) return null;
     cancel();
     final abort = _abort = Completer<void>();
-    // only words: no search syntax such as -, " or intitle:
-    final words = typed.replaceAll(_notWord, ' ').trim();
-    if (words.isEmpty) return null;
+    // only words, in lowercase: no search syntax such as -, ", intitle:,
+    // AND or OR; and not a whole page pasted
+    var words = typed.replaceAll(_notWord, ' ').trim().toLowerCase();
+    if (words.isEmpty) return const _Found([], {});
+    if (words.length > _longest) words = words.substring(0, _longest);
     final kinds = [for (final kind in wikidataKinds.keys) 'P31=$kind'];
     final search = await _get(
       Uri.https('www.wikidata.org', '/w/api.php', {
@@ -120,7 +129,29 @@ class WikidataSearch {
       final title = hit is Map ? hit['title'] : null;
       if (title is String && _itemId.hasMatch(title)) ids.add(title);
     }
-    if (ids.isEmpty) return _Found(const [], const {});
+    if (ids.length < 3) {
+      final names = await _get(
+        Uri.https('www.wikidata.org', '/w/api.php', {
+          'action': 'wbsearchentities',
+          'search': words,
+          'language': 'ja',
+          'uselang': 'ja',
+          'type': 'item',
+          'limit': '$_found',
+          'format': 'json',
+        }),
+        abort,
+      );
+      if (names == null) return null;
+      final hits = names['search'];
+      for (final hit in hits is List ? hits : const []) {
+        final id = hit is Map ? hit['id'] : null;
+        if (id is String && _itemId.hasMatch(id) && !ids.contains(id)) {
+          ids.add(id);
+        }
+      }
+    }
+    if (ids.isEmpty) return const _Found([], {});
 
     final details = await _get(
       Uri.https('query.wikidata.org', '/sparql', {
@@ -151,7 +182,7 @@ class WikidataSearch {
         throw TimeoutException('Wikidata timed out');
       });
       if (abort.isCompleted) return null;
-      if (response.statusCode == 429 || response.statusCode == 503) {
+      if (response.statusCode == 429 || response.statusCode >= 500) {
         _pause(response.headers['retry-after']);
         return null;
       }
@@ -165,20 +196,35 @@ class WikidataSearch {
     }
   }
 
+  /// Nothing is asked for as long as Retry-After says, in seconds or as a
+  /// date, from ten seconds to ten minutes
   void _pause(String? retryAfter) {
-    final seconds = int.tryParse(retryAfter?.trim() ?? '') ?? 0;
-    _pausedUntil = _now().add(Duration(seconds: seconds < 10 ? 10 : seconds));
+    final now = _now();
+    final text = retryAfter?.trim() ?? '';
+    var wait = Duration(seconds: int.tryParse(text) ?? 0);
+    if (int.tryParse(text) == null && text.isNotEmpty) {
+      try {
+        wait = HttpDate.parse(text).difference(now.toUtc());
+      } on FormatException {
+        // as if not said
+      }
+    }
+    const least = Duration(seconds: 10), most = Duration(minutes: 10);
+    if (wait < least) wait = least;
+    if (wait > most) wait = most;
+    _pausedUntil = now.add(wait);
   }
 
   /// The SPARQL query for what the diary takes of items [ids]: the claims
   /// read with their ranks (and the precision of dates), labels and
-  /// aliases in Japanese and English, the number of sitelinks, and the
-  /// names of directors
+  /// aliases in [wikidataLanguages], the number of sitelinks, and the
+  /// names of directors who aren't deprecated
   static String sparqlFor(List<String> ids) {
     final properties = [
-      'P31', 'P577', 'P57', 'P1476', 'P1814', //
+      'P31', 'P577', 'P580', 'P57', 'P1476', 'P1814', //
       for (final pair in wikidataIds) pair[0],
     ];
+    final languages = wikidataLanguages.map((lang) => '"$lang"').join(', ');
     return '''
 SELECT ?item ?field ?value ?precision ?rank ?of WHERE {
   VALUES ?item { ${ids.map((id) => 'wd:$id').join(' ')} }
@@ -186,18 +232,22 @@ SELECT ?item ?field ?value ?precision ?rank ?of WHERE {
     VALUES ?field { ${properties.map((p) => 'wd:$p').join(' ')} }
     ?field wikibase:claim ?claim ; wikibase:statementProperty ?ps .
     ?item ?claim ?statement . ?statement ?ps ?value ; wikibase:rank ?rank .
-    OPTIONAL { ?statement psv:P577/wikibase:timePrecision ?precision }
+    OPTIONAL {
+      ?field wikibase:statementValue ?psv .
+      ?statement ?psv/wikibase:timePrecision ?precision .
+    }
   } UNION {
-    ?item rdfs:label ?value . FILTER(LANG(?value) IN ("ja", "en"))
+    ?item rdfs:label ?value . FILTER(LANG(?value) IN ($languages))
     BIND("label" AS ?field)
   } UNION {
-    ?item skos:altLabel ?value . FILTER(LANG(?value) IN ("ja", "en"))
+    ?item skos:altLabel ?value . FILTER(LANG(?value) IN ($languages))
     BIND("alias" AS ?field)
   } UNION {
     ?item wikibase:sitelinks ?value . BIND("sitelinks" AS ?field)
   } UNION {
-    ?item wdt:P57 ?of . ?of rdfs:label ?value .
-    FILTER(LANG(?value) IN ("ja", "en"))
+    ?item p:P57 ?director . ?director ps:P57 ?of ; wikibase:rank ?rank .
+    FILTER(?rank != wikibase:DeprecatedRank)
+    ?of rdfs:label ?value . FILTER(LANG(?value) IN ($languages))
     BIND("name" AS ?field)
   }
 }''';
@@ -205,7 +255,7 @@ SELECT ?item ?field ?value ?precision ?rank ?of WHERE {
 }
 
 class _Found {
-  _Found(this.items, this.names);
+  const _Found(this.items, this.names);
 
   final List<DiaryRow> items;
   final Map<String, Object?> names;
@@ -236,8 +286,7 @@ class _Found {
                 entry.key as String:
                     (entry.value as Map).cast<String, Object?>(),
           },
-    ]..sort((a, b) =>
-        '${a['value']?['value']}'.compareTo('${b['value']?['value']}'));
+    ]..sort((a, b) => _compare(a['value']?['value'], b['value']?['value']));
 
     final items = {
       for (final id in ids)
@@ -291,12 +340,23 @@ class _Found {
     return _Found(items.values.toList(), names);
   }
 
-  /// A value of a statement as wbgetentities gives it
+  /// Items by their number (Q9 before Q10), other values as text
+  static int _compare(Object? a, Object? b) {
+    final x = int.tryParse(_id(a)?.substring(1) ?? '');
+    final y = int.tryParse(_id(b)?.substring(1) ?? '');
+    if (x != null && y != null) return x.compareTo(y);
+    return '$a'.compareTo('$b');
+  }
+
+  /// A value of a statement as wbgetentities gives it; null for no value
+  /// or an unknown one, which SPARQL gives as a blank node or a made up IRI
   static Object? _value(
       String property, String text, Map<String, Map<String, Object?>> row) {
+    final type = row['value']?['type'];
     final item = _id(text);
     if (item != null) return {'id': item};
-    if (property == 'P577') {
+    if (type != 'literal' && type != 'typed-literal') return null;
+    if (property == 'P577' || property == 'P580') {
       final precision = int.tryParse('${row['precision']?['value']}');
       if (precision == null) return null;
       return {

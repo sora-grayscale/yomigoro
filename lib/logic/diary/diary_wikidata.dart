@@ -25,6 +25,11 @@ const wikidataKinds = {
   'Q526877': 'series', // web series
   'Q117467246': 'series', // animated television series
   'Q1107': 'series', // anime
+  'Q1259759': 'series', // miniseries
+  'Q3464665': 'series', // television series season
+  'Q100269041': 'series', // anime television series season
+  'Q220898': 'series', // original video animation
+  'Q1047299': 'series', // original net animation
 };
 
 /// The keys of external_ids for properties of an item
@@ -42,6 +47,11 @@ const wikidataIds = [
   ['P9586', 'apple_tv'],
   ['P4086', 'mal'],
 ];
+
+/// The languages of labels read, in order: Japanese, English, and 'mul',
+/// the label for all languages that Wikidata moves names written alike in
+/// every language to
+const wikidataLanguages = ['ja', 'en', 'mul'];
 
 // most directors put in creators
 const _creators = 3;
@@ -109,11 +119,17 @@ String wikidataKind(DiaryRow item) {
 
 final _yearPattern = RegExp(r'^\+(\d+)-');
 
-/// The first year it came out anywhere, 0 if unknown. Dates less precise
-/// than a year are left out.
+/// The first year it came out anywhere, 0 if unknown: by the publication
+/// dates (P577), else, as most series have only that, the start (P580).
+/// Dates less precise than a year are left out.
 int wikidataYear(DiaryRow item) {
+  final year = _earliestYear(item, 'P577');
+  return year > 0 ? year : _earliestYear(item, 'P580');
+}
+
+int _earliestYear(DiaryRow item, String property) {
   var year = 0;
-  for (final value in _values(item, 'P577')) {
+  for (final value in _values(item, property)) {
     if (value is! Map) continue;
     final time = value['time'];
     final precision = value['precision'];
@@ -157,7 +173,7 @@ bool _isKana(String text) {
 }
 
 /// The fields of a work from an item: the Japanese label as the title, or
-/// the title typed if there's none; the title in its own language as the
+/// if there's none another name (see [_otherTitle]); the title in its own language as the
 /// original title, if that isn't the title; the year it first came out;
 /// up to three directors, by [names] (Q-id to labels in ja and en, as
 /// wbgetentities gives them); a reading only when the item has one, or
@@ -172,8 +188,7 @@ DiaryRow? workFromWikidata(
   final work = <String, Object?>{'kind': kind};
   var title = _label(item['labels'], 'ja');
   final japanese = !diaryBlank(title);
-  if (!japanese) title = typed.trim();
-  if (diaryBlank(title)) title = _label(item['labels'], 'en');
+  if (!japanese) title = _otherTitle(item, typed);
   work['title'] = title;
 
   // The original title is a title of the work (P1476) unless one of them
@@ -185,7 +200,10 @@ DiaryRow? workFromWikidata(
       if (value is Map && value['text'] is String && !diaryBlank(value['text']))
         value['text'] as String,
   ];
-  if (titles.isEmpty && !japanese) titles.add(_label(item['labels'], 'en'));
+  if (titles.isEmpty && !japanese) {
+    titles
+        .addAll([_label(item['labels'], 'en'), _label(item['labels'], 'mul')]);
+  }
   var original = '';
   for (final text in titles) {
     if (diaryFold(text) == diaryFold(title)) {
@@ -215,8 +233,11 @@ DiaryRow? workFromWikidata(
   final creators = <String>[];
   for (final value in _values(item, 'P57')) {
     final labels = names[_entityId(value)];
-    var name = _label(labels, 'ja');
-    if (diaryBlank(name)) name = _label(labels, 'en');
+    var name = '';
+    for (final lang in wikidataLanguages) {
+      name = _label(labels, lang);
+      if (!diaryBlank(name)) break;
+    }
     if (!diaryBlank(name) && creators.length < _creators) creators.add(name);
   }
   if (creators.isNotEmpty) work['creators'] = creators.join('、');
@@ -236,10 +257,10 @@ DiaryRow? workFromWikidata(
 
 /// The names of an item a work in the diary may have as its title,
 /// reading or original title: the labels and aliases in Japanese, then in
-/// English, each once
+/// English, then those for all languages (mul), each once
 List<String> wikidataNames(DiaryRow item) {
   final names = <String>[];
-  for (final lang in const ['ja', 'en']) {
+  for (final lang in wikidataLanguages) {
     for (final name in [
       _label(item['labels'], lang),
       ..._aliases(item, lang)
@@ -248,6 +269,22 @@ List<String> wikidataNames(DiaryRow item) {
     }
   }
   return names;
+}
+
+/// The title of an item without a Japanese label: its name that is the
+/// title typed, as it is written there; else its English label, or the one
+/// for all languages; else the title typed. A title only begun isn't taken
+/// for the title.
+String _otherTitle(DiaryRow item, String typed) {
+  final query = diaryFold(typed);
+  for (final name in wikidataNames(item)) {
+    if (query.isNotEmpty && diaryFold(name) == query) return name;
+  }
+  for (final lang in const ['en', 'mul']) {
+    final name = _label(item['labels'], lang);
+    if (!diaryBlank(name)) return name;
+  }
+  return typed.trim();
 }
 
 class _Ranked {
@@ -273,7 +310,7 @@ List<String> rankWikidata(String typed, List<DiaryRow> items) {
     if (wikidataKind(item).isEmpty) continue;
     seen.add(id);
     var tier = 2;
-    for (final lang in const ['ja', 'en']) {
+    for (final lang in wikidataLanguages) {
       for (final name in [
         _label(item['labels'], lang),
         ..._aliases(item, lang)
