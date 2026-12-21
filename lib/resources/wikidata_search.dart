@@ -9,11 +9,8 @@ import 'package:openreads/logic/diary/diary_wikidata.dart';
 
 /// A work found on Wikidata: the fields of a new work, and the names of
 /// the item, to tell whether the work is in the diary already
-class WikidataWork {
-  const WikidataWork(this.work, this.names);
-
-  final DiaryRow work;
-  final List<String> names;
+class WikidataWork extends DiaryFoundWork {
+  const WikidataWork(super.work, super.names);
 
   String get id => (work['external_ids'] as Map)['wikidata'] as String;
 }

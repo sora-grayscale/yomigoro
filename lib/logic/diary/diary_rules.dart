@@ -512,3 +512,78 @@ Map<String, String> diaryFoldedNotes(Iterable<DiaryRow> entries) {
   }
   return out;
 }
+
+/// A work found on Wikidata, not in the diary yet, with the names it has
+/// there
+class DiaryFoundWork {
+  const DiaryFoundWork(this.work, this.names);
+
+  final DiaryRow work;
+  final List<String> names;
+}
+
+/// A row of works found to list: [found], the index of one of them, or,
+/// when it is -1, [work], the ID of the work in the diary of the same item
+class DiaryFresh {
+  const DiaryFresh.found(this.found) : work = null;
+  const DiaryFresh.work(String this.work) : found = -1;
+
+  final int found;
+  final String? work;
+
+  Map<String, Object> toJson() =>
+      {'found': found, if (work != null) 'work': work!};
+}
+
+/// Which of [found] to list under the works of the diary [shown], in their
+/// order. One of an item a work of the diary is of (by the "wikidata" of
+/// external_ids) is that work, left out when shown or listed already. One
+/// with a name (its own, its title, original title or reading) written
+/// alike a title, reading or original title of a work shown is left out,
+/// as it may be that work.
+List<DiaryFresh> diaryFresh(Iterable<DiaryRow> works, Iterable<String> shown,
+    List<DiaryFoundWork> found) {
+  String? itemOf(DiaryRow work) {
+    final ids = work['external_ids'];
+    final item = ids is Map ? ids['wikidata'] : null;
+    return item is String && item.isNotEmpty ? item : null;
+  }
+
+  final byItem = <String, String>{};
+  final byId = <String, DiaryRow>{};
+  for (final work in works) {
+    final item = itemOf(work);
+    if (item != null) byItem.putIfAbsent(item, () => _text(work, 'id'));
+    byId[_text(work, 'id')] = work;
+  }
+  final listed = <String>{};
+  final names = <String>{};
+  for (final id in shown) {
+    listed.add(id);
+    final work = byId[id] ?? const <String, Object?>{};
+    for (final key in ['title', 'title_reading', 'original_title']) {
+      final name = diaryFold(_text(work, key));
+      if (name.isNotEmpty) names.add(name);
+    }
+  }
+  final rows = <DiaryFresh>[];
+  for (var i = 0; i < found.length; i++) {
+    final work = found[i].work;
+    final item = itemOf(work);
+    final id = item == null ? null : byItem[item];
+    if (id != null) {
+      if (listed.add(id)) rows.add(DiaryFresh.work(id));
+      continue;
+    }
+    final alike = [
+      ...found[i].names,
+      for (final key in ['title', 'title_reading', 'original_title'])
+        _text(work, key),
+    ].any((name) {
+      final folded = diaryFold(name);
+      return folded.isNotEmpty && names.contains(folded);
+    });
+    if (!alike) rows.add(DiaryFresh.found(i));
+  }
+  return rows;
+}

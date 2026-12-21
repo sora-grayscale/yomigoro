@@ -713,6 +713,7 @@
     "diary_wikidata_looking": "Looking on Wikidata",
     "diary_wikidata_failed": "Can't reach Wikidata",
     "diary_wikidata_none": "Not found on Wikidata",
+    "diary_wikidata_no_more": "Nothing else on Wikidata",
     "diary_and_others": "{} and {} more",
     "first_published": "First published",
     "ol_work_id": "Open Library work ID",

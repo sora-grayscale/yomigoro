@@ -274,3 +274,77 @@ func FoldedNotes(entries []Row) map[string]string {
 	}
 	return out
 }
+
+// FoundWork is a work found on Wikidata, not in the diary yet, with the
+// names it has there
+type FoundWork struct {
+	Work  Row      `json:"work"`
+	Names []string `json:"names"`
+}
+
+// FreshRow is a row of works found to list: Found, the index of one of
+// them, or, when Found is -1, Work, the ID of the work in the diary of
+// the same item
+type FreshRow struct {
+	Found int    `json:"found"`
+	Work  string `json:"work,omitempty"`
+}
+
+// Fresh tells which of found to list under the works of the diary shown,
+// in their order. One of an item a work of the diary is of (by the
+// "wikidata" of external_ids) is that work, left out when shown or
+// listed already. One with a name (its own, its title, original title or
+// reading) written alike a title, reading or original title of a work
+// shown is left out, as it may be that work.
+func Fresh(works []Row, shown []string, found []FoundWork) []FreshRow {
+	byItem := map[string]string{}
+	for _, w := range works {
+		ids, _ := w["external_ids"].(map[string]any)
+		if item, _ := ids["wikidata"].(string); item != "" {
+			if _, ok := byItem[item]; !ok {
+				byItem[item] = text(w, "id")
+			}
+		}
+	}
+	byID := map[string]Row{}
+	for _, w := range works {
+		byID[text(w, "id")] = w
+	}
+	listed := map[string]bool{}
+	names := map[string]bool{}
+	for _, id := range shown {
+		listed[id] = true
+		for _, key := range []string{"title", "title_reading", "original_title"} {
+			if name := Fold(text(byID[id], key)); name != "" {
+				names[name] = true
+			}
+		}
+	}
+	rows := []FreshRow{}
+	for i, f := range found {
+		ids, _ := f.Work["external_ids"].(map[string]any)
+		item, _ := ids["wikidata"].(string)
+		if id, ok := byItem[item]; ok && item != "" {
+			if !listed[id] {
+				listed[id] = true
+				rows = append(rows, FreshRow{Found: -1, Work: id})
+			}
+			continue
+		}
+		alike := false
+		all := append([]string{}, f.Names...)
+		for _, key := range []string{"title", "title_reading", "original_title"} {
+			all = append(all, text(f.Work, key))
+		}
+		for _, name := range all {
+			if names[Fold(name)] && Fold(name) != "" {
+				alike = true
+				break
+			}
+		}
+		if !alike {
+			rows = append(rows, FreshRow{Found: i})
+		}
+	}
+	return rows
+}

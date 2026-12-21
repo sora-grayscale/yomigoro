@@ -194,6 +194,77 @@ void main() {
     expect(find.text('後で'), findsOneWidget);
   });
 
+  forEachSize('a title being chosen fits', (tester, width, scale) async {
+    await pumpAt(tester, const EntrySheet(type: diaryViewing),
+        width: width, scale: scale);
+    await tester.enterText(find.byType(TextField).first, '千');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('千と千尋の神隠し'), findsOneWidget);
+    expect(find.textContaining('新しい作品として記録'), findsOneWidget);
+  });
+
+  // Wikidata answering after a pause, or out of reach
+  void lookUpWith(Future<http.Response> Function(http.Request) answer) {
+    DiaryLookup.search = WikidataSearch(client: MockClient(answer));
+    DiaryLookup.enabled.value = true;
+    DiaryLookup.isNoticed = true;
+    addTearDown(() {
+      DiaryLookup.enabled.value = false;
+      DiaryLookup.search = WikidataSearch();
+    });
+  }
+
+  Future<http.Response> found(http.Request request) async {
+    final body = request.url.host == 'query.wikidata.org'
+        ? File('test/fixtures/wikidata/sparql.json').readAsStringSync()
+        : jsonEncode({
+            'query': {
+              'search': [
+                {'title': 'Q117663112'},
+                {'title': 'Q485983'},
+              ],
+            },
+          });
+    return http.Response.bytes(utf8.encode(body), 200);
+  }
+
+  // what is on the sheet above what Wikidata gives, where it is
+  List<Offset> above(WidgetTester tester, String status) => [
+        tester.getTopLeft(find.byType(TextField).first),
+        tester.getTopLeft(find.text('千と千尋の神隠し')),
+        tester.getTopLeft(find.text('「千と」を新しい作品として記録')),
+        tester.getTopLeft(find.text(status)),
+        tester.getTopLeft(find.widgetWithText(FilledButton, '保存')),
+      ];
+
+  forEachSize('what Wikidata gives late moves nothing',
+      (tester, width, scale) async {
+    lookUpWith(found);
+    await pumpAt(tester, const EntrySheet(type: diaryViewing),
+        width: width, scale: scale);
+    await tester.enterText(find.byType(TextField).first, '千と');
+    await tester.pump(const Duration(milliseconds: 100));
+    final before = above(tester, 'Wikidataで探しています');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(find.text('PERFECT DAYS'), findsOneWidget);
+    expect(above(tester, 'Wikidataから'), before);
+  });
+
+  forEachSize('Wikidata out of reach moves nothing',
+      (tester, width, scale) async {
+    lookUpWith((_) async => throw const SocketException('offline'));
+    await pumpAt(tester, const EntrySheet(type: diaryViewing),
+        width: width, scale: scale);
+    await tester.enterText(find.byType(TextField).first, '千と');
+    await tester.pump(const Duration(milliseconds: 100));
+    final before = above(tester, 'Wikidataで探しています');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(find.text('もう一度試す'), findsOneWidget);
+    expect(above(tester, 'Wikidataにつながりません'), before);
+  });
+
   testWidgets('before typing, a work is a tap away', (tester) async {
     await pumpAt(tester, const EntrySheet(type: diaryViewing),
         width: 412, scale: 1.0);
@@ -718,8 +789,11 @@ void main() {
 
         await tester.tap(find.text('PERFECT DAYS'));
         await tester.pumpAndSettle();
-        expect(find.text('Wikidataの情報で新しく記録'), findsOneWidget);
-        expect(find.widgetWithText(TextField, '題名'), findsNothing);
+        // the title is of the work picked, what will be saved under it
+        expect(find.textContaining('Wikidataの情報で新しく記録'), findsOneWidget);
+        expect(find.textContaining('2023 · ヴィム・ヴェンダース'), findsOneWidget);
+        expect(tester.widget<TextField>(find.byType(TextField).first).readOnly,
+            isTrue);
         await tester.enterText(find.widgetWithText(TextField, '感じたこと'), '木漏れ日');
         await tester.tap(find.widgetWithText(FilledButton, '保存'));
         await settle(tester, () => Diary.current.value.works.isNotEmpty);
@@ -744,7 +818,9 @@ void main() {
         );
         await settle(tester, () => Diary.current.value.works.isNotEmpty);
         await typeTitle(tester, 'PERFECT DAYS');
-        await tester.tap(find.text('2023 · ヴィム・ヴェンダース'));
+        // found, it is the work of the diary, as the diary shows it
+        expect(find.text('2023 · ヴィム・ヴェンダース'), findsNothing);
+        await tester.tap(find.text('パーフェクト・デイズ'));
         await tester.pumpAndSettle();
         expect(find.textContaining('記録すると2回観たことに'), findsOneWidget);
         await tester.tap(find.widgetWithText(FilledButton, '保存'));
@@ -831,6 +907,7 @@ void main() {
         await pumpHome(tester);
         await typeTitle(tester, 'シュレック');
         expect(find.text('Wikidataにつながりません'), findsOneWidget);
+        expect(find.text('もう一度試す'), findsOneWidget);
         await tester.tap(find.widgetWithText(FilledButton, '保存'));
         await settle(tester, () => Diary.current.value.works.isNotEmpty);
         expect(Diary.current.value.works.single['title'], 'シュレック');
@@ -858,11 +935,61 @@ void main() {
         await open(tester);
         await pumpHome(tester);
         await typeTitle(tester, 'シュレック');
+        final searches = asked.length;
         await tester.tap(find.text('シュレック2'));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, '変更'));
+        expect(find.widgetWithText(TextField, 'シュレック2'), findsOneWidget);
+        await tester.tap(find.byTooltip('変更'));
         await tester.pumpAndSettle();
         expect(find.widgetWithText(TextField, 'シュレック'), findsOneWidget);
+        // what was found is there again, not asked for again
+        expect(find.text('シュレック2'), findsOneWidget);
+        expect(asked, hasLength(searches));
+      });
+
+      testWidgets('what comes late moves nothing above it', (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.widgetWithText(TextField, '題名'), 'しゅれっく');
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('Wikidataで探しています'), findsOneWidget);
+        final newWork = find.text('「しゅれっく」を新しい作品として記録');
+        final save = find.widgetWithText(FilledButton, '保存');
+        final status = find.text('Wikidataで探しています');
+        final before = [
+          tester.getTopLeft(newWork),
+          tester.getTopLeft(save),
+          tester.getTopLeft(status),
+        ];
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+        expect(find.text('シュレック2'), findsOneWidget);
+        expect([
+          tester.getTopLeft(newWork),
+          tester.getTopLeft(save),
+          tester.getTopLeft(find.text('Wikidataから')),
+        ], before);
+      });
+
+      testWidgets('while a title is chosen, the rest waits', (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        await typeTitle(tester, 'しゅれっく');
+        expect(find.text('昨日'), findsNothing);
+        expect(find.widgetWithText(TextField, '感じたこと'), findsNothing);
+        await tester.tap(find.text('「しゅれっく」を新しい作品として記録'));
+        await tester.pumpAndSettle();
+        expect(find.text('昨日'), findsOneWidget);
+        expect(find.text('シュレック2'), findsNothing);
+        final feeling = tester.widget<EditableText>(find.descendant(
+            of: find.widgetWithText(TextField, '感じたこと'),
+            matching: find.byType(EditableText)));
+        expect(feeling.focusNode.hasFocus, isTrue);
+        // back to the title, the list again
+        await tester.tap(find.widgetWithText(TextField, 'しゅれっく'));
+        await tester.pumpAndSettle();
         expect(find.text('シュレック2'), findsOneWidget);
       });
 
