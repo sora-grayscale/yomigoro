@@ -4,6 +4,8 @@ import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/database/database_provider.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/book_memo.dart';
+import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_store.dart';
 import 'package:openreads/model/reading_log_entry.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -393,9 +395,11 @@ class DatabaseController {
     List<Book> books, {
     List<ReadingLogEntry> log = const [],
     List<BookMemo> memos = const [],
+    DiaryFile? diary,
   }) async {
     final db = await dbClient.db;
     return db.transaction((txn) async {
+      if (diary != null) await DiaryStore.replaceIn(txn, diary);
       await txn.delete("booksTable");
       await txn.delete("reading_log");
       await txn.delete("book_memo");

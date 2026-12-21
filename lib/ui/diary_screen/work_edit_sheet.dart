@@ -1,0 +1,202 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:openreads/generated/locale_keys.g.dart';
+import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_text.dart';
+import 'package:openreads/ui/diary_screen/entry_sheet.dart';
+
+/// Opens the sheet to edit the title and other details of a work
+Future<void> showWorkEditSheet(BuildContext context, DiaryRow work) {
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    // a swipe down would close it past the question whether to discard
+    isDismissible: false,
+    enableDrag: false,
+    builder: (_) => _WorkEditSheet(work: work),
+  );
+}
+
+class _WorkEditSheet extends StatefulWidget {
+  const _WorkEditSheet({required this.work});
+
+  final DiaryRow work;
+
+  @override
+  State<_WorkEditSheet> createState() => _WorkEditSheetState();
+}
+
+class _WorkEditSheetState extends State<_WorkEditSheet> {
+  late final _fields = {
+    for (final key in [
+      'title',
+      'title_reading',
+      'original_title',
+      'year',
+      'creators',
+    ])
+      key: TextEditingController(
+          text: widget.work[key] == null ? '' : '${widget.work[key]}'),
+  };
+  late final Map<String, String> _open;
+  String? _error;
+  bool _saving = false;
+
+  bool get _changed =>
+      _fields.entries.any((field) => field.value.text != _open[field.key]);
+
+  @override
+  void initState() {
+    super.initState();
+    _open = {
+      for (final field in _fields.entries) field.key: field.value.text,
+    };
+    for (final controller in _fields.values) {
+      controller.addListener(_rebuild);
+    }
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
+  }
+
+  Future<bool> _confirmDiscard() async {
+    if (!_changed) return true;
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            content: Text(LocaleKeys.discard_changes.tr()),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(LocaleKeys.cancel.tr()),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(LocaleKeys.discard.tr()),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _fields.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final year = diaryYear(_fields['year']!.text);
+    if (year == invalidDiaryYear) {
+      setState(() => _error = LocaleKeys.diary_invalid_year.tr());
+      return;
+    }
+    // fields this version doesn't know are kept
+    final work = <String, Object?>{...widget.work, 'updated': Diary.now()};
+    _fields.forEach((key, controller) {
+      final text = controller.text.trim();
+      if (key == 'year') {
+        work.remove(key);
+        if (year != null) work[key] = year;
+      } else if (text.isEmpty) {
+        work.remove(key);
+      } else {
+        work[key] = text;
+      }
+    });
+    setState(() => _saving = true);
+    try {
+      await Diary.save(work: work);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = diaryErrorText(error);
+        });
+      }
+      return;
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = {
+      'title': LocaleKeys.diary_title.tr(),
+      'title_reading': LocaleKeys.diary_title_reading.tr(),
+      'original_title': LocaleKeys.diary_original_title.tr(),
+      'year': LocaleKeys.diary_year.tr(),
+      'creators': LocaleKeys.diary_creators.tr(),
+    };
+    return PopScope(
+      canPop: !_changed && !_saving,
+      onPopInvokedWithResult: (didPop, _) async {
+        // a save under way closes the sheet itself
+        if (didPop || _saving) return;
+        if (await _confirmDiscard() && context.mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: Padding(
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(LocaleKeys.diary_edit_work.tr(),
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 16),
+              for (final entry in _fields.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: TextField(
+                    controller: entry.value,
+                    keyboardType:
+                        entry.key == 'year' ? TextInputType.number : null,
+                    decoration: InputDecoration(
+                      labelText: labels[entry.key],
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              if (_error != null)
+                Text(_error!,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error)),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: _saving
+                        ? null
+                        : () async {
+                            if (await _confirmDiscard() && context.mounted) {
+                              Navigator.of(context).pop();
+                            }
+                          },
+                    child: Text(LocaleKeys.cancel.tr()),
+                  ),
+                  FilledButton(
+                    onPressed: _saving ? null : _save,
+                    child: Text(LocaleKeys.save.tr()),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

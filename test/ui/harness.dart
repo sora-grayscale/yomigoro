@@ -19,6 +19,7 @@ import 'package:openreads/logic/bloc/sort_bloc/sort_for_later_books_bloc.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_in_progress_books_bloc.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_unfinished_books_bloc.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
+import 'package:openreads/logic/diary/diary_lookup.dart';
 import 'package:openreads/main.dart';
 
 /// Layout tests of screens: real Japanese strings, the app's themes, and
@@ -56,6 +57,8 @@ Future<void> setUpUi() async {
   await initializeDateFormatting();
   dateFormat = DateFormat.yMMMMd('ja');
   HydratedBloc.storage = MemoryStorage();
+  // nothing is looked up on Wikidata unless a test asks for it
+  DiaryLookup.enabled.value = false;
   appDocumentsDirectory = Directory.systemTemp.createTempSync('openreads-ui');
   final json =
       jsonDecode(File('assets/translations/ja-JP.json').readAsStringSync())
@@ -66,7 +69,13 @@ Future<void> setUpUi() async {
   );
 }
 
-Widget testApp(Widget child, {ThemeData? theme}) => MultiBlocProvider(
+Widget testApp(
+  Widget child, {
+  ThemeData? theme,
+  GlobalKey<ScaffoldMessengerState>? messenger,
+  Widget? fab,
+}) =>
+    MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => DisplayCubit()),
         BlocProvider(create: (_) => RatingTypeBloc()),
@@ -76,12 +85,13 @@ Widget testApp(Widget child, {ThemeData? theme}) => MultiBlocProvider(
         BlocProvider(create: (_) => SortUnfinishedBooksBloc()),
       ],
       child: MaterialApp(
+        scaffoldMessengerKey: messenger,
         debugShowCheckedModeBanner: false,
         locale: ja,
         supportedLocales: const [ja],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: theme ?? themes['light'],
-        home: Scaffold(body: child),
+        home: Scaffold(body: child, floatingActionButton: fab),
       ),
     );
 
@@ -93,6 +103,8 @@ Future<void> pumpAt(
   required double scale,
   double height = 800,
   ThemeData? theme,
+  GlobalKey<ScaffoldMessengerState>? messenger,
+  Widget? fab,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, height);
@@ -105,7 +117,8 @@ Future<void> pumpAt(
   final previous = FlutterError.onError;
   FlutterError.onError = errors.add;
   try {
-    await tester.pumpWidget(testApp(child, theme: theme));
+    await tester.pumpWidget(
+        testApp(child, theme: theme, messenger: messenger, fab: fab));
     // spinners never settle
     await tester.pump(const Duration(milliseconds: 500));
   } finally {

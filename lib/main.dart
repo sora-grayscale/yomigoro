@@ -12,6 +12,7 @@ import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:xdg_directories/xdg_directories.dart';
+import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/ja/book_memos.dart';
 import 'package:openreads/logic/ja/new_volumes_checker.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
@@ -92,6 +93,7 @@ void main() async {
   // the reading calendar's log and the books to add later, not waited for
   ReadingLog.load();
   BookMemos.load();
+  Diary.load();
   ScanInbox.load();
   NewVolumesChecker.instance.load();
 

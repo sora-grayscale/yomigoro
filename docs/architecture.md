@@ -38,6 +38,15 @@ flutter test --dart-define=WEB_V5_SAMPLE=/path/to/sample.backup test/ui/web_back
 3. 同じ実装をモバイルでも呼ぶ価値があるか、代表的な本棚で処理時間、ピークメモリ、配布サイズ、AndroidとiOSのビルド負担を測って判断する。GoやRustのネイティブ連携は未導入。
 4. モバイルのディレクトリ移動は、[上流の修正の取り込み](upstream-sync.md)とリリース手順にかかる手間を見て判断する。同期サービスを設ける場合も、端末内の保存とファイル移行は単独で使えるようにする。
 
+## 鑑賞記録の共通規則
+
+映画などの鑑賞記録は、規則を先に [core/diary](../core/diary) に置き、Dartの [diary_rules.dart](../lib/logic/diary/diary_rules.dart) と同じ [共通の例](../core/testdata/diary.json) で検証する。検証、並び順、作品の要約のほか、鑑賞の番号、作品一覧の並び、題名の候補、題名の照合も共通規則に含める。Wikidataで見つけた項目の並び替えと作品への変換も共通規則に置き、[別の例](../core/testdata/wikidata.json) で検証する。通信はクライアントが持つ。設計は [鑑賞記録の設計](media-diary.md) を参照。
+
+```sh
+go test ./core/diary
+flutter test test/logic/diary/diary_rules_test.dart test/logic/diary/diary_wikidata_test.dart
+```
+
 ## 本棚検索の共通テスト
 
 [検索例](../core/testdata/shelf_search.json)はモバイルとWebの双方で実行する。著者と書名の複数語検索、かな、全角文字、旧字体、書名優先の順序を確認する。Webの検索対象は書名・副題・著者、バックアップ内の書名と著者の読み仮名、ISBN。モバイルではさらにメモや出版社なども検索できる。外部APIへの書誌検索はこのテストの対象に含めない。

@@ -11,6 +11,8 @@ import 'package:openreads/core/helpers/incoming_cards.dart';
 import 'package:openreads/core/helpers/incoming_text.dart';
 import 'package:openreads/core/helpers/shared_book_text.dart';
 import 'package:openreads/main.dart';
+import 'package:openreads/ui/diary_screen/diary_screen.dart';
+import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:openreads/ui/books_screen/widgets/filters.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/core/themes/app_theme.dart';
@@ -104,8 +106,9 @@ class _HomeScreenState extends State<HomeScreen> {
   // the pages of the navigation bar
   static const _booksPage = 0;
   static const _wantedPage = 1;
-  static const _friendsPage = 2;
-  static const _statisticsPage = 3;
+  static const _diaryPage = 2;
+  static const _friendsPage = 3;
+  static const _statisticsPage = 4;
 
   // a book added from the wanted books is wanted
   bool get _addingWanted => currentPageIndex == _wantedPage;
@@ -130,6 +133,8 @@ class _HomeScreenState extends State<HomeScreen> {
     switch (currentPageIndex) {
       case _wantedPage:
         return LocaleKeys.wanted_book.tr();
+      case _diaryPage:
+        return LocaleKeys.diary.tr();
       case _friendsPage:
         return LocaleKeys.friends.tr();
       case _statisticsPage:
@@ -428,6 +433,8 @@ class _HomeScreenState extends State<HomeScreen> {
         return null;
       case _wantedPage:
         return const WantedScreen();
+      case _diaryPage:
+        return const DiaryScreen();
       case _friendsPage:
         return const FriendsScreen();
       case _statisticsPage:
@@ -464,6 +471,14 @@ class _HomeScreenState extends State<HomeScreen> {
     SetThemeState state,
     List<int> multiSelectList,
   ) {
+    if (currentPageIndex == _diaryPage) {
+      return FloatingActionButton.extended(
+        heroTag: 'diary_record',
+        onPressed: () => showEntrySheet(context),
+        icon: const Icon(Icons.edit_rounded),
+        label: Text(LocaleKeys.diary_record.tr()),
+      );
+    }
     return currentPageIndex == _statisticsPage ||
             currentPageIndex == _friendsPage
         ? const SizedBox.shrink()

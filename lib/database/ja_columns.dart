@@ -33,6 +33,39 @@ Future<void> addJaTables(Database db) async {
       'created TEXT NOT NULL)');
   await db.execute(
       'CREATE INDEX IF NOT EXISTS book_memo_book ON book_memo (book_id)');
+
+  // the viewing diary (鑑賞記録, docs/media-diary.md): fields that have no
+  // column, e.g. of a later version, are kept as JSON in extra
+  await db.execute('CREATE TABLE IF NOT EXISTS diary_work ('
+      'id TEXT PRIMARY KEY, '
+      'kind TEXT NOT NULL, '
+      'title TEXT NOT NULL, '
+      'title_reading TEXT, '
+      'original_title TEXT, '
+      'year INTEGER, '
+      'creators TEXT, '
+      'external_ids TEXT, '
+      'created TEXT NOT NULL, '
+      'updated TEXT NOT NULL, '
+      'extra TEXT)');
+  await db.execute('CREATE TABLE IF NOT EXISTS diary_entry ('
+      'id TEXT PRIMARY KEY, '
+      'work_id TEXT NOT NULL, '
+      'type TEXT NOT NULL, '
+      // empty without a date, so that ORDER BY date DESC puts them last
+      "date TEXT NOT NULL DEFAULT '', "
+      'text TEXT, '
+      'rating INTEGER, '
+      'part TEXT, '
+      'place TEXT, '
+      'with_whom TEXT, '
+      'created TEXT NOT NULL, '
+      'updated TEXT NOT NULL, '
+      'extra TEXT)');
+  await db.execute(
+      'CREATE INDEX IF NOT EXISTS diary_entry_work ON diary_entry (work_id)');
+  await db.execute(
+      'CREATE INDEX IF NOT EXISTS diary_entry_date ON diary_entry (date)');
 }
 
 Future<void> addJaBookColumns(Database db) async {

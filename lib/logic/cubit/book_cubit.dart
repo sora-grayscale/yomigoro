@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/core/helpers/cover_fetcher.dart';
 import 'package:openreads/core/helpers/library_lookup.dart';
 
@@ -423,8 +424,10 @@ class BookCubit extends Cubit {
     List<Uint8List?> covers, {
     List<ReadingLogEntry> log = const [],
     List<BookMemo> memos = const [],
+    DiaryFile? diary,
   }) async {
-    final ids = await repository.replaceAllBooks(books, log: log, memos: memos);
+    final ids = await repository.replaceAllBooks(books,
+        log: log, memos: memos, diary: diary);
     for (var i = 0; i < ids.length; i++) {
       final cover = covers[i];
       if (cover != null) await _saveCoverToStorage(ids[i], cover);

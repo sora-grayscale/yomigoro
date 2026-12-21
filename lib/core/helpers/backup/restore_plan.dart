@@ -6,6 +6,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:openreads/core/helpers/backup/book_records.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
+import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/book_memo.dart';
 import 'package:openreads/model/reading_log_entry.dart';
@@ -17,6 +19,10 @@ class RestorePlan {
   final covers = <Uint8List?>[];
   final log = <ReadingLogEntry>[];
   final memos = <BookMemo>[];
+
+  /// The viewing diary, null for a backup without one: the diary of the app
+  /// is kept then, e.g. for a backup from before it or from Openreads
+  DiaryFile? diary;
   int missingCovers = 0;
 
   static RestorePlan read(Directory directory) {
@@ -30,6 +36,7 @@ class RestorePlan {
       records: file('books.backup').readAsStringSync(),
       readingLog: optional('reading_log.backup'),
       bookMemos: optional('book_memos.backup'),
+      diary: optional(diaryFileName),
       readCover: (id) {
         final cover = file('$id.jpg');
         return cover.existsSync() ? cover.readAsBytesSync() : null;
@@ -42,6 +49,7 @@ class RestorePlan {
     required String records,
     required String? readingLog,
     required String? bookMemos,
+    String? diary,
     required Uint8List? Function(int id) readCover,
   }) {
     final plan = RestorePlan._();
@@ -66,7 +74,6 @@ class RestorePlan {
       plan.books.add(book);
       plan.covers.add(bytes);
     }
-    if (ids.isEmpty) throw const FormatException('Empty backup');
 
     // Openreads archives can omit these files. A corrupt file must not
     // be mistaken for an empty collection.
@@ -96,6 +103,12 @@ class RestorePlan {
       if (memo == null) throw const FormatException('Invalid memo');
       plan.memos.add(memo);
     }
+    // a broken diary stops the restore, like a broken file of notes
+    if (diary != null) plan.diary = DiaryFile.parse(diary);
+    // a backup of only a diary is fine, of nothing isn't
+    if (ids.isEmpty && (plan.diary?.works.isEmpty ?? true)) {
+      throw const FormatException('Empty backup');
+    }
     return plan;
   }
 
@@ -113,6 +126,13 @@ class RestorePlan {
                       '${log.length}',
                       '${memos.length}'
                     ]),
+                    if (diary != null)
+                      LocaleKeys.restore_diary_summary.tr(args: [
+                        '${diary!.works.length}',
+                        '${diary!.entries.length}',
+                        '${Diary.current.value.works.length}',
+                        '${Diary.current.value.entries.length}',
+                      ]),
                     if (missingCovers > 0)
                       LocaleKeys.restore_missing_covers
                           .tr(args: ['$missingCovers']),
