@@ -33,6 +33,11 @@ class DatabaseProvider {
       "Books.db",
     );
 
+    return openAt(path);
+  }
+
+  /// Opens or creates the library at [path], upgrading older versions
+  Future<Database> openAt(String path) async {
     return await openDatabase(
       path,
       version: 10,
