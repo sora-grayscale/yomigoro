@@ -203,6 +203,68 @@ void main() {
     expect(find.textContaining('新しい作品として記録'), findsOneWidget);
   });
 
+  // Wikidata answering after a pause, or out of reach
+  void lookUpWith(Future<http.Response> Function(http.Request) answer) {
+    DiaryLookup.search = WikidataSearch(client: MockClient(answer));
+    DiaryLookup.enabled.value = true;
+    DiaryLookup.isNoticed = true;
+    addTearDown(() {
+      DiaryLookup.enabled.value = false;
+      DiaryLookup.search = WikidataSearch();
+    });
+  }
+
+  Future<http.Response> found(http.Request request) async {
+    final body = request.url.host == 'query.wikidata.org'
+        ? File('test/fixtures/wikidata/sparql.json').readAsStringSync()
+        : jsonEncode({
+            'query': {
+              'search': [
+                {'title': 'Q117663112'},
+                {'title': 'Q485983'},
+              ],
+            },
+          });
+    return http.Response.bytes(utf8.encode(body), 200);
+  }
+
+  // what is on the sheet above what Wikidata gives, where it is
+  List<Offset> above(WidgetTester tester, String status) => [
+        tester.getTopLeft(find.byType(TextField).first),
+        tester.getTopLeft(find.text('千と千尋の神隠し')),
+        tester.getTopLeft(find.text('「千と」を新しい作品として記録')),
+        tester.getTopLeft(find.text(status)),
+        tester.getTopLeft(find.widgetWithText(FilledButton, '保存')),
+      ];
+
+  forEachSize('what Wikidata gives late moves nothing',
+      (tester, width, scale) async {
+    lookUpWith(found);
+    await pumpAt(tester, const EntrySheet(type: diaryViewing),
+        width: width, scale: scale);
+    await tester.enterText(find.byType(TextField).first, '千と');
+    await tester.pump(const Duration(milliseconds: 100));
+    final before = above(tester, 'Wikidataで探しています');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(find.text('PERFECT DAYS'), findsOneWidget);
+    expect(above(tester, 'Wikidataから'), before);
+  });
+
+  forEachSize('Wikidata out of reach moves nothing',
+      (tester, width, scale) async {
+    lookUpWith((_) async => throw const SocketException('offline'));
+    await pumpAt(tester, const EntrySheet(type: diaryViewing),
+        width: width, scale: scale);
+    await tester.enterText(find.byType(TextField).first, '千と');
+    await tester.pump(const Duration(milliseconds: 100));
+    final before = above(tester, 'Wikidataで探しています');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(find.text('もう一度試す'), findsOneWidget);
+    expect(above(tester, 'Wikidataにつながりません'), before);
+  });
+
   testWidgets('before typing, a work is a tap away', (tester) async {
     await pumpAt(tester, const EntrySheet(type: diaryViewing),
         width: 412, scale: 1.0);

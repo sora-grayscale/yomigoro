@@ -583,49 +583,61 @@ class _EntrySheetState extends State<EntrySheet> {
                       _buildWork(work!, summary!)
                     else
                       _buildTitleField(),
-                    if (!choosing) ...[
-                      const SizedBox(height: 12),
-                      _buildDate(),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _text,
-                        focusNode: _feeling,
-                        minLines: 3,
-                        maxLines: 8,
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: InputDecoration(
-                          labelText: LocaleKeys.diary_feeling.tr(),
-                          alignLabelWithHint: true,
-                          border: const OutlineInputBorder(),
-                        ),
-                        onChanged: (_) => setState(() => _error = null),
-                      ),
-                      const SizedBox(height: 8),
-                      _buildRating(),
-                      ExpansionTile(
-                        tilePadding: EdgeInsets.zero,
-                        title: Text(LocaleKeys.diary_details.tr()),
-                        // what's filled in shows while it's closed
-                        subtitle: _detailsLine.isEmpty
-                            ? null
-                            : Text(_detailsLine,
-                                maxLines: 1, overflow: TextOverflow.ellipsis),
+                    // kept, so focus goes straight to the feeling and
+                    // くわしく stays as it was
+                    Offstage(
+                      offstage: choosing,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (work == null && found == null) ...[
-                            _field(_year, LocaleKeys.diary_year.tr(),
-                                keyboard: TextInputType.number),
-                            _field(_creators, LocaleKeys.diary_creators.tr()),
-                            _field(
-                                _reading, LocaleKeys.diary_title_reading.tr()),
-                            _field(_original,
-                                LocaleKeys.diary_original_title.tr()),
-                          ],
-                          _field(_place, LocaleKeys.diary_place.tr()),
-                          _field(_withWhom, LocaleKeys.diary_with_whom.tr()),
-                          _field(_part, LocaleKeys.diary_part.tr()),
+                          const SizedBox(height: 12),
+                          _buildDate(),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _text,
+                            focusNode: _feeling,
+                            minLines: 3,
+                            maxLines: 8,
+                            textCapitalization: TextCapitalization.sentences,
+                            decoration: InputDecoration(
+                              labelText: LocaleKeys.diary_feeling.tr(),
+                              alignLabelWithHint: true,
+                              border: const OutlineInputBorder(),
+                            ),
+                            onChanged: (_) => setState(() => _error = null),
+                          ),
+                          const SizedBox(height: 8),
+                          _buildRating(),
+                          ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            title: Text(LocaleKeys.diary_details.tr()),
+                            // what's filled in shows while it's closed
+                            subtitle: _detailsLine.isEmpty
+                                ? null
+                                : Text(_detailsLine,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis),
+                            children: [
+                              if (work == null && found == null) ...[
+                                _field(_year, LocaleKeys.diary_year.tr(),
+                                    keyboard: TextInputType.number),
+                                _field(
+                                    _creators, LocaleKeys.diary_creators.tr()),
+                                _field(_reading,
+                                    LocaleKeys.diary_title_reading.tr()),
+                                _field(_original,
+                                    LocaleKeys.diary_original_title.tr()),
+                              ],
+                              _field(_place, LocaleKeys.diary_place.tr()),
+                              _field(
+                                  _withWhom, LocaleKeys.diary_with_whom.tr()),
+                              _field(_part, LocaleKeys.diary_part.tr()),
+                            ],
+                          ),
                         ],
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),
@@ -818,13 +830,12 @@ class _EntrySheetState extends State<EntrySheet> {
   }
 
   /// On to the feeling, which shows once the title is left
-  void _toFeeling() {
-    _titleFocus.unfocus();
-    _feeling.requestFocus();
-  }
+  void _toFeeling() => _feeling.requestFocus();
 
   /// Back to the title typed, and what was found for it
   void _unpick() {
+    // the sheet is closing with it
+    if (_saving) return;
     setState(() {
       _work = null;
       _found = null;
@@ -974,9 +985,16 @@ class _EntrySheetState extends State<EntrySheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // the text stays where it is, whatever comes beside it
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: Text(text, style: style.meta)),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 12),
+                child: Text(text, style: style.meta),
+              ),
+            ),
             if (_lookUp == _LookUp.failed)
               TextButton(
                 onPressed: _lookUpAgain,
@@ -1160,7 +1178,8 @@ class _EntrySheetState extends State<EntrySheet> {
                 : null,
           ),
         ),
-        if (_explaining && DiaryLookup.enabled.value == true) _buildNotice(),
+        if (_explaining && !picked && DiaryLookup.enabled.value == true)
+          _buildNotice(),
         // before typing: one tap for a work to see or seen lately
         if (!picked && !typed && suggestions.isNotEmpty)
           SingleChildScrollView(
