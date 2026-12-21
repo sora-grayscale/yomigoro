@@ -255,7 +255,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       pages: pagesMedian,
       isbn: (isbn != null && isbn.isNotEmpty) ? isbn[0] : null,
       olWorkId: Book.parseOLWorkId(olid),
-      publicationYear: firstPublishYear,
+      originalPublicationYear: firstPublishYear,
       bookFormat: defaultBookFormat,
       readings: List<Reading>.empty(growable: true),
       tags: _newBookTags(defaultTags),
@@ -301,8 +301,9 @@ class _SearchOLScreenState extends State<SearchOLScreen>
           : (result.isbn10 != null && result.isbn10!.isNotEmpty)
               ? result.isbn10![0]
               : null,
+      olWorkId: Book.parseOLWorkId(work),
       olEditionId: Book.parseOLEditionId(result.key),
-      publicationYear: int.tryParse(result.publishDate ?? ''),
+      publicationYear: int.tryParse(result.year ?? ''),
       bookFormat: result.physicalFormat ?? defaultBookFormat,
       readings: List<Reading>.empty(growable: true),
       tags: _newBookTags(defaultTags),
