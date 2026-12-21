@@ -22,6 +22,8 @@ class DiaryScreen extends StatefulWidget {
 
 class _DiaryScreenState extends State<DiaryScreen> {
   final _filter = TextEditingController();
+  // the kind the works are of, null for all; not kept
+  String? _kind;
 
   @override
   void dispose() {
@@ -119,7 +121,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
       itemBuilder: (context, index) {
         final item = items[index];
         if (item.heading != null) {
-          return _Heading(item.heading!, count: item.count);
+          return _Heading(item.heading!,
+              count: item.count, episodes: item.episodes);
         }
         return _EntryItem(
           item: item,
@@ -153,19 +156,32 @@ class _DiaryScreenState extends State<DiaryScreen> {
         heading = _Item(heading: text, count: 0);
         items.add(heading);
       }
-      if (entry['type'] == diaryViewing) heading.count = heading.count! + 1;
+      if (entry['type'] == diaryViewing) {
+        heading.count = heading.count! + 1;
+        if (_episodic(works[entry['work_id']])) heading.episodes = true;
+      }
       items.add(_Item(
         entry: entry,
         work: works[entry['work_id']],
-        ordinal: ordinals[entry['id']],
+        // episodes aren't seeing it again
+        ordinal:
+            _episodic(works[entry['work_id']]) ? null : ordinals[entry['id']],
         notes: notesOf[entry['id']] ?? const [],
       ));
     }
     return items;
   }
 
+  static bool _episodic(DiaryRow? work) => work != null && diaryEpisodic(work);
+
   Widget _buildWorks(DiaryFile diary) {
     final typed = diaryFold(_filter.text);
+    // kinds are told only when there are works of more than one
+    final kinds = diaryKindsOf(diary.works);
+    // a kind no longer there isn't chosen again when it comes back; set
+    // while building on purpose, as nothing else shows it
+    if (kinds.length < 2 || !kinds.contains(_kind)) _kind = null;
+    final kind = _kind;
     final byId = {for (final work in diary.works) work['id']: work};
     final entriesOf = <Object?, List<DiaryRow>>{};
     for (final entry in diary.entries) {
@@ -175,6 +191,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
     var unseenHeading = false;
     for (final id in diaryWorkOrder(diary.works, diary.entries)) {
       final work = byId[id]!;
+      if (kind != null && diaryKind(work) != kind) continue;
       if (typed.isNotEmpty &&
           !['title', 'title_reading', 'original_title']
               .any((key) => diaryFold(work[key]).contains(typed))) {
@@ -188,6 +205,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
       rows.add(_WorkRow(
         work: work,
         summary: summary,
+        // which kind it is goes without saying when only that is shown
+        showKind: kinds.length > 1 && kind == null,
         onTap: () => _openWork(id),
       ));
     }
@@ -207,6 +226,16 @@ class _DiaryScreenState extends State<DiaryScreen> {
             ),
           ),
         ),
+        if (kinds.length > 1)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: DiaryKindChips(
+              all: true,
+              kinds: kinds,
+              chosen: kind,
+              onChosen: (kind) => setState(() => _kind = kind),
+            ),
+          ),
         Expanded(
           child: ListView.builder(
             padding: const EdgeInsets.only(top: 8, bottom: 96),
@@ -231,6 +260,8 @@ class _Item {
 
   final String? heading;
   int? count;
+  // whether episodes are counted, which aren't films (本)
+  bool episodes = false;
   final DiaryRow? entry;
   final DiaryRow? work;
   final int? ordinal;
@@ -238,10 +269,11 @@ class _Item {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading(this.text, {this.count});
+  const _Heading(this.text, {this.count, this.episodes = false});
 
   final String text;
   final int? count;
+  final bool episodes;
 
   @override
   Widget build(BuildContext context) {
@@ -254,7 +286,11 @@ class _Heading extends StatelessWidget {
         children: [
           Text(text, style: style.heading),
           if (count != null && count! > 0)
-            Text(LocaleKeys.diary_month_count.tr(args: ['$count']),
+            Text(
+                (episodes
+                        ? LocaleKeys.diary_count
+                        : LocaleKeys.diary_month_count)
+                    .tr(args: ['$count']),
                 style: style.meta),
         ],
       ),
@@ -417,28 +453,33 @@ class _FoldedNote extends StatelessWidget {
   }
 }
 
-/// A work of the list: its title, year and creators, its rating and how
-/// often it was seen
+/// A work of the list: its kind when told, title, year and creators, its
+/// rating and how often it was seen
 class _WorkRow extends StatelessWidget {
   const _WorkRow({
     required this.work,
     required this.summary,
+    required this.showKind,
     required this.onTap,
   });
 
   final DiaryRow work;
   final DiarySummary summary;
+  final bool showKind;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final style = DiaryText(context);
-    final line = diaryWorkLine(work);
+    final line = diaryWorkLine(work, kind: showKind);
     final locale = Localizations.localeOf(context).toString();
     final last = summary.lastDate;
     final trailing = [
       if (summary.rating != null) diaryRatingText(summary.rating!),
-      if (summary.times > 1)
+      // episodes aren't seeing it again
+      if (diaryEpisodic(work) && summary.times > 0)
+        LocaleKeys.diary_count.tr(args: ['${summary.times}'])
+      else if (summary.times > 1)
         LocaleKeys.diary_times.tr(args: ['${summary.times}']),
     ].join(' · ');
     // the list is in the order of these

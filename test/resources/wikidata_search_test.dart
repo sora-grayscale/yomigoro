@@ -219,7 +219,7 @@ void main() {
     final works =
         await WikidataSearch(client: server.client).search('逃げるは恥だが役に立つ');
     expect(works!.single.work, {
-      'kind': 'series',
+      'kind': 'drama',
       'title': '逃げるは恥だが役に立つ',
       'year': 2016,
       'external_ids': {'wikidata': 'Q109300544'},

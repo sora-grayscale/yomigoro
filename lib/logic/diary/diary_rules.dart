@@ -19,6 +19,40 @@ const diaryFileName = 'diary.backup';
 /// Version of the diary file this app reads and writes
 const diaryVersion = 1;
 
+/// The kinds of works, in the order they are shown and offered: 映画 (films,
+/// animated ones too), ドラマ (series that aren't animation), アニメ
+/// (animated series, OVA and ONA) and そのほか (stage, live and the rest)
+const diaryMovie = 'movie';
+const diaryDrama = 'drama';
+const diaryAnime = 'anime';
+const diaryOther = 'other';
+const diaryKinds = [diaryMovie, diaryDrama, diaryAnime, diaryOther];
+
+// "series", which v2.13.0-ja.39 gave works found on Wikidata that aren't
+// films, before kinds were told apart
+const diaryOldSeries = 'series';
+
+/// The kind a work is shown as. Kinds of [diaryKinds] are as they are;
+/// "series" is an anime when the work has a MyAnimeList ID, else a drama;
+/// any other value, such as one of a later version, is shown as other. The
+/// value stored isn't changed by this.
+String diaryKind(DiaryRow work) {
+  final kind = _text(work, 'kind').trim();
+  if (diaryKinds.contains(kind)) return kind;
+  if (kind == diaryOldSeries) {
+    final ids = work['external_ids'];
+    return ids is Map && !diaryBlank(ids['mal']) ? diaryAnime : diaryDrama;
+  }
+  return diaryOther;
+}
+
+/// Whether a work is watched by episodes, so that entries of it aren't
+/// counted as seeing it again: dramas and anime
+bool diaryEpisodic(DiaryRow work) {
+  final kind = diaryKind(work);
+  return kind == diaryDrama || kind == diaryAnime;
+}
+
 /// Entry types this version knows. Other types are kept, and are neither
 /// viewings nor notes.
 const diaryViewing = 'viewing';

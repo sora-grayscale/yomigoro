@@ -4,6 +4,7 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
+import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 
 /// Opens the sheet to edit the title and other details of a work
@@ -41,10 +42,13 @@ class _WorkEditSheetState extends State<_WorkEditSheet> {
           text: widget.work[key] == null ? '' : '${widget.work[key]}'),
   };
   late final Map<String, String> _open;
+  late String _kind = diaryKind(widget.work);
+  late final String _openKind = _kind;
   String? _error;
   bool _saving = false;
 
   bool get _changed =>
+      _kind != _openKind ||
       _fields.entries.any((field) => field.value.text != _open[field.key]);
 
   @override
@@ -99,6 +103,11 @@ class _WorkEditSheetState extends State<_WorkEditSheet> {
     }
     // fields this version doesn't know are kept
     final work = <String, Object?>{...widget.work, 'updated': Diary.now()};
+    // "series" of v2.13.0-ja.39 becomes the kind it is shown as; a kind of
+    // a later version stays unless another is chosen
+    if (_kind != _openKind || widget.work['kind'] == diaryOldSeries) {
+      work['kind'] = _kind;
+    }
     _fields.forEach((key, controller) {
       final text = controller.text.trim();
       if (key == 'year') {
@@ -154,6 +163,11 @@ class _WorkEditSheetState extends State<_WorkEditSheet> {
             children: [
               Text(LocaleKeys.diary_edit_work.tr(),
                   style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 16),
+              DiaryKindChips(
+                chosen: _kind,
+                onChosen: (kind) => setState(() => _kind = kind!),
+              ),
               const SizedBox(height: 16),
               for (final entry in _fields.entries)
                 Padding(

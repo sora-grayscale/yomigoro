@@ -95,6 +95,9 @@ class _EntrySheetState extends State<EntrySheet> {
   late String _date = widget.entry == null ? Diary.today() : _old('date');
   late int? _rating = widget.entry?['rating'] as int?;
   late DiaryRow? _work = widget.work;
+  // the kind of a new work typed: that of the work made last, else a movie
+  late String _kind = _lastKind();
+  late final String _openKind = _kind;
   // a work found on Wikidata and picked, made when saved
   WikidataWork? _found;
   // works found on Wikidata for the title typed
@@ -131,9 +134,39 @@ class _EntrySheetState extends State<EntrySheet> {
 
   bool get _isNote => widget.type == diaryNote;
 
+  /// The kind of the work made last, of the larger ID when made at once;
+  /// a movie when there is none, or its kind is of a later version
+  static String _lastKind() {
+    DiaryRow? last;
+    DateTime? lastTime;
+    for (final work in Diary.current.value.works) {
+      final created = DateTime.tryParse('${work['created']}');
+      if (created == null) continue;
+      if (lastTime == null ||
+          created.isAfter(lastTime) ||
+          created.isAtSameMomentAs(lastTime) &&
+              '${work['id']}'.compareTo('${last!['id']}') > 0) {
+        last = work;
+        lastTime = created;
+      }
+    }
+    if (last == null) return diaryMovie;
+    final kind = diaryKind(last);
+    final stored = last['kind'];
+    final known = stored is String &&
+        (diaryKinds.contains(stored.trim()) || stored.trim() == diaryOldSeries);
+    return known ? kind : diaryMovie;
+  }
+
+  /// Whether kinds are told: when the diary has works of more than one
+  static bool get _kindsTold =>
+      diaryKindsOf(Diary.current.value.works).length > 1;
+
   // a field focused or a selection moved is no change
   bool get _changed {
     if (_date != _openDate || _rating != _openRating) return true;
+    // the kind is of a new work only
+    if (_kind != _openKind && _work == null && _found == null) return true;
     if (_work != widget.work || _found != null) return true;
     final controllers = _controllers;
     for (var i = 0; i < controllers.length; i++) {
@@ -216,36 +249,54 @@ class _EntrySheetState extends State<EntrySheet> {
   }
 
   /// Which of [same] to log under: one of them, [_asNew] for a new work,
-  /// null when the user went back to the sheet
-  Future<Object?> _askSameWork(String title, List<DiaryRow> same) {
+  /// null when the user went back to the sheet. A new work typed is of the
+  /// kind chosen here, as the chips under the title weren't shown.
+  Future<Object?> _askSameWork(String title, List<DiaryRow> same,
+      {required bool typed}) {
+    var kind = _kind;
     return showDialog<Object>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(LocaleKeys.diary_same_title.tr(args: [title.trim()])),
-              const SizedBox(height: 8),
-              for (final work in same)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(work['title'] as String),
-                  subtitle:
-                      _workLine(work).isEmpty ? null : Text(_workLine(work)),
-                  onTap: () => Navigator.pop(context, work),
-                ),
-            ],
+      builder: (context) => StatefulBuilder(
+        builder: (context, setKind) => AlertDialog(
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(LocaleKeys.diary_same_title.tr(args: [title.trim()])),
+                const SizedBox(height: 8),
+                for (final work in same)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(work['title'] as String),
+                    subtitle:
+                        _workLine(work).isEmpty ? null : Text(_workLine(work)),
+                    onTap: () => Navigator.pop(context, work),
+                  ),
+                if (typed) ...[
+                  const SizedBox(height: 16),
+                  Text(LocaleKeys.diary_new_work_kind.tr(),
+                      style: DiaryText(context).meta),
+                  const SizedBox(height: 4),
+                  DiaryKindChips(
+                    chosen: kind,
+                    onChosen: (chosen) => setKind(() => kind = chosen!),
+                  ),
+                ],
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                _kind = kind;
+                Navigator.pop(context, _asNew);
+              },
+              child: Text(LocaleKeys.diary_new_title.tr()),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, _asNew),
-            child: Text(LocaleKeys.diary_new_title.tr()),
-          ),
-        ],
       ),
     );
   }
@@ -281,7 +332,7 @@ class _EntrySheetState extends State<EntrySheet> {
           ? _sameTitled(title)
           : {for (final name in _namesOf(found)) ..._sameTitled(name)}.toList();
       if (same.isNotEmpty) {
-        final choice = await _askSameWork(title, same);
+        final choice = await _askSameWork(title, same, typed: found == null);
         if (!mounted) return;
         if (choice == null) {
           setState(() => _saving = false);
@@ -323,7 +374,7 @@ class _EntrySheetState extends State<EntrySheet> {
     } else if (work == null) {
       newWork = {
         'id': Diary.newId(),
-        'kind': 'movie',
+        'kind': _kind,
         'title': _title.text.trim(),
         'created': now,
         'updated': now,
@@ -639,8 +690,9 @@ class _EntrySheetState extends State<EntrySheet> {
   Widget _buildWork(DiaryRow work, DiarySummary summary) {
     final style = DiaryText(context);
     final line = [
-      diaryWorkLine(work),
-      if (widget.entry == null && !_isNote)
+      diaryWorkLine(work, kind: _kindsTold),
+      // episodes aren't seeing it again
+      if (widget.entry == null && !_isNote && !diaryEpisodic(work))
         LocaleKeys.diary_viewing_count.tr(args: ['${summary.times + 1}']),
     ].where((text) => text.isNotEmpty).join(' · ');
     return Row(
@@ -847,8 +899,7 @@ class _EntrySheetState extends State<EntrySheet> {
     final found = picked.work;
     final style = DiaryText(context);
     final line = [
-      if (found['kind'] == 'series') LocaleKeys.diary_series.tr(),
-      diaryWorkLine(found),
+      diaryWorkLine(found, kind: diaryKind(found) != diaryMovie),
       if (found['original_title'] is String) found['original_title'] as String,
     ].where((text) => text.isNotEmpty).join(' · ');
     return Row(
@@ -978,13 +1029,14 @@ class _EntrySheetState extends State<EntrySheet> {
     );
   }
 
-  /// シリーズ · 2023 · 是枝裕和ほか2人, and the original title, which tells
-  /// works of one title apart
+  /// アニメ · 2023 · 是枝裕和ほか2人, and the original title, which tells
+  /// works of one title apart; movies aren't said to be
   String _foundLine(DiaryRow found) {
     final creators = found['creators'];
     final names = creators is String ? creators.split('、') : const <String>[];
+    final kind = diaryKind(found);
     return [
-      if (found['kind'] == 'series') LocaleKeys.diary_series.tr(),
+      if (kind != diaryMovie) diaryKindText(kind),
       if (found['year'] != null) '${found['year']}',
       if (names.length > 1)
         LocaleKeys.diary_and_others
@@ -1073,9 +1125,9 @@ class _EntrySheetState extends State<EntrySheet> {
             ),
           _buildResults(suggestions),
           // what saving does when none of them is picked
-          if (_sameTitled(_title.text).isEmpty)
+          if (_sameTitled(_title.text).isEmpty) ...[
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.only(top: 8),
               child: Row(
                 children: [
                   Icon(Icons.add_rounded,
@@ -1091,6 +1143,15 @@ class _EntrySheetState extends State<EntrySheet> {
                 ],
               ),
             ),
+            // what kind the new work is, under what makes it
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 4),
+              child: DiaryKindChips(
+                chosen: _kind,
+                onChosen: (kind) => setState(() => _kind = kind!),
+              ),
+            ),
+          ],
         ],
       ],
     );
@@ -1099,9 +1160,12 @@ class _EntrySheetState extends State<EntrySheet> {
   String _workLine(DiaryRow work) {
     final summary = Diary.summaryOf(work['id'] as String);
     return [
-      diaryWorkLine(work),
+      diaryWorkLine(work, kind: _kindsTold),
       if (summary.unseen)
         LocaleKeys.diary_unseen.tr()
+      // episodes aren't seeing it again
+      else if (diaryEpisodic(work))
+        LocaleKeys.diary_count.tr(args: ['${summary.times}'])
       else
         LocaleKeys.diary_seen_times.tr(args: ['${summary.times}']),
     ].where((text) => text.isNotEmpty).join(' · ');

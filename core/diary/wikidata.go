@@ -15,27 +15,31 @@ import (
 // WikidataKinds are the classes (P31) of the items looked for, with the
 // kind of work each is. Items of other classes, such as novels, songs or
 // people, are not works of the diary. Subclasses aren't followed, so each
-// is listed.
+// is listed. Animation isn't always in the class: an anime may be only a
+// television series, which WikidataKind looks into further.
 var WikidataKinds = map[string]string{
-	"Q11424":     "movie",  // film
-	"Q24862":     "movie",  // short film
-	"Q202866":    "movie",  // animated film
-	"Q20650540":  "movie",  // anime film
-	"Q93204":     "movie",  // documentary film
-	"Q506240":    "movie",  // television film
-	"Q229390":    "movie",  // 3D film
-	"Q5398426":   "series", // television series
-	"Q63952888":  "series", // anime television series
-	"Q581714":    "series", // animated series
-	"Q526877":    "series", // web series
-	"Q117467246": "series", // animated television series
-	"Q1107":      "series", // anime
-	"Q1259759":   "series", // miniseries
-	"Q3464665":   "series", // television series season
-	"Q100269041": "series", // anime television series season
-	"Q220898":    "series", // original video animation
-	"Q1047299":   "series", // original net animation
+	"Q11424":     KindMovie, // film
+	"Q24862":     KindMovie, // short film
+	"Q202866":    KindMovie, // animated film
+	"Q20650540":  KindMovie, // anime film
+	"Q93204":     KindMovie, // documentary film
+	"Q506240":    KindMovie, // television film
+	"Q229390":    KindMovie, // 3D film
+	"Q5398426":   KindDrama, // television series
+	"Q1259759":   KindDrama, // miniseries
+	"Q526877":    KindDrama, // web series
+	"Q3464665":   KindDrama, // television series season
+	"Q63952888":  KindAnime, // anime television series
+	"Q1107":      KindAnime, // anime
+	"Q100269041": KindAnime, // anime television series season
+	"Q220898":    KindAnime, // original video animation
+	"Q1047299":   KindAnime, // original net animation
+	"Q581714":    KindAnime, // animated series
+	"Q117467246": KindAnime, // animated television series
 }
+
+// which kind wins when an item is of classes of more than one
+var wikidataKindOrder = []string{KindMovie, KindAnime, KindDrama}
 
 // WikidataIDs are the keys of external_ids for properties of an item
 var WikidataIDs = []struct{ Property, Key string }{
@@ -131,12 +135,23 @@ func entityID(v any) string {
 	return s
 }
 
-// WikidataKind is the kind of work an item is, "" if it isn't one
+// WikidataKind is the kind of work an item is, "" if it isn't one: a
+// film, else an anime, else a drama, by all its classes, whatever their
+// order. A drama with a MyAnimeList ID (P4086) is an anime, as many anime
+// are only television series on Wikidata.
 func WikidataKind(item Row) string {
+	found := map[string]bool{}
 	for _, v := range values(item, "P31") {
-		if kind := WikidataKinds[entityID(v)]; kind != "" {
-			return kind
+		found[WikidataKinds[entityID(v)]] = true
+	}
+	for _, kind := range wikidataKindOrder {
+		if !found[kind] {
+			continue
 		}
+		if kind == KindDrama && len(values(item, "P4086")) > 0 {
+			return KindAnime
+		}
+		return kind
 	}
 	return ""
 }

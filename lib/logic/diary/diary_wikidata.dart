@@ -11,26 +11,31 @@ import 'package:openreads/logic/diary/diary_text.dart';
 /// The classes (P31) of the items looked for, with the kind of work each
 /// is. Items of other classes, such as novels, songs or people, are not
 /// works of the diary. Subclasses aren't followed, so each is listed.
+/// Animation isn't always in the class: an anime may be only a television
+/// series, which [wikidataKind] looks into further.
 const wikidataKinds = {
-  'Q11424': 'movie', // film
-  'Q24862': 'movie', // short film
-  'Q202866': 'movie', // animated film
-  'Q20650540': 'movie', // anime film
-  'Q93204': 'movie', // documentary film
-  'Q506240': 'movie', // television film
-  'Q229390': 'movie', // 3D film
-  'Q5398426': 'series', // television series
-  'Q63952888': 'series', // anime television series
-  'Q581714': 'series', // animated series
-  'Q526877': 'series', // web series
-  'Q117467246': 'series', // animated television series
-  'Q1107': 'series', // anime
-  'Q1259759': 'series', // miniseries
-  'Q3464665': 'series', // television series season
-  'Q100269041': 'series', // anime television series season
-  'Q220898': 'series', // original video animation
-  'Q1047299': 'series', // original net animation
+  'Q11424': diaryMovie, // film
+  'Q24862': diaryMovie, // short film
+  'Q202866': diaryMovie, // animated film
+  'Q20650540': diaryMovie, // anime film
+  'Q93204': diaryMovie, // documentary film
+  'Q506240': diaryMovie, // television film
+  'Q229390': diaryMovie, // 3D film
+  'Q5398426': diaryDrama, // television series
+  'Q1259759': diaryDrama, // miniseries
+  'Q526877': diaryDrama, // web series
+  'Q3464665': diaryDrama, // television series season
+  'Q63952888': diaryAnime, // anime television series
+  'Q1107': diaryAnime, // anime
+  'Q100269041': diaryAnime, // anime television series season
+  'Q220898': diaryAnime, // original video animation
+  'Q1047299': diaryAnime, // original net animation
+  'Q581714': diaryAnime, // animated series
+  'Q117467246': diaryAnime, // animated television series
 };
+
+// which kind wins when an item is of classes of more than one
+const _kindOrder = [diaryMovie, diaryAnime, diaryDrama];
 
 /// The keys of external_ids for properties of an item
 const wikidataIds = [
@@ -108,11 +113,20 @@ String _entityId(Object? value) {
   return id is String ? id : '';
 }
 
-/// The kind of work an item is, '' if it isn't one
+/// The kind of work an item is, '' if it isn't one: a film, else an anime,
+/// else a drama, by all its classes, whatever their order. A drama with a
+/// MyAnimeList ID (P4086) is an anime, as many anime are only television
+/// series on Wikidata.
 String wikidataKind(DiaryRow item) {
-  for (final value in _values(item, 'P31')) {
-    final kind = wikidataKinds[_entityId(value)];
-    if (kind != null) return kind;
+  final found = {
+    for (final value in _values(item, 'P31')) wikidataKinds[_entityId(value)]
+  };
+  for (final kind in _kindOrder) {
+    if (!found.contains(kind)) continue;
+    if (kind == diaryDrama && _values(item, 'P4086').isNotEmpty) {
+      return diaryAnime;
+    }
+    return kind;
   }
   return '';
 }

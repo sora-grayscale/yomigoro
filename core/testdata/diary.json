@@ -3156,5 +3156,156 @@
       ],
       "expect": {}
     }
-  ]
+  ],
+  "kinds": {
+    "list": [
+      "movie",
+      "drama",
+      "anime",
+      "other"
+    ],
+    "works": [
+      {
+        "name": "a movie",
+        "work": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "title": "x",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "kind": "movie"
+        },
+        "kind": "movie",
+        "episodic": false
+      },
+      {
+        "name": "a drama",
+        "work": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "title": "x",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "kind": "drama"
+        },
+        "kind": "drama",
+        "episodic": true
+      },
+      {
+        "name": "an anime",
+        "work": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "title": "x",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "kind": "anime"
+        },
+        "kind": "anime",
+        "episodic": true
+      },
+      {
+        "name": "other",
+        "work": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "title": "x",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "kind": "other"
+        },
+        "kind": "other",
+        "episodic": false
+      },
+      {
+        "name": "blanks around a kind",
+        "work": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "title": "x",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "kind": " anime "
+        },
+        "kind": "anime",
+        "episodic": true
+      },
+      {
+        "name": "series of ja.39, with a MyAnimeList ID: anime",
+        "work": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "title": "x",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "kind": "series",
+          "external_ids": {
+            "mal": "1535",
+            "wikidata": "Q1"
+          }
+        },
+        "kind": "anime",
+        "episodic": true
+      },
+      {
+        "name": "series of ja.39, without one: drama",
+        "work": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "title": "x",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "kind": "series",
+          "external_ids": {
+            "wikidata": "Q1"
+          }
+        },
+        "kind": "drama",
+        "episodic": true
+      },
+      {
+        "name": "series of ja.39, a blank MyAnimeList ID: drama",
+        "work": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "title": "x",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "kind": "series",
+          "external_ids": {
+            "mal": " "
+          }
+        },
+        "kind": "drama",
+        "episodic": true
+      },
+      {
+        "name": "a kind of a later version: other",
+        "work": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "title": "x",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "kind": "stage"
+        },
+        "kind": "other",
+        "episodic": false
+      },
+      {
+        "name": "no kind: other",
+        "work": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "title": "x",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z"
+        },
+        "kind": "other",
+        "episodic": false
+      },
+      {
+        "name": "a kind that isn't text: other",
+        "work": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "title": "x",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "kind": 3
+        },
+        "kind": "other",
+        "episodic": false
+      }
+    ]
+  }
 }
