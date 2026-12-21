@@ -108,7 +108,7 @@ class _DownloadMissingCoversScreenState
 
     for (var j = 0; j < japanese.length; j += _parallelDownloads) {
       final group = japanese.skip(j).take(_parallelDownloads).toList();
-      await Future.wait(
+      final results = await Future.wait(
         group.map(
           (book) =>
               _downloadCover(book, () => bookCubit.downloadCoverByISBN(book)),
@@ -116,6 +116,8 @@ class _DownloadMissingCoversScreenState
       );
 
       if (!mounted) return;
+
+      if (results.contains(null)) allDownloaded = false;
       _addProgress(group.length, books.length);
     }
 

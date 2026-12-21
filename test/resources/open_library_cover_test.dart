@@ -112,6 +112,35 @@ void main() {
     });
   });
 
+  group('findCover', () {
+    Future<Uint8List?> find(Response Function(Uri url) answer) => runWithClient(
+          () => OpenLibraryService().findCover('9784101092058'),
+          () => MockClient((request) async => answer(request.url)),
+        );
+
+    test('is null when every source says there is no cover', () async {
+      expect(await find((_) => Response('', 404)), isNull);
+    });
+
+    test('throws when a source failed and none had the cover', () async {
+      expect(
+        find((url) => url.host == 'www.hanmoto.com'
+            ? Response('', 500)
+            : Response('', 404)),
+        throwsA(isA<ClientException>()),
+      );
+    });
+
+    test('a cover from another source is enough after a failure', () async {
+      expect(
+        await find((url) => url.host == 'www.hanmoto.com'
+            ? Response('', 500)
+            : Response.bytes(_jpeg, 200)),
+        _jpeg,
+      );
+    });
+  });
+
   test('getCoverByUrl tells a missing cover from a failed download', () async {
     Future<Uint8List?> coverWith(int status, [List<int>? body]) =>
         runWithClient(

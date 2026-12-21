@@ -102,23 +102,33 @@ class OpenLibraryService {
   }
 
   Future<Uint8List?> getCover(String isbn) async {
-    // Hanmoto has most covers of Japanese books, Open Library only some
-    if (NDLSearchService.isJapaneseISBN(isbn)) {
-      try {
-        final cover = await getCoverByUrl(
-          OpenBDService.getHanmotoCoverUrl(isbn),
-        );
-        if (cover != null) return cover;
-      } catch (e) {
-        // try Open Library
-      }
-    }
-
     try {
-      return await getCoverByUrl('$coversBaseUrl/b/isbn/$isbn-L.jpg');
+      return await findCover(isbn);
     } catch (e) {
       return null;
     }
+  }
+
+  /// The cover of a book by its ISBN, null when no one has it, throws when
+  /// no cover was found and a source couldn't be reached
+  Future<Uint8List?> findCover(String isbn) async {
+    Object? failure;
+    for (final url in [
+      // Hanmoto has most covers of Japanese books, Open Library only some
+      if (NDLSearchService.isJapaneseISBN(isbn))
+        OpenBDService.getHanmotoCoverUrl(isbn),
+      '$coversBaseUrl/b/isbn/$isbn-L.jpg',
+    ]) {
+      try {
+        final cover = await getCoverByUrl(url);
+        if (cover != null) return cover;
+      } catch (e) {
+        failure = e;
+      }
+    }
+
+    if (failure != null) throw failure;
+    return null;
   }
 
   // null when there is no cover, throws when it could not be downloaded

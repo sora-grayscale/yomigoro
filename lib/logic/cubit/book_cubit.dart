@@ -603,15 +603,15 @@ class BookCubit extends Cubit {
     _booksWithSamePublisherFetcher.sink.add(books);
   }
 
+  /// False when no one has the cover, throws when it can't be downloaded
   Future<bool> downloadCoverByISBN(Book book) async {
     if (book.isbn == null) return false;
     if (book.isbn!.isEmpty) return false;
 
-    final cover = await OpenLibraryService().getCover(book.isbn!);
+    final cover = await OpenLibraryService().findCover(book.isbn!);
     if (cover == null) return false;
 
-    await _saveCover(book, cover);
-    return true;
+    return _saveCover(book, cover);
   }
 
   /// False when the URL has no cover, throws when it can't be downloaded
@@ -619,19 +619,25 @@ class BookCubit extends Cubit {
     final cover = await OpenLibraryService().getCoverByUrl(url);
     if (cover == null) return false;
 
-    await _saveCover(book, cover);
-    return true;
+    return _saveCover(book, cover);
   }
 
-  Future<void> _saveCover(Book book, Uint8List cover) async {
-    final file = File('${appDocumentsDirectory.path}/${book.id}.jpg');
-    await file.writeAsBytes(cover);
-
+  // only the cover columns are written: the book could be edited or deleted
+  // while its cover was downloaded
+  Future<bool> _saveCover(Book book, Uint8List cover) async {
     final blurHash = await createBlurHash(cover);
 
-    await bookCubit.updateBook(book.copyWith(
-      hasCover: true,
-      blurHash: blurHash,
-    ));
+    final currentBook = await repository.getBook(book.id!);
+    if (currentBook == null || currentBook.deleted) return false;
+    if (currentBook.hasCover) return true;
+    if (currentBook.isbn != book.isbn) return false;
+
+    final file = File('${appDocumentsDirectory.path}/${book.id}.jpg');
+    await file.writeAsBytes(cover);
+    await repository.updateCover(book.id!, true, blurHash);
+
+    getAllBooksByStatus();
+    getAllBooks();
+    return true;
   }
 }
