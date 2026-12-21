@@ -672,5 +672,9 @@
     "diary_year_heading": "{}",
     "diary_new_title": "Log as a new work",
     "diary_save_failed": "Couldn't save ({})",
-    "diary_invalid_year": "Enter the year as a number from 1 to 9999"
+    "diary_invalid_year": "Enter the year as a number from 1 to 9999",
+    "diary_viewing_count": "This makes {} viewings",
+    "diary_other_day": "Another day",
+    "diary_empty_title": "Enter a title",
+    "diary_unknown_entry_delete": "This record was made by a newer version and can’t be edited here. Delete it?"
 }

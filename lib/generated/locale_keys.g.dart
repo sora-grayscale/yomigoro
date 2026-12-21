@@ -656,4 +656,8 @@ abstract class LocaleKeys {
   static const diary_new_title = 'diary_new_title';
   static const diary_save_failed = 'diary_save_failed';
   static const diary_invalid_year = 'diary_invalid_year';
+  static const diary_viewing_count = 'diary_viewing_count';
+  static const diary_other_day = 'diary_other_day';
+  static const diary_empty_title = 'diary_empty_title';
+  static const diary_unknown_entry_delete = 'diary_unknown_entry_delete';
 }

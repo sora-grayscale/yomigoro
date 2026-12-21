@@ -12,6 +12,7 @@ import 'package:openreads/core/helpers/incoming_text.dart';
 import 'package:openreads/core/helpers/shared_book_text.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/ui/diary_screen/diary_screen.dart';
+import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:openreads/ui/books_screen/widgets/filters.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/core/themes/app_theme.dart';
@@ -470,10 +471,16 @@ class _HomeScreenState extends State<HomeScreen> {
     SetThemeState state,
     List<int> multiSelectList,
   ) {
-    // the diary has its own
+    if (currentPageIndex == _diaryPage) {
+      return FloatingActionButton.extended(
+        heroTag: 'diary_record',
+        onPressed: () => showEntrySheet(context),
+        icon: const Icon(Icons.edit_rounded),
+        label: Text(LocaleKeys.diary_record.tr()),
+      );
+    }
     return currentPageIndex == _statisticsPage ||
-            currentPageIndex == _friendsPage ||
-            currentPageIndex == _diaryPage
+            currentPageIndex == _friendsPage
         ? const SizedBox.shrink()
         // the selection is of the books page
         : multiSelectList.isNotEmpty && currentPageIndex == _booksPage

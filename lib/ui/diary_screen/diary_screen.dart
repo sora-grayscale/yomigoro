@@ -4,6 +4,7 @@ import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:openreads/ui/diary_screen/work_screen.dart';
@@ -37,14 +38,10 @@ class _DiaryScreenState extends State<DiaryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // the button to record is the home screen's, so the snack bars there
+    // don't cover it
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'diary_record',
-        onPressed: () => showEntrySheet(context),
-        icon: const Icon(Icons.edit_rounded),
-        label: Text(LocaleKeys.diary_record.tr()),
-      ),
       body: SafeArea(
         child: ValueListenableBuilder<DiaryFile>(
           valueListenable: Diary.current,
@@ -115,6 +112,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
   Widget _buildTimeline(DiaryFile diary) {
     final works = {for (final work in diary.works) work['id']: work};
     final entries = diaryTimeline(diary.entries);
+    // works whose entries were all deleted are under 作品
+    if (entries.isEmpty) return _buildEmpty();
     final numbers = _viewingNumbers(entries);
     final rows = <Widget>[];
     String? heading;
@@ -152,8 +151,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
   }
 
   Widget _buildWorks(DiaryFile diary) {
-    String fold(Object? text) => text is String ? text.toLowerCase() : '';
-    final typed = _filter.text.trim().toLowerCase();
+    final typed = diaryFold(_filter.text);
     final summaries = {
       for (final work in diary.works)
         work['id']: Diary.summaryOf(work['id'] as String),
@@ -162,7 +160,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
       for (final work in diary.works)
         if (typed.isEmpty ||
             ['title', 'title_reading', 'original_title']
-                .any((key) => fold(work[key]).contains(typed)))
+                .any((key) => diaryFold(work[key]).contains(typed)))
           work
     ];
     // the last seen first, the unseen after them
@@ -292,7 +290,6 @@ class _EntryRow extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     return ListTile(
-      enabled: known,
       onTap: onTap,
       leading: SizedBox(
         width: 40,

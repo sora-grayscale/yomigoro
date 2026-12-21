@@ -35,7 +35,8 @@ DateTime? _parse(String? date) {
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-String _dayOf(DateTime day) =>
+/// A day as the diary writes it: 2026-12-21
+String diaryDay(DateTime day) =>
     '${day.year.toString().padLeft(4, '0')}-${_two(day.month)}-${_two(day.day)}';
 
 /// Lets the date of an entry be chosen: a day, a month, a year or none.
@@ -67,21 +68,24 @@ Future<String?> chooseDiaryDate(BuildContext context, String current) {
             option(Icons.today_rounded, LocaleKeys.diary_today.tr(),
                 () async => Diary.today()),
             option(Icons.history_rounded, LocaleKeys.diary_yesterday.tr(),
-                () async => _dayOf(now.subtract(const Duration(days: 1)))),
+                () async => diaryDay(now.subtract(const Duration(days: 1)))),
             option(Icons.calendar_month_rounded, LocaleKeys.diary_pick_day.tr(),
                 () async {
               final day = await showDatePicker(
                 context: sheetContext,
-                initialDate: _parse(current) ?? now,
-                firstDate: DateTime(1900),
+                initialDate: _within(_parse(current) ?? now, now),
+                firstDate: _first,
                 lastDate: now,
               );
-              return day == null ? null : _dayOf(day);
+              return day == null ? null : diaryDay(day);
             }),
             option(Icons.date_range_rounded, LocaleKeys.diary_month_only.tr(),
                 () => _pickMonth(sheetContext, current)),
-            option(Icons.event_note_rounded, LocaleKeys.diary_year_only.tr(),
-                () => _pickYear(sheetContext, current)),
+            option(
+                Icons.event_note_rounded,
+                LocaleKeys.diary_year_only.tr(),
+                () => _pickYear(
+                    sheetContext, current, LocaleKeys.diary_year_only.tr())),
             option(Icons.help_outline_rounded, LocaleKeys.diary_no_date.tr(),
                 () async => ''),
           ],
@@ -91,19 +95,29 @@ Future<String?> chooseDiaryDate(BuildContext context, String current) {
   );
 }
 
-Future<String?> _pickYear(BuildContext context, String current) {
+// the pickers need bounds; a date out of them, restored or from a clock
+// set wrong, starts the picker at the nearest end
+final _first = DateTime(1900);
+
+DateTime _within(DateTime date, DateTime now) {
+  if (date.isBefore(_first)) return _first;
+  if (date.isAfter(now)) return now;
+  return date;
+}
+
+Future<String?> _pickYear(BuildContext context, String current, String title) {
   final now = DateTime.now();
   return showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: Text(LocaleKeys.diary_year_only.tr()),
+      title: Text(title),
       content: SizedBox(
         width: 300,
         height: 300,
         child: YearPicker(
-          firstDate: DateTime(1900),
+          firstDate: _first,
           lastDate: now,
-          selectedDate: _parse(current) ?? now,
+          selectedDate: _within(_parse(current) ?? now, now),
           onChanged: (day) =>
               Navigator.of(dialogContext).pop(day.year.toString()),
         ),
@@ -113,7 +127,8 @@ Future<String?> _pickYear(BuildContext context, String current) {
 }
 
 Future<String?> _pickMonth(BuildContext context, String current) async {
-  final year = await _pickYear(context, current);
+  final year =
+      await _pickYear(context, current, LocaleKeys.diary_month_only.tr());
   if (year == null || !context.mounted) return null;
   final now = DateTime.now();
   final locale = Localizations.localeOf(context).toString();

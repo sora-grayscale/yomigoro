@@ -66,7 +66,13 @@ Future<void> setUpUi() async {
   );
 }
 
-Widget testApp(Widget child, {ThemeData? theme}) => MultiBlocProvider(
+Widget testApp(
+  Widget child, {
+  ThemeData? theme,
+  GlobalKey<ScaffoldMessengerState>? messenger,
+  Widget? fab,
+}) =>
+    MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => DisplayCubit()),
         BlocProvider(create: (_) => RatingTypeBloc()),
@@ -76,12 +82,13 @@ Widget testApp(Widget child, {ThemeData? theme}) => MultiBlocProvider(
         BlocProvider(create: (_) => SortUnfinishedBooksBloc()),
       ],
       child: MaterialApp(
+        scaffoldMessengerKey: messenger,
         debugShowCheckedModeBanner: false,
         locale: ja,
         supportedLocales: const [ja],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: theme ?? themes['light'],
-        home: Scaffold(body: child),
+        home: Scaffold(body: child, floatingActionButton: fab),
       ),
     );
 
@@ -93,6 +100,8 @@ Future<void> pumpAt(
   required double scale,
   double height = 800,
   ThemeData? theme,
+  GlobalKey<ScaffoldMessengerState>? messenger,
+  Widget? fab,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, height);
@@ -105,7 +114,8 @@ Future<void> pumpAt(
   final previous = FlutterError.onError;
   FlutterError.onError = errors.add;
   try {
-    await tester.pumpWidget(testApp(child, theme: theme));
+    await tester.pumpWidget(
+        testApp(child, theme: theme, messenger: messenger, fab: fab));
     // spinners never settle
     await tester.pump(const Duration(milliseconds: 500));
   } finally {

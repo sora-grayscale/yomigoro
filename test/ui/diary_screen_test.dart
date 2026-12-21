@@ -120,42 +120,196 @@ void main() {
     expect(find.byType(FilledButton), findsOneWidget);
   });
 
-  testWidgets('a first record makes a work and its entry', (tester) async {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-    final db = await tester.runAsync(() async {
-      final dir = await Directory.systemTemp.createTemp('yomigoro-diary-ui');
-      addTearDown(() => dir.delete(recursive: true));
-      return openDatabase(join(dir.path, 'Books.db'),
-          version: 1, onOpen: addJaTables);
-    });
-    addTearDown(() => db!.close());
-    Diary.store = DiaryStore(Future.value(db));
-    // set up by main(); the test app shows no snack bars
-    snackbarKey = GlobalKey<ScaffoldMessengerState>();
-    Diary.current.value = const DiaryFile(<DiaryRow>[], <DiaryRow>[]);
-
+  testWidgets('a timeline whose entries were all deleted asks for one',
+      (tester) async {
+    Diary.current.value = DiaryFile([_diary.works.first], const <DiaryRow>[]);
     await pumpAt(tester, const DiaryScreen(), width: 360, scale: 1.0);
-    await tester.tap(find.byType(FloatingActionButton));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, '題名'), 'パーフェクト・デイズ');
-    await tester.enterText(
-        find.widgetWithText(TextField, '感じたこと'), 'トイレの光がきれいだった');
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    expect(find.text('最初の1本を記録する'), findsOneWidget);
+  });
+
+  testWidgets('a date after today or long ago opens the pickers',
+      (tester) async {
+    for (final date in ['2099-01-01', '1850-06', '1066']) {
+      await pumpAt(
+        tester,
+        EntrySheet(
+          key: ValueKey(date),
+          entry: {..._diary.entries.first, 'date': date},
+          work: _diary.works.first,
+          type: diaryViewing,
+        ),
+        width: 412,
+        scale: 1.0,
+      );
+      for (final pick in ['日付を選ぶ', '年だけ', '年と月だけ']) {
+        await tester.tap(find.byType(ChoiceChip).last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(pick));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$date, $pick');
+        // the picker and the sheet of choices
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .popUntil((route) => route.isFirst);
+        await tester.pumpAndSettle();
+      }
+    }
+  });
+
+  group('with a database', () {
+    setUpAll(() {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    });
+
+    setUp(() {
+      // set up by main()
+      snackbarKey = GlobalKey<ScaffoldMessengerState>();
+      Diary.current.value = const DiaryFile(<DiaryRow>[], <DiaryRow>[]);
+    });
+
+    Future<void> open(WidgetTester tester) async {
+      final db = await tester.runAsync(() async {
+        final dir = await Directory.systemTemp.createTemp('yomigoro-diary-ui');
+        addTearDown(() => dir.delete(recursive: true));
+        return openDatabase(join(dir.path, 'Books.db'),
+            version: 1, onOpen: addJaTables);
+      });
+      addTearDown(() => db!.close());
+      Diary.store = DiaryStore(Future.value(db));
+    }
+
     // the database answers in real time, the widgets in fake time
-    for (var i = 0; i < 50 && Diary.current.value.works.isEmpty; i++) {
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+    Future<void> settle(WidgetTester tester, bool Function() done) async {
+      for (var i = 0; i < 100 && !done(); i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      expect(done(), isTrue);
+      await tester.pumpAndSettle();
+    }
+
+    // the diary as the home screen shows it, the button to record on the
+    // outer scaffold, where the snack bars push it up
+    Future<void> pumpHome(WidgetTester tester) => pumpAt(
+          tester,
+          const DiaryScreen(),
+          fab: Builder(
+            builder: (context) => FloatingActionButton(
+              onPressed: () => showEntrySheet(context),
+            ),
+          ),
+          width: 360,
+          scale: 1.0,
+          messenger: snackbarKey,
+        );
+
+    Future<void> record(WidgetTester tester, String title,
+        {String text = ''}) async {
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, '題名'), title);
+      if (text.isNotEmpty) {
+        await tester.enterText(find.widgetWithText(TextField, '感じたこと'), text);
+      }
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '保存'));
       await tester.pump();
     }
-    await tester.pumpAndSettle();
 
-    final diary = Diary.current.value;
-    expect(diary.works.single['title'], 'パーフェクト・デイズ');
-    expect(diary.entries.single['work_id'], diary.works.single['id']);
-    expect(diary.entries.single['text'], 'トイレの光がきれいだった');
-    expect(diary.entries.single['date'], Diary.today());
-    expect(find.textContaining('トイレの光'), findsOneWidget);
+    testWidgets('a first record makes a work and its entry', (tester) async {
+      await open(tester);
+      await pumpHome(tester);
+      await record(tester, 'パーフェクト・デイズ', text: 'トイレの光がきれいだった');
+      await settle(tester, () => Diary.current.value.works.isNotEmpty);
+
+      final diary = Diary.current.value;
+      expect(diary.works.single['title'], 'パーフェクト・デイズ');
+      expect(diary.entries.single['work_id'], diary.works.single['id']);
+      expect(diary.entries.single['text'], 'トイレの光がきれいだった');
+      expect(diary.entries.single['date'], Diary.today());
+      expect(find.textContaining('トイレの光'), findsOneWidget);
+    });
+
+    testWidgets('undoing a first record takes its new work away',
+        (tester) async {
+      await open(tester);
+      await pumpHome(tester);
+      await record(tester, 'パーフェクト・デイズ');
+      await settle(tester, () => Diary.current.value.works.isNotEmpty);
+      await tester.tap(find.text('元に戻す'));
+      await settle(tester, () => Diary.current.value.works.isEmpty);
+      expect(Diary.current.value.entries, isEmpty);
+    });
+
+    testWidgets('undoing a first record keeps the work logged again since',
+        (tester) async {
+      await open(tester);
+      await pumpHome(tester);
+      await record(tester, 'パーフェクト・デイズ');
+      await settle(tester, () => Diary.current.value.works.isNotEmpty);
+      final work = Diary.current.value.works.single;
+      // saved while the snack bar to undo the first is shown
+      Diary.save(entry: {
+        'id': Diary.newId(),
+        'work_id': work['id'],
+        'type': diaryViewing,
+        'date': '2026-12-01',
+        'created': Diary.now(),
+        'updated': Diary.now(),
+      });
+      await settle(tester, () => Diary.current.value.entries.length == 2);
+      await tester.tap(find.text('元に戻す'));
+      await settle(tester, () => Diary.current.value.entries.length == 1);
+      expect(Diary.current.value.works.single['id'], work['id']);
+      expect(Diary.current.value.entries.single['date'], '2026-12-01');
+    });
+
+    testWidgets('going back from the same-title question keeps the sheet',
+        (tester) async {
+      await open(tester);
+      await pumpHome(tester);
+      await record(tester, 'パーフェクト・デイズ');
+      await settle(tester, () => Diary.current.value.works.isNotEmpty);
+
+      // written another way, it's the same title
+      await record(tester, 'ぱーふぇくと デイズ');
+      await tester.pumpAndSettle();
+      expect(find.text('同じ作品'), findsOneWidget);
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+      await tester.pumpAndSettle();
+
+      expect(find.text('同じ作品'), findsNothing);
+      final save =
+          tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+      expect(save.onPressed, isNotNull);
+      expect(Diary.current.value.works, hasLength(1));
+      expect(Diary.current.value.entries, hasLength(1));
+    });
+
+    testWidgets('a sheet left as it opened closes without asking',
+        (tester) async {
+      await open(tester);
+      await pumpHome(tester);
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('キャンセル'));
+      await tester.pumpAndSettle();
+      expect(find.text('変更を破棄しますか？'), findsNothing);
+      expect(find.byType(EntrySheet), findsNothing);
+    });
+
+    testWidgets('a sheet with a feeling typed asks before closing',
+        (tester) async {
+      await open(tester);
+      await pumpHome(tester);
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, '感じたこと'), '途中');
+      await tester.tap(find.text('キャンセル'));
+      await tester.pumpAndSettle();
+      expect(find.text('変更を破棄しますか？'), findsOneWidget);
+    });
   });
 }

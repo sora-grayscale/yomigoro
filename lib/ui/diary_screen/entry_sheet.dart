@@ -4,6 +4,7 @@ import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
 
@@ -20,8 +21,9 @@ Future<void> showEntrySheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
+    // a swipe down would close it past the question whether to discard
     isDismissible: false,
+    enableDrag: false,
     builder: (_) => EntrySheet(
       entry: entry,
       work: work ?? Diary.work(entry?['work_id'] as String?),
@@ -30,7 +32,8 @@ Future<void> showEntrySheet(
   );
 }
 
-void _showSnackBar(String message, {VoidCallback? undo}) {
+/// Shows [message] in the app's snack bar, with [undo] if given
+void showDiarySnackBar(String message, {Future<void> Function()? undo}) {
   snackbarKey.currentState
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
@@ -39,16 +42,26 @@ void _showSnackBar(String message, {VoidCallback? undo}) {
       content: Text(message),
       action: undo == null
           ? null
-          : SnackBarAction(label: LocaleKeys.undo.tr(), onPressed: undo),
+          : SnackBarAction(
+              label: LocaleKeys.undo.tr(),
+              onPressed: () => undo().catchError(
+                  (Object error) => showDiarySnackBar(diaryErrorText(error))),
+            ),
     ));
 }
 
 /// What went wrong, for the user
-String diaryErrorText(DiaryError error) {
-  if (error.code == DiaryError.invalidYear) {
-    return LocaleKeys.diary_invalid_year.tr();
+String diaryErrorText(Object error) {
+  if (error is DiaryError) {
+    if (error.code == DiaryError.invalidYear) {
+      return LocaleKeys.diary_invalid_year.tr();
+    }
+    if (error.code == DiaryError.emptyTitle) {
+      return LocaleKeys.diary_empty_title.tr();
+    }
+    return LocaleKeys.diary_save_failed.tr(args: [error.code]);
   }
-  return LocaleKeys.diary_save_failed.tr(args: [error.code]);
+  return LocaleKeys.diary_save_failed.tr(args: ['${error.runtimeType}']);
 }
 
 class EntrySheet extends StatefulWidget {
@@ -75,9 +88,24 @@ class _EntrySheetState extends State<EntrySheet> {
   late String _date = widget.entry == null ? Diary.today() : _old('date');
   late int? _rating = widget.entry?['rating'] as int?;
   late DiaryRow? _work = widget.work;
-  bool _changed = false;
+  // what the sheet opened with, to tell whether anything was changed
+  late final String _openDate;
+  late final int? _openRating;
+  late final List<String> _openTexts;
   bool _saving = false;
   String? _error;
+
+  List<TextEditingController> get _controllers => [
+        _title,
+        _text,
+        _year,
+        _creators,
+        _reading,
+        _original,
+        _place,
+        _withWhom,
+        _part,
+      ];
 
   String _old(String key) {
     final value = widget.entry?[key];
@@ -86,46 +114,41 @@ class _EntrySheetState extends State<EntrySheet> {
 
   bool get _isNote => widget.type == diaryNote;
 
+  // a field focused or a selection moved is no change
+  bool get _changed {
+    if (_date != _openDate || _rating != _openRating) return true;
+    if (_work != widget.work) return true;
+    final controllers = _controllers;
+    for (var i = 0; i < controllers.length; i++) {
+      if (controllers[i].text != _openTexts[i]) return true;
+    }
+    return false;
+  }
+
   @override
   void initState() {
     super.initState();
-    for (final controller in [
-      _title,
-      _text,
-      _year,
-      _creators,
-      _reading,
-      _original,
-      _place,
-      _withWhom,
-      _part,
-    ]) {
-      controller.addListener(() {
-        if (!_changed) setState(() => _changed = true);
-        if (controller == _title) setState(() {});
-      });
+    _openDate = _date;
+    _openRating = _rating;
+    _openTexts = [for (final controller in _controllers) controller.text];
+    for (final controller in _controllers) {
+      controller.addListener(_rebuild);
     }
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    for (final controller in [
-      _title,
-      _text,
-      _year,
-      _creators,
-      _reading,
-      _original,
-      _place,
-      _withWhom,
-      _part,
-    ]) {
+    for (final controller in _controllers) {
       controller.dispose();
     }
     super.dispose();
   }
 
-  String _fold(Object? text) => text is String ? text.trim().toLowerCase() : '';
+  String _fold(Object? text) => diaryFold(text);
 
   List<DiaryRow> get _suggestions {
     final typed = _fold(_title.text);
@@ -159,16 +182,20 @@ class _EntrySheetState extends State<EntrySheet> {
         false;
   }
 
-  /// A work with the same title as the one typed, to log under it instead
-  /// of a new one if the user says so; null to make a new work
-  Future<DiaryRow?> _sameWork(String title) async {
-    DiaryRow? same;
+  /// A work with the title typed, written alike
+  DiaryRow? _sameTitled(String title) {
     for (final work in Diary.current.value.works) {
-      if (_fold(work['title']) == _fold(title)) same = work;
+      if (_fold(work['title']) == _fold(title)) return work;
     }
-    if (same == null) return null;
-    final choice = await showDialog<bool>(
+    return null;
+  }
+
+  /// Whether to log under the work of the same title: true for it, false
+  /// for a new work, null when the user went back to the sheet
+  Future<bool?> _askSameWork(String title) {
+    return showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (context) => AlertDialog(
         content: Text(LocaleKeys.diary_same_title.tr(args: [title.trim()])),
         actions: [
@@ -183,7 +210,6 @@ class _EntrySheetState extends State<EntrySheet> {
         ],
       ),
     );
-    return choice == true ? same : null;
   }
 
   void _set(DiaryRow row, String key, String value) {
@@ -199,14 +225,27 @@ class _EntrySheetState extends State<EntrySheet> {
       setState(() => _error = LocaleKeys.diary_note_needs_text.tr());
       return;
     }
-    setState(() => _saving = true);
-    final now = Diary.now();
     var work = _work;
-    DiaryRow? newWork;
-    if (work == null) {
-      work = await _sameWork(_title.text);
-      if (!mounted) return;
+    final year = work == null ? diaryYear(_year.text) : null;
+    if (year == invalidDiaryYear) {
+      setState(() => _error = LocaleKeys.diary_invalid_year.tr());
+      return;
     }
+    setState(() => _saving = true);
+    if (work == null) {
+      final same = _sameTitled(_title.text);
+      if (same != null) {
+        final choice = await _askSameWork(_title.text);
+        if (!mounted) return;
+        if (choice == null) {
+          setState(() => _saving = false);
+          return;
+        }
+        if (choice) work = same;
+      }
+    }
+    final now = Diary.now();
+    DiaryRow? newWork;
     if (work == null) {
       newWork = {
         'id': Diary.newId(),
@@ -215,7 +254,6 @@ class _EntrySheetState extends State<EntrySheet> {
         'created': now,
         'updated': now,
       };
-      final year = int.tryParse(_year.text.trim());
       if (year != null) newWork['year'] = year;
       _set(newWork, 'creators', _creators.text);
       _set(newWork, 'title_reading', _reading.text);
@@ -246,34 +284,51 @@ class _EntrySheetState extends State<EntrySheet> {
 
     try {
       await Diary.save(work: newWork, entry: entry);
-    } on DiaryError catch (error) {
-      setState(() {
-        _saving = false;
-        _error = diaryErrorText(error);
-      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = diaryErrorText(error);
+        });
+      }
       return;
     }
     if (!mounted) return;
     Navigator.of(context).pop();
 
     final workId = work['id'] as String;
-    _showSnackBar(LocaleKeys.diary_saved.tr(), undo: () {
-      if (newWork != null) {
-        Diary.deleteWork(workId);
-      } else if (old != null) {
-        Diary.save(entry: old);
-      } else {
-        Diary.deleteEntry(entry['id'] as String);
+    final entryId = entry['id'] as String;
+    showDiarySnackBar(LocaleKeys.diary_saved.tr(), undo: () async {
+      if (old != null) {
+        await Diary.save(entry: old);
+        return;
+      }
+      await Diary.deleteEntry(entryId);
+      // the work made with it goes too, unless logged again since
+      if (newWork != null && Diary.entriesOf(workId).isEmpty) {
+        await Diary.deleteWork(workId);
       }
     });
   }
 
   Future<void> _delete() async {
-    final deleted = await Diary.deleteEntry(widget.entry!['id'] as String);
+    setState(() => _saving = true);
+    final DiaryRow? deleted;
+    try {
+      deleted = await Diary.deleteEntry(widget.entry!['id'] as String);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = diaryErrorText(error);
+        });
+      }
+      return;
+    }
     if (!mounted) return;
     Navigator.of(context).pop();
-    _showSnackBar(LocaleKeys.diary_entry_deleted.tr(),
-        undo: deleted == null ? null : () => Diary.save(entry: deleted));
+    showDiarySnackBar(LocaleKeys.diary_entry_deleted.tr(),
+        undo: deleted == null ? null : () => Diary.save(entry: deleted!));
   }
 
   @override
@@ -283,7 +338,7 @@ class _EntrySheetState extends State<EntrySheet> {
     final canSave = !_saving && (work != null || _title.text.trim().isNotEmpty);
 
     return PopScope(
-      canPop: !_changed,
+      canPop: !_changed && !_saving,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
         if (await _confirmDiscard() && context.mounted) {
@@ -295,7 +350,7 @@ class _EntrySheetState extends State<EntrySheet> {
           bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -312,25 +367,7 @@ class _EntrySheetState extends State<EntrySheet> {
               else
                 _buildTitleField(),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  ActionChip(
-                    avatar: const Icon(Icons.event_rounded, size: 18),
-                    label: Text(diaryDateText(context, _date)),
-                    onPressed: () async {
-                      final date = await chooseDiaryDate(context, _date);
-                      if (date != null) {
-                        setState(() {
-                          _date = date;
-                          _changed = true;
-                        });
-                      }
-                    },
-                  ),
-                ],
-              ),
+              _buildDate(),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -348,7 +385,6 @@ class _EntrySheetState extends State<EntrySheet> {
                       ),
                       onRatingUpdate: (value) => setState(() {
                         _rating = (value * 10).round();
-                        _changed = true;
                         _error = null;
                       }),
                     ),
@@ -357,10 +393,7 @@ class _EntrySheetState extends State<EntrySheet> {
                     IconButton(
                       tooltip: LocaleKeys.clear_field.tr(),
                       icon: const Icon(Icons.close_rounded),
-                      onPressed: () => setState(() {
-                        _rating = null;
-                        _changed = true;
-                      }),
+                      onPressed: () => setState(() => _rating = null),
                     ),
                 ],
               ),
@@ -430,11 +463,14 @@ class _EntrySheetState extends State<EntrySheet> {
                     alignment: WrapAlignment.end,
                     children: [
                       TextButton(
-                        onPressed: () async {
-                          if (await _confirmDiscard() && context.mounted) {
-                            Navigator.of(context).pop();
-                          }
-                        },
+                        onPressed: _saving
+                            ? null
+                            : () async {
+                                if (await _confirmDiscard() &&
+                                    context.mounted) {
+                                  Navigator.of(context).pop();
+                                }
+                              },
                         child: Text(LocaleKeys.cancel.tr()),
                       ),
                       FilledButton(
@@ -474,7 +510,7 @@ class _EntrySheetState extends State<EntrySheet> {
       child: ListTile(
         title: Text(work['title'] as String),
         subtitle: widget.entry == null && !_isNote
-            ? Text(LocaleKeys.diary_viewing_number.tr(args: ['$next']))
+            ? Text(LocaleKeys.diary_viewing_count.tr(args: ['$next']))
             : null,
         // a work picked from the suggestions can be changed
         trailing: widget.work == null
@@ -485,6 +521,43 @@ class _EntrySheetState extends State<EntrySheet> {
               )
             : null,
       ),
+    );
+  }
+
+  /// 今日 and 昨日 at a tap, any other day, month, year or none in a sheet
+  Widget _buildDate() {
+    final today = Diary.today();
+    final yesterday =
+        diaryDay(DateTime.now().subtract(const Duration(days: 1)));
+    final other = _date != today && _date != yesterday;
+    void choose(String date) => setState(() => _date = date);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ChoiceChip(
+          label: Text(LocaleKeys.diary_today.tr()),
+          selected: _date == today,
+          onSelected: (_) => choose(today),
+        ),
+        ChoiceChip(
+          label: Text(LocaleKeys.diary_yesterday.tr()),
+          selected: _date == yesterday,
+          onSelected: (_) => choose(yesterday),
+        ),
+        ChoiceChip(
+          avatar: other ? null : const Icon(Icons.event_rounded, size: 18),
+          label: Text(other
+              ? diaryDateText(context, _date)
+              : LocaleKeys.diary_other_day.tr()),
+          selected: other,
+          onSelected: (_) async {
+            final date = await chooseDiaryDate(context, _date);
+            if (date != null && mounted) choose(date);
+          },
+        ),
+      ],
     );
   }
 

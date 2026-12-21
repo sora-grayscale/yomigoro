@@ -4,7 +4,6 @@ import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
-import 'package:openreads/main.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_screen.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
@@ -36,21 +35,17 @@ class WorkScreen extends StatelessWidget {
       ),
     );
     if (sure != true || !context.mounted) return;
-    final deleted = await Diary.deleteWork(workId);
-    if (context.mounted) Navigator.of(context).pop();
-    snackbarKey.currentState
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        persist: false,
-        duration: const Duration(seconds: 6),
-        content: Text(LocaleKeys.diary_work_deleted.tr()),
-        action: deleted == null
-            ? null
-            : SnackBarAction(
-                label: LocaleKeys.undo.tr(),
-                onPressed: () => Diary.restore(deleted),
-              ),
-      ));
+    // away first, so the screen isn't seen without its work
+    Navigator.of(context).pop();
+    final DiaryFile? deleted;
+    try {
+      deleted = await Diary.deleteWork(workId);
+    } catch (error) {
+      showDiarySnackBar(diaryErrorText(error));
+      return;
+    }
+    showDiarySnackBar(LocaleKeys.diary_work_deleted.tr(),
+        undo: deleted == null ? null : () => Diary.restore(deleted!));
   }
 
   @override
@@ -59,7 +54,16 @@ class WorkScreen extends StatelessWidget {
       valueListenable: Diary.current,
       builder: (context, _, __) {
         final work = Diary.work(workId);
-        if (work == null) return const Scaffold();
+        if (work == null) {
+          // deleted from elsewhere, by an undo of its first record
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final route = ModalRoute.of(context);
+            if (context.mounted && route != null && route.isCurrent) {
+              Navigator.of(context).pop();
+            }
+          });
+          return Scaffold(appBar: AppBar());
+        }
         final entries = Diary.entriesOf(workId);
         final summary = DiarySummary.of(entries);
         final textTheme = Theme.of(context).textTheme;
@@ -140,6 +144,36 @@ class _EntryCard extends StatelessWidget {
 
   final DiaryRow entry;
 
+  /// An entry of a later version can't be edited here, only deleted
+  Future<void> _deleteUnknown(BuildContext context) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(LocaleKeys.diary_unknown_entry_delete.tr()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(LocaleKeys.cancel.tr()),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(LocaleKeys.delete.tr()),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    final DiaryRow? deleted;
+    try {
+      deleted = await Diary.deleteEntry(entry['id'] as String);
+    } catch (error) {
+      showDiarySnackBar(diaryErrorText(error));
+      return;
+    }
+    showDiarySnackBar(LocaleKeys.diary_entry_deleted.tr(),
+        undo: deleted == null ? null : () => Diary.save(entry: deleted!));
+  }
+
   @override
   Widget build(BuildContext context) {
     final type = entry['type'];
@@ -155,7 +189,9 @@ class _EntryCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: known ? () => showEntrySheet(context, entry: entry) : null,
+        onTap: known
+            ? () => showEntrySheet(context, entry: entry)
+            : () => _deleteUnknown(context),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(

@@ -665,5 +665,9 @@
     "diary_year_heading": "{}年",
     "diary_new_title": "新しい作品として記録",
     "diary_save_failed": "保存できませんでした（{}）",
-    "diary_invalid_year": "公開年は 1〜9999 の数字で入れてください"
+    "diary_invalid_year": "公開年は 1〜9999 の数字で入れてください",
+    "diary_viewing_count": "記録すると{}回観たことになります",
+    "diary_other_day": "ほかの日",
+    "diary_empty_title": "題名を入れてください",
+    "diary_unknown_entry_delete": "この記録は新しい版で作られたもので、ここでは編集できません。削除しますか？"
 }
