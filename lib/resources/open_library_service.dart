@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:http/http.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
@@ -11,6 +14,8 @@ import 'package:openreads/resources/ndl_search_service.dart';
 class OpenLibraryService {
   static const baseUrl = 'https://openlibrary.org';
   static const coversBaseUrl = 'https://covers.openlibrary.org';
+  static const _timeout = Duration(seconds: 30);
+  static const _coverTimeout = Duration(seconds: 8);
 
   Future<OLSearchResult> getResults({
     required String query,
@@ -61,34 +66,103 @@ class OpenLibraryService {
   static String getCoverUrlByISBN(String isbn) =>
       '$coversBaseUrl/b/isbn/$isbn-L.jpg?default=false';
 
-  Future<Uint8List?> getCover(String isbn) async {
-    // Hanmoto has most covers of Japanese books, Open Library only some
-    if (NDLSearchService.isJapaneseISBN(isbn)) {
-      try {
-        final response = await get(
-          Uri.parse(OpenBDService.getHanmotoCoverUrl(isbn)),
-        );
+  // covers by ISBN are limited to 100 in 5 minutes, covers from these URLs
+  // are not
+  Future<Map<String, String>> getCoverUrls(List<String> isbns) async {
+    // the response has clean ISBNs, without spaces and with an uppercase X
+    final bibkeys = {
+      for (final isbn in isbns)
+        isbn: 'ISBN:${isbn.toUpperCase().replaceAll(RegExp('[^0-9X]'), '')}',
+    };
 
-        if (response.statusCode == 200 && response.bodyBytes.length >= 500) {
-          return response.bodyBytes;
-        }
+    final uri = Uri.parse('$baseUrl/api/books').replace(
+      queryParameters: {
+        'bibkeys': bibkeys.values.join(','),
+        'jscmd': 'data',
+        'format': 'json',
+      },
+    );
+
+    final response = await get(uri).timeout(_timeout);
+
+    if (response.statusCode != 200) {
+      throw ClientException('Status code ${response.statusCode}', uri);
+    }
+
+    final Map<String, dynamic> books = json.decode(response.body);
+
+    final urls = <String, String>{};
+    for (final isbn in isbns) {
+      final url = books[bibkeys[isbn]]?['cover']?['large'];
+      // editions without a cover have id -1
+      if (url is String && !url.contains('/b/id/-1-')) urls[isbn] = url;
+    }
+
+    return urls;
+  }
+
+  Future<Uint8List?> getCover(String isbn) async {
+    try {
+      return await findCover(isbn);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// The cover of a book by its ISBN, null when no one has it, throws when
+  /// no cover was found and a source couldn't be reached
+  Future<Uint8List?> findCover(String isbn) async {
+    Object? failure;
+    for (final url in [
+      // Hanmoto has most covers of Japanese books, Open Library only some
+      if (NDLSearchService.isJapaneseISBN(isbn))
+        OpenBDService.getHanmotoCoverUrl(isbn),
+      '$coversBaseUrl/b/isbn/$isbn-L.jpg',
+    ]) {
+      try {
+        final cover = await getCoverByUrl(url);
+        if (cover != null) return cover;
       } catch (e) {
-        // try Open Library
+        failure = e;
       }
     }
 
+    if (failure != null) throw failure;
+    return null;
+  }
+
+  // null when there is no cover, throws when it could not be downloaded
+  Future<Uint8List?> getCoverByUrl(String url) async {
+    final cover = await _getCoverBytes(url, _coverTimeout).onError(
+      // some covers hang, asking again usually helps
+      (error, _) => _getCoverBytes(url, _timeout),
+      test: (error) => error is TimeoutException,
+    );
+
+    // The cover is probably not available
+    if (cover.length < 500) return null;
+
+    return cover;
+  }
+
+  // the timeout is for a break in the data, not for the whole download,
+  // so slow connections are fine
+  Future<Uint8List> _getCoverBytes(String url, Duration timeout) async {
+    final client = Client();
+
     try {
-      final response = await get(
-        Uri.parse('$coversBaseUrl/b/isbn/$isbn-L.jpg'),
-      );
+      final response =
+          await client.send(Request('GET', Uri.parse(url))).timeout(timeout);
 
-      // If the response is less than 500 bytes,
-      // probably the cover is not available
-      if (response.bodyBytes.length < 500) return null;
+      if (response.statusCode == 404) return Uint8List(0);
 
-      return response.bodyBytes;
-    } catch (e) {
-      return null;
+      if (response.statusCode != 200) {
+        throw ClientException('Status code ${response.statusCode}');
+      }
+
+      return await ByteStream(response.stream.timeout(timeout)).toBytes();
+    } finally {
+      client.close();
     }
   }
 

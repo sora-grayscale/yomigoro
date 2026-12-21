@@ -139,9 +139,16 @@ class EditBookCubit extends Cubit<Book> {
     emit(book);
   }
 
-  void setOLID(String olid) {
+  void setOLWorkId(String olWorkId) {
     final book = state.copyWith();
-    book.olid = olid.isNotEmpty ? olid : null;
+    book.olWorkId = olWorkId.isNotEmpty ? olWorkId.toUpperCase() : null;
+    emit(book);
+  }
+
+  void setOLEditionId(String olEditionId) {
+    final book = state.copyWith();
+    book.olEditionId =
+        olEditionId.isNotEmpty ? olEditionId.toUpperCase() : null;
     emit(book);
   }
 
@@ -167,6 +174,15 @@ class EditBookCubit extends Cubit<Book> {
     final book = state.copyWith();
     book.publicationYear =
         publicationYear.isEmpty ? null : int.tryParse(publicationYear);
+
+    emit(book);
+  }
+
+  void setOriginalPublicationYear(String originalPublicationYear) {
+    final book = state.copyWith();
+    book.originalPublicationYear = originalPublicationYear.isEmpty
+        ? null
+        : int.tryParse(originalPublicationYear);
 
     emit(book);
   }

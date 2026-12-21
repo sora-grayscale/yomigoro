@@ -49,6 +49,15 @@ class OLEditionResult {
   final List<String>? isbn13;
   final List<String>? localId;
   final String? publishDate;
+
+  // the year of the edition, publish dates are free text like "March 2005"
+  String? get year {
+    final date = publishDate;
+    if (date == null) return null;
+
+    return RegExp(r'\d{4}').firstMatch(date)?.group(0) ?? date;
+  }
+
   final List<Type>? works;
   final Type? type;
   final int? latestRevision;

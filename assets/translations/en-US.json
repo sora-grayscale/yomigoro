@@ -53,7 +53,7 @@
     "enter_author": "Enter the author",
     "enter_publisher": "Enter the publisher",
     "enter_pages": "Number of pages",
-    "enter_publication_year": "Publication year",
+    "enter_publication_year": "Edition year",
     "enter_description": "Enter the description",
     "isbn": "ISBN",
     "open_library_ID": "Open Library ID",
@@ -704,5 +704,8 @@
     "diary_wikidata_looking": "Looking on Wikidata",
     "diary_wikidata_failed": "Can't reach Wikidata",
     "diary_wikidata_none": "Not found on Wikidata",
-    "diary_and_others": "{} and {} more"
+    "diary_and_others": "{} and {} more",
+    "first_published": "First published",
+    "ol_work_id": "Open Library work ID",
+    "ol_edition_id": "Open Library edition ID"
 }

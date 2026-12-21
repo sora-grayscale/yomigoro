@@ -697,5 +697,8 @@
     "diary_wikidata_looking": "Wikidataで探しています",
     "diary_wikidata_failed": "Wikidataにつながりません",
     "diary_wikidata_none": "Wikidataでは見つかりません",
-    "diary_and_others": "{}ほか{}人"
+    "diary_and_others": "{}ほか{}人",
+    "first_published": "初版の刊行年",
+    "ol_work_id": "Open Library 作品 ID",
+    "ol_edition_id": "Open Library 版 ID"
 }

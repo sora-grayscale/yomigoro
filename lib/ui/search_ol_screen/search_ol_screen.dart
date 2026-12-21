@@ -254,8 +254,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       favourite: false,
       pages: pagesMedian,
       isbn: (isbn != null && isbn.isNotEmpty) ? isbn[0] : null,
-      olid: (olid != null) ? olid.replaceAll('/works/', '') : null,
-      publicationYear: firstPublishYear,
+      olWorkId: Book.parseOLWorkId(olid),
+      originalPublicationYear: firstPublishYear,
       bookFormat: defaultBookFormat,
       readings: List<Reading>.empty(growable: true),
       tags: _newBookTags(defaultTags),
@@ -294,6 +294,9 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       subtitle: result.subtitle,
       author: authors ?? '',
       pages: result.numberOfPages,
+      publisher: (result.publishers?.isNotEmpty ?? false)
+          ? result.publishers![0]
+          : null,
       status: widget.status,
       favourite: false,
       isbn: (result.isbn13 != null && result.isbn13!.isNotEmpty)
@@ -301,8 +304,9 @@ class _SearchOLScreenState extends State<SearchOLScreen>
           : (result.isbn10 != null && result.isbn10!.isNotEmpty)
               ? result.isbn10![0]
               : null,
-      olid: (result.key != null) ? result.key!.replaceAll('/books/', '') : null,
-      publicationYear: int.tryParse(result.publishDate ?? ''),
+      olWorkId: Book.parseOLWorkId(work),
+      olEditionId: Book.parseOLEditionId(result.key),
+      publicationYear: int.tryParse(result.year ?? ''),
       bookFormat: result.physicalFormat ?? defaultBookFormat,
       readings: List<Reading>.empty(growable: true),
       tags: _newBookTags(defaultTags),

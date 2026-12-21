@@ -72,11 +72,13 @@ class _SearchOLEditionsScreenState extends State<SearchOLEditionsScreen> {
           : (result.isbn10 != null && result.isbn10!.isNotEmpty)
               ? result.isbn10![0]
               : null,
-      olid: (result.key != null) ? result.key!.replaceAll('/books/', '') : null,
+      olWorkId: Book.parseOLWorkId(widget.olid),
+      olEditionId: Book.parseOLEditionId(result.key),
       publisher: (result.publishers != null && result.publishers!.isNotEmpty)
           ? result.publishers![0]
           : null,
-      publicationYear: widget.firstPublishYear,
+      originalPublicationYear: widget.firstPublishYear,
+      publicationYear: int.tryParse(result.year ?? ''),
       bookFormat: result.physicalFormat ?? defaultBookFormat,
       readings: List<Reading>.empty(growable: true),
       tags: newBookTags(

@@ -12,9 +12,28 @@ Openreadsの更新を定期的に確認し、必要な修正を選んで移植�
 
 ```sh
 git fetch upstream master --no-tags
-git log --oneline 2da84758..upstream/master
-git diff --stat 2da84758 upstream/master
+git log --oneline 8f203d1f..upstream/master
+git diff --stat 8f203d1f upstream/master
 ```
+
+## 2026年12月21日
+
+[2da84758 から 8f203d1f までの45件](https://github.com/mateusz-bak/openreads/compare/2da84758...8f203d1f)を確認した。上流はDBをバージョン10に上げ、`olid` を作品ID（`ol_work_id`）と版ID（`ol_edition_id`）に分け、初版の刊行年（`original_publication_year`）を加えた。上流の新しいバックアップには `olid` がないため、この変更は採用した。次回は `git log 8f203d1f..upstream/master` で以降の変更を確認する。
+
+| Openreads のコミット | よみごろでの対応 |
+| --- | --- |
+| `7b7214c5`、`f44f3122`、`f1cdc712`、`946a2552` | DBバージョン10、IDの分割、バックアップとCSVの新しい項目を移植した。よみごろ独自の列は従来どおり開くときに追加する。v9からの移行を `test/database/database_migration_test.dart` で確認する。Goの共通基盤は未知の項目をそのまま残すため変更不要。 |
+| `4f47bf23` | 検索から作品IDと初版年を保存する部分だけを移植した。ISBN検索で初版年を得るための追加のOpen Library問い合わせは省いた。日本のISBNはNDLサーチで調べる。 |
+| `c8772763` | 見送り。発売日順をNDLの版ごとの発売日で並べているため、初版年に切り替えるとシリーズの巻順が崩れる。 |
+| `73ca9fff` | 読書目標カードと年間まとめで、アニメーションを減らしたときの例外を防ぐ修正を移植した。 |
+| `854a9c6b`、`12b6fee0`、`bd4a6e69` | 表紙の一括取得を移植した。日本のISBNは版元ドットコムを先に試す。それ以外はOpen Libraryの書誌APIで50件ずつURLを調べ、ISBN指定の取得の制限（5分で100件）を避ける。テストは `test/resources/open_library_cover_test.dart`。 |
+| `96d60330`、`9267179d`、`bb34eca1`、`8c847570` | 表紙メニューからの削除、ISBN検索での出版社、入力欄を消した後のフォーカス、長い形式名の折り返しを移植した。 |
+| `ae82a776`、`6400b1df`、`2bb40a00`、`d78698a0`、`b10f3738` | 見送り。表紙の一括取得画面の作り直しと、後述の情報補完との共通化。よみごろの追加画面は `CoverFetcher` で表紙を取得するため、`2bb40a00` の不具合は起きない。 |
+| `798efdda`、`ee98d2a9`、`b45f5136`、`fc88ef9e` | 見送り。Open Libraryで本の情報を補完する機能。日本の本はOpen Libraryの情報が少ない。NDLサーチで同様の補完を作るかは別に判断する。 |
+| `03c3c834`、`b3a3d307`、`60d45f04`、`6080a033`、`69a5d867`、`ab13533f`、`a803a7d9`、`69f95af0`、`5d7f3047`、`5d515b50`、`77de704c`、`74fc335a` | 見送り。Open Libraryの検索結果と版一覧の作り直し。よみごろの検索画面は日本語検索に合わせて作り直してあり、構造が異なる。 |
+| `237c7c35`、`1fc9ec97`、`32470edb`、`c0966c4f`、`c068f568`、`7f7385bc`、`6d022850`、`8f203d1f`、`0241a6df`、`c5ed4f81` | 保留。本の編集フォームの作り直し。読みがな・シリーズ・レーベルなど、よみごろ独自の項目と重なるため、画面を比べてから採否を決める。初版年とOpen LibraryのIDはフォームではまだ編集できない。 |
+
+上流はDartの下限を3.0に上げたが、よみごろは2.18のままで、移植したコードではレコードとパターンを使わない形に書き換えた。
 
 ## 2026年12月16日
 
