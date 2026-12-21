@@ -234,7 +234,7 @@ SELECT ?item ?field ?value ?precision ?rank ?of WHERE {
     ?item ?claim ?statement . ?statement ?ps ?value ; wikibase:rank ?rank .
     OPTIONAL {
       ?field wikibase:statementValue ?psv .
-      ?statement ?psv/wikibase:timePrecision ?precision .
+      ?statement ?psv ?time . ?time wikibase:timePrecision ?precision .
     }
   } UNION {
     ?item rdfs:label ?value . FILTER(LANG(?value) IN ($languages))

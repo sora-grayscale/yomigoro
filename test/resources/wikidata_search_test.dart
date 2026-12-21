@@ -99,6 +99,13 @@ void main() {
         contains('VALUES ?item { wd:Q117663112 wd:Q155653 wd:Q485983 }'));
   });
 
+  test('the SPARQL has no variable in a property path', () {
+    // query.wikidata.org refuses ?p/wikibase:x; the answers here are canned
+    final query = WikidataSearch.sparqlFor(['Q1']);
+    expect(RegExp(r'\?\w+/').hasMatch(query), isFalse);
+    expect(RegExp(r'/\?\w+').hasMatch(query), isFalse);
+  });
+
   test('a long text pasted is cut', () async {
     final server = _Server();
     await WikidataSearch(client: server.client).search('あ' * 300);
