@@ -660,4 +660,12 @@ abstract class LocaleKeys {
   static const diary_other_day = 'diary_other_day';
   static const diary_empty_title = 'diary_empty_title';
   static const diary_unknown_entry_delete = 'diary_unknown_entry_delete';
+  static const diary_about = 'diary_about';
+  static const diary_month_count = 'diary_month_count';
+  static const diary_ordinal = 'diary_ordinal';
+  static const diary_first = 'diary_first';
+  static const diary_first_seen = 'diary_first_seen';
+  static const diary_times = 'diary_times';
+  static const diary_gap = 'diary_gap';
+  static const diary_gap_about = 'diary_gap_about';
 }

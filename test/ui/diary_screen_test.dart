@@ -156,6 +156,44 @@ void main() {
     }
   });
 
+  testWidgets('an entry of the timeline opens to be edited, its title the work',
+      (tester) async {
+    await pumpAt(tester, const DiaryScreen(), width: 412, scale: 1.0);
+    await tester.tap(find.textContaining('湯屋の階段'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EntrySheet), findsOneWidget);
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .popUntil((route) => route.isFirst);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('千と千尋の神隠し', findRichText: true).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(WorkScreen), findsOneWidget);
+  });
+
+  testWidgets('a note of the day of a viewing is under it', (tester) async {
+    Diary.current.value = DiaryFile(_diary.works, [
+      _e(1, _spirited, {'date': '2026-12-20', 'text': '観た'}),
+      _e(2, _spirited, {'date': '2026-12-20', 'type': 'note', 'text': '後で'}),
+    ]);
+    await pumpAt(tester, const DiaryScreen(), width: 412, scale: 1.0);
+    // one row of the title, the note folded under it
+    expect(find.text('千と千尋の神隠し', findRichText: true), findsOneWidget);
+    expect(find.text('後で'), findsOneWidget);
+  });
+
+  testWidgets('before typing, a work is a tap away', (tester) async {
+    await pumpAt(tester, const EntrySheet(type: diaryViewing),
+        width: 412, scale: 1.0);
+    // the unseen first
+    final chips = tester.widgetList<ActionChip>(find.byType(ActionChip));
+    expect((chips.first.label as Text).data, 'まだ観ていない映画');
+    await tester.tap(find.widgetWithText(ActionChip, '千と千尋の神隠し'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('記録すると3回観たことに'), findsOneWidget);
+  });
+
   group('with a database', () {
     setUpAll(() {
       sqfliteFfiInit();
@@ -232,6 +270,18 @@ void main() {
       expect(find.textContaining('トイレの光'), findsOneWidget);
     });
 
+    testWidgets('a title and done is a record', (tester) async {
+      await open(tester);
+      await pumpHome(tester);
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, '題名'), '怪物');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester, () => Diary.current.value.works.isNotEmpty);
+      expect(Diary.current.value.works.single['title'], '怪物');
+      expect(Diary.current.value.entries.single['date'], Diary.today());
+    });
+
     testWidgets('undoing a first record takes its new work away',
         (tester) async {
       await open(tester);
@@ -294,7 +344,7 @@ void main() {
       await pumpHome(tester);
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('キャンセル'));
+      await tester.tap(find.byTooltip('キャンセル'));
       await tester.pumpAndSettle();
       expect(find.text('変更を破棄しますか？'), findsNothing);
       expect(find.byType(EntrySheet), findsNothing);
@@ -307,7 +357,7 @@ void main() {
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, '感じたこと'), '途中');
-      await tester.tap(find.text('キャンセル'));
+      await tester.tap(find.byTooltip('キャンセル'));
       await tester.pumpAndSettle();
       expect(find.text('変更を破棄しますか？'), findsOneWidget);
     });

@@ -676,5 +676,13 @@
     "diary_viewing_count": "This makes {} viewings",
     "diary_other_day": "Another day",
     "diary_empty_title": "Enter a title",
-    "diary_unknown_entry_delete": "This record was made by a newer version and can’t be edited here. Delete it?"
+    "diary_unknown_entry_delete": "This record was made by a newer version and can’t be edited here. Delete it?",
+    "diary_about": "around {}",
+    "diary_month_count": "{} seen",
+    "diary_ordinal": "#{}",
+    "diary_first": "First",
+    "diary_first_seen": "First {}",
+    "diary_times": "{} times",
+    "diary_gap": "{} years",
+    "diary_gap_about": "about {} years"
 }

@@ -1,6 +1,7 @@
 /// Text as typed in Japanese, made comparable: titles that differ only in
-/// katakana and hiragana, full and half width letters and digits, case,
-/// spaces or middle dots are the same.
+/// katakana and hiragana, full and half width, ASCII case, spaces or
+/// middle dots are the same. Only ASCII is lowercased, so that it folds as
+/// Fold in core/diary (Go) does, rune for rune.
 String diaryFold(Object? text) {
   if (text is! String) return '';
   final out = StringBuffer();
@@ -35,9 +36,10 @@ String diaryFold(Object? text) {
     }
     // katakana to hiragana, ヴ included
     if (c >= 0x30A1 && c <= 0x30F6) c -= 0x60;
+    if (c >= 0x41 && c <= 0x5A) c += 0x20;
     out.writeCharCode(c);
   }
-  return out.toString().toLowerCase();
+  return out.toString();
 }
 
 // ｦ to ﾝ as full width katakana, turned to hiragana after

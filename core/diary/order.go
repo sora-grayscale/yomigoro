@@ -1,0 +1,209 @@
+package diary
+
+import (
+	"sort"
+	"strings"
+	"time"
+)
+
+// Fold makes text typed in Japanese comparable: titles that differ only in
+// katakana and hiragana, full and half width, ASCII case, spaces or middle
+// dots fold to the same text. Only ASCII is lowercased, so that Go and Dart
+// agree on every rune.
+func Fold(s string) string {
+	var out []rune
+	for _, c := range s {
+		switch c {
+		case ' ', '\t', '\n', '\u3000', '\u30fb', '\uff65', '\u00b7':
+			continue
+		}
+		// full width ASCII to half width
+		if c >= 0xff01 && c <= 0xff5e {
+			c -= 0xfee0
+		}
+		// half width katakana to full width, voicing marks joined
+		if c >= 0xff66 && c <= 0xff9d {
+			c = halfKana[c-0xff66]
+		} else if (c == 0xff9e || c == 0xff9f) && len(out) > 0 {
+			if v, ok := voice(out[len(out)-1], c == 0xff9f); ok {
+				out[len(out)-1] = v
+				continue
+			}
+		}
+		// katakana to hiragana, ヴ included
+		if c >= 0x30a1 && c <= 0x30f6 {
+			c -= 0x60
+		}
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		out = append(out, c)
+	}
+	return string(out)
+}
+
+// ｦ to ﾝ as full width katakana
+var halfKana = []rune("ヲァィゥェォャュョッーアイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン")
+
+// voice gives the hiragana with a voicing mark, or with a half one if semi
+func voice(kana rune, semi bool) (rune, bool) {
+	if !semi && kana == 'う' {
+		return 'ゔ', true
+	}
+	// か to ぢ, then つ, て and と
+	isKa := (kana >= 'か' && kana <= 'ぢ' && kana%2 == 1) ||
+		(kana >= 'つ' && kana <= 'ど' && kana%2 == 0)
+	isHa := kana >= 'は' && kana <= 'ぽ' && (kana-'は')%3 == 0
+	switch {
+	case !semi && (isKa || isHa):
+		return kana + 1, true
+	case semi && isHa:
+		return kana + 2, true
+	}
+	return 0, false
+}
+
+// Ordinals numbers the viewings of each work, the oldest 1, by entry ID.
+// Notes and entries of unknown types have no number.
+func Ordinals(entries []Row) map[string]int {
+	counts := map[string]int{}
+	numbers := map[string]int{}
+	sorted := Timeline(entries)
+	for i := len(sorted) - 1; i >= 0; i-- {
+		e := sorted[i]
+		if text(e, "type") != Viewing {
+			continue
+		}
+		work := text(e, "work_id")
+		counts[work]++
+		numbers[text(e, "id")] = counts[work]
+	}
+	return numbers
+}
+
+type workRank struct {
+	id      string
+	created time.Time
+	viewing Row // the newest viewing, nil if unseen
+	entry   Row // the newest entry of any type
+}
+
+// WorkOrder gives the IDs of works as the works list shows them: the last
+// seen first, then the unseen with entries by their newest, then works
+// without entries, the newest made first.
+func WorkOrder(works, entries []Row) []string {
+	ranks := map[string]*workRank{}
+	list := make([]*workRank, 0, len(works))
+	for _, w := range works {
+		created, _ := parseTime(w["created"])
+		r := &workRank{id: text(w, "id"), created: created}
+		ranks[r.id] = r
+		list = append(list, r)
+	}
+	for _, e := range entries {
+		r := ranks[text(e, "work_id")]
+		if r == nil {
+			continue
+		}
+		if r.entry == nil || Newer(e, r.entry) {
+			r.entry = e
+		}
+		if text(e, "type") == Viewing && (r.viewing == nil || Newer(e, r.viewing)) {
+			r.viewing = e
+		}
+	}
+	group := func(r *workRank) int {
+		switch {
+		case r.viewing != nil:
+			return 0
+		case r.entry != nil:
+			return 1
+		}
+		return 2
+	}
+	sort.SliceStable(list, func(i, j int) bool {
+		a, b := list[i], list[j]
+		if ga, gb := group(a), group(b); ga != gb {
+			return ga < gb
+		}
+		switch group(a) {
+		case 0:
+			if text(a.viewing, "id") != text(b.viewing, "id") {
+				return Newer(a.viewing, b.viewing)
+			}
+		case 1:
+			if text(a.entry, "id") != text(b.entry, "id") {
+				return Newer(a.entry, b.entry)
+			}
+		}
+		if !a.created.Equal(b.created) {
+			return a.created.After(b.created)
+		}
+		return a.id > b.id
+	})
+	ids := make([]string, len(list))
+	for i, r := range list {
+		ids[i] = r.id
+	}
+	return ids
+}
+
+// Suggest gives up to limit works for the title typed, by ID. With nothing
+// typed: the unseen first, then the last seen. Otherwise works whose title,
+// reading or original title is the text typed come first, then those that
+// start with it, then those that have it, each in the order of WorkOrder.
+func Suggest(works, entries []Row, typed string, limit int) []string {
+	order := WorkOrder(works, entries)
+	byID := map[string]Row{}
+	for _, w := range works {
+		byID[text(w, "id")] = w
+	}
+	seen := map[string]bool{}
+	for _, e := range entries {
+		if text(e, "type") == Viewing {
+			seen[text(e, "work_id")] = true
+		}
+	}
+	var buckets [3][]string
+	query := Fold(typed)
+	for _, id := range order {
+		if query == "" {
+			if seen[id] {
+				buckets[1] = append(buckets[1], id)
+			} else {
+				buckets[0] = append(buckets[0], id)
+			}
+			continue
+		}
+		best := -1
+		for _, key := range []string{"title", "title_reading", "original_title"} {
+			folded := Fold(text(byID[id], key))
+			rank := -1
+			switch {
+			case folded == "":
+			case folded == query:
+				rank = 0
+			case strings.HasPrefix(folded, query):
+				rank = 1
+			case strings.Contains(folded, query):
+				rank = 2
+			}
+			if rank >= 0 && (best < 0 || rank < best) {
+				best = rank
+			}
+		}
+		if best >= 0 {
+			buckets[best] = append(buckets[best], id)
+		}
+	}
+	ids := []string{}
+	for _, bucket := range buckets {
+		for _, id := range bucket {
+			if len(ids) == limit {
+				return ids
+			}
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}

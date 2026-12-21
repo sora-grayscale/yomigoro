@@ -7,6 +7,7 @@ import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
+import 'package:openreads/ui/diary_screen/diary_style.dart';
 
 /// Opens the sheet to log a viewing or a note. With [entry] it's edited;
 /// with [work] a new entry of that work is added (seen again, a note);
@@ -149,17 +150,6 @@ class _EntrySheetState extends State<EntrySheet> {
   }
 
   String _fold(Object? text) => diaryFold(text);
-
-  List<DiaryRow> get _suggestions {
-    final typed = _fold(_title.text);
-    if (_work != null || typed.isEmpty) return const [];
-    return [
-      for (final work in Diary.current.value.works)
-        if (['title', 'title_reading', 'original_title']
-            .any((key) => _fold(work[key]).contains(typed)))
-          work
-    ].take(5).toList();
-  }
 
   Future<bool> _confirmDiscard() async {
     if (!_changed) return true;
@@ -338,6 +328,7 @@ class _EntrySheetState extends State<EntrySheet> {
     final work = _work;
     final summary = work == null ? null : Diary.summaryOf(work['id'] as String);
     final canSave = !_saving && (work != null || _title.text.trim().isNotEmpty);
+    final colors = Theme.of(context).colorScheme;
 
     return PopScope(
       canPop: !_changed && !_saving,
@@ -352,142 +343,150 @@ class _EntrySheetState extends State<EntrySheet> {
         padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _isNote
-                    ? LocaleKeys.diary_add_note.tr()
-                    : LocaleKeys.diary_record.tr(),
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 16),
-              if (work != null)
-                _buildWork(work, summary!)
-              else
-                _buildTitleField(),
-              const SizedBox(height: 12),
-              _buildDate(),
-              const SizedBox(height: 12),
-              Row(
+        // the fields scroll, 保存 stays above the keyboard
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              child: Row(
                 children: [
-                  // rebuild the stars when the rating is cleared
-                  KeyedSubtree(
-                    key: ValueKey(_rating == null),
-                    child: RatingBar.builder(
-                      initialRating: (_rating ?? 0) / 10,
-                      allowHalfRating: true,
-                      minRating: 0.5,
-                      itemSize: 36,
-                      itemBuilder: (_, __) => Icon(
-                        Icons.star_rounded,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      onRatingUpdate: (value) => setState(() {
-                        _rating = (value * 10).round();
-                        _error = null;
-                      }),
+                  IconButton(
+                    tooltip: LocaleKeys.cancel.tr(),
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: _saving
+                        ? null
+                        : () async {
+                            if (await _confirmDiscard() && context.mounted) {
+                              Navigator.of(context).pop();
+                            }
+                          },
+                  ),
+                  Expanded(
+                    child: Text(
+                      _isNote
+                          ? LocaleKeys.diary_add_note.tr()
+                          : LocaleKeys.diary_record.tr(),
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
-                  if (_rating != null)
-                    IconButton(
-                      tooltip: LocaleKeys.clear_field.tr(),
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => setState(() => _rating = null),
-                    ),
-                ],
-              ),
-              if (_rating != null && _date.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    LocaleKeys.diary_undated_rating.tr(),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _text,
-                minLines: 3,
-                maxLines: 8,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: LocaleKeys.diary_feeling.tr(),
-                  border: const OutlineInputBorder(),
-                ),
-                onChanged: (_) => setState(() => _error = null),
-              ),
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: Text(LocaleKeys.diary_details.tr()),
-                children: [
-                  if (work == null) ...[
-                    _field(_year, LocaleKeys.diary_year.tr(),
-                        keyboard: TextInputType.number),
-                    _field(_creators, LocaleKeys.diary_creators.tr()),
-                    _field(_reading, LocaleKeys.diary_title_reading.tr()),
-                    _field(_original, LocaleKeys.diary_original_title.tr()),
-                  ],
-                  _field(_place, LocaleKeys.diary_place.tr()),
-                  _field(_withWhom, LocaleKeys.diary_with_whom.tr()),
-                  _field(_part, LocaleKeys.diary_part.tr()),
-                ],
-              ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    _error!,
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error),
-                  ),
-                ),
-              const SizedBox(height: 12),
-              // wraps on narrow screens and large text
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                runSpacing: 8,
-                children: [
                   if (widget.entry != null)
-                    TextButton.icon(
-                      onPressed: _saving ? null : _delete,
+                    IconButton(
+                      tooltip: LocaleKeys.diary_delete_entry.tr(),
                       icon: const Icon(Icons.delete_outline_rounded),
-                      label: Text(LocaleKeys.diary_delete_entry.tr()),
-                    )
-                  else
-                    const SizedBox.shrink(),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: _saving
-                            ? null
-                            : () async {
-                                if (await _confirmDiscard() &&
-                                    context.mounted) {
-                                  Navigator.of(context).pop();
-                                }
-                              },
-                        child: Text(LocaleKeys.cancel.tr()),
-                      ),
-                      FilledButton(
-                        onPressed: canSave ? _save : null,
-                        child: Text(LocaleKeys.save.tr()),
-                      ),
-                    ],
-                  ),
+                      onPressed: _saving ? null : _delete,
+                    ),
                 ],
               ),
-            ],
-          ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (work != null)
+                      _buildWork(work, summary!)
+                    else
+                      _buildTitleField(),
+                    const SizedBox(height: 12),
+                    _buildDate(),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _text,
+                      minLines: 3,
+                      maxLines: 8,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(
+                        labelText: LocaleKeys.diary_feeling.tr(),
+                        alignLabelWithHint: true,
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: (_) => setState(() => _error = null),
+                    ),
+                    const SizedBox(height: 8),
+                    _buildRating(),
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text(LocaleKeys.diary_details.tr()),
+                      children: [
+                        if (work == null) ...[
+                          _field(_year, LocaleKeys.diary_year.tr(),
+                              keyboard: TextInputType.number),
+                          _field(_creators, LocaleKeys.diary_creators.tr()),
+                          _field(_reading, LocaleKeys.diary_title_reading.tr()),
+                          _field(
+                              _original, LocaleKeys.diary_original_title.tr()),
+                        ],
+                        _field(_place, LocaleKeys.diary_place.tr()),
+                        _field(_withWhom, LocaleKeys.diary_with_whom.tr()),
+                        _field(_part, LocaleKeys.diary_part.tr()),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(_error!, style: TextStyle(color: colors.error)),
+              ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: FilledButton(
+                  onPressed: canSave ? _save : null,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: Text(LocaleKeys.save.tr()),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _buildRating() {
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        // rebuild the stars when the rating is cleared
+        KeyedSubtree(
+          key: ValueKey(_rating == null),
+          child: RatingBar.builder(
+            initialRating: (_rating ?? 0) / 10,
+            allowHalfRating: true,
+            minRating: 0.5,
+            itemSize: 32,
+            itemBuilder: (_, __) => Icon(
+              Icons.star_rounded,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            onRatingUpdate: (value) => setState(() {
+              _rating = (value * 10).round();
+              _error = null;
+            }),
+          ),
+        ),
+        if (_rating != null)
+          IconButton(
+            tooltip: LocaleKeys.clear_field.tr(),
+            icon: const Icon(Icons.close_rounded),
+            onPressed: () => setState(() => _rating = null),
+          ),
+        if (_rating != null && _date.isEmpty)
+          Text(
+            LocaleKeys.diary_undated_rating.tr(),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+      ],
     );
   }
 
@@ -507,23 +506,32 @@ class _EntrySheetState extends State<EntrySheet> {
   }
 
   Widget _buildWork(DiaryRow work, DiarySummary summary) {
-    final next = summary.times + 1;
-    return Card.outlined(
-      margin: EdgeInsets.zero,
-      child: ListTile(
-        title: Text(work['title'] as String),
-        subtitle: widget.entry == null && !_isNote
-            ? Text(LocaleKeys.diary_viewing_count.tr(args: ['$next']))
-            : null,
+    final style = DiaryText(context);
+    final line = [
+      diaryWorkLine(work),
+      if (widget.entry == null && !_isNote)
+        LocaleKeys.diary_viewing_count.tr(args: ['${summary.times + 1}']),
+    ].where((text) => text.isNotEmpty).join(' · ');
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(work['title'] as String,
+                  style: Theme.of(context).textTheme.titleLarge),
+              if (line.isNotEmpty) Text(line, style: style.meta),
+            ],
+          ),
+        ),
         // a work picked from the suggestions can be changed
-        trailing: widget.work == null
-            ? IconButton(
-                tooltip: LocaleKeys.cancel.tr(),
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () => setState(() => _work = null),
-              )
-            : null,
-      ),
+        if (widget.work == null)
+          IconButton(
+            tooltip: LocaleKeys.clear_field.tr(),
+            icon: const Icon(Icons.close_rounded),
+            onPressed: () => setState(() => _work = null),
+          ),
+      ],
     );
   }
 
@@ -565,27 +573,71 @@ class _EntrySheetState extends State<EntrySheet> {
   }
 
   Widget _buildTitleField() {
-    final suggestions = _suggestions;
+    final diary = Diary.current.value;
+    final byId = {for (final work in diary.works) work['id']: work};
+    final typed = _title.text.trim().isNotEmpty;
+    final suggestions = [
+      for (final id in diarySuggest(diary.works, diary.entries, _title.text, 5))
+        byId[id]!,
+    ];
+    final style = DiaryText(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
           controller: _title,
           autofocus: true,
-          textInputAction: TextInputAction.next,
+          // a title is enough: done saves
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) {
+            if (!_saving && _title.text.trim().isNotEmpty) _save();
+          },
           decoration: InputDecoration(
             labelText: LocaleKeys.diary_title.tr(),
             border: const OutlineInputBorder(),
           ),
         ),
-        for (final work in suggestions)
-          ListTile(
-            dense: true,
-            leading: const Icon(Icons.movie_outlined),
-            title: Text(work['title'] as String),
-            subtitle: Text(_workLine(work)),
-            onTap: () => setState(() => _work = work),
+        // before typing: one tap for a work to see or seen lately
+        if (!typed && suggestions.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final work in suggestions)
+                  ActionChip(
+                    label: Text(work['title'] as String),
+                    onPressed: () => setState(() => _work = work),
+                  ),
+              ],
+            ),
           ),
+        if (typed)
+          for (final work in suggestions)
+            InkWell(
+              onTap: () => setState(() => _work = work),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(Icons.north_west_rounded,
+                        size: 18, color: style.colors.onSurfaceVariant),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(work['title'] as String, style: style.title),
+                          if (_workLine(work).isNotEmpty)
+                            Text(_workLine(work), style: style.meta),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
       ],
     );
   }
@@ -593,11 +645,11 @@ class _EntrySheetState extends State<EntrySheet> {
   String _workLine(DiaryRow work) {
     final summary = Diary.summaryOf(work['id'] as String);
     return [
-      if (work['year'] != null) '${work['year']}',
+      diaryWorkLine(work),
       if (summary.unseen)
         LocaleKeys.diary_unseen.tr()
       else
         LocaleKeys.diary_seen_times.tr(args: ['${summary.times}']),
-    ].join(' · ');
+    ].where((text) => text.isNotEmpty).join(' · ');
   }
 }

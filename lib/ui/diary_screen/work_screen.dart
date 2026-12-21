@@ -1,11 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
-import 'package:openreads/ui/diary_screen/diary_screen.dart';
+import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:openreads/ui/diary_screen/work_edit_sheet.dart';
 
@@ -65,9 +64,50 @@ class WorkScreen extends StatelessWidget {
           });
           return Scaffold(appBar: AppBar());
         }
-        final entries = Diary.entriesOf(workId);
+        final entries = diaryTimeline(Diary.entriesOf(workId));
         final summary = DiarySummary.of(entries);
+        final ordinals = diaryOrdinals(entries);
+        final style = DiaryText(context);
         final textTheme = Theme.of(context).textTheme;
+
+        // when it was first seen, if the day or month or year is known
+        String? first;
+        for (final entry in entries.reversed) {
+          final date = entry['date'] as String? ?? '';
+          if (entry['type'] == diaryViewing && date.isNotEmpty) {
+            first = date;
+            break;
+          }
+        }
+        final story = [
+          if (first != null)
+            LocaleKeys.diary_first_seen
+                .tr(args: [diaryDateText(context, first)]),
+          if (summary.unseen)
+            LocaleKeys.diary_unseen.tr()
+          else
+            LocaleKeys.diary_times.tr(args: ['${summary.times}']),
+          if (summary.rating != null) diaryRatingText(summary.rating!),
+        ].join(' · ');
+        final credits = diaryWorkLine(work);
+
+        // the gap of years before each viewing, from the one before it
+        final journal = <Widget>[];
+        String? newer;
+        for (final entry in entries) {
+          final date = entry['date'] as String? ?? '';
+          if (entry['type'] != diaryViewing) {
+            journal.add(_JournalEntry(entry: entry));
+            continue;
+          }
+          final gap = newer == null ? null : diaryGapText(newer, date);
+          if (gap != null) journal.add(_Gap(gap));
+          journal.add(_JournalEntry(
+            entry: entry,
+            ordinal: ordinals[entry['id']],
+          ));
+          if (date.isNotEmpty) newer = date;
+        }
 
         return Scaffold(
           appBar: AppBar(
@@ -91,47 +131,36 @@ class WorkScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
             children: [
               Text(work['title'] as String, style: textTheme.headlineSmall),
-              for (final key in ['title_reading', 'original_title'])
+              for (final key in ['original_title', 'title_reading'])
                 if (work[key] is String)
-                  Text(work[key] as String, style: textTheme.bodyMedium),
-              const SizedBox(height: 8),
-              Text(workLine(context, work, summary),
-                  style: textTheme.bodyMedium),
-              if (summary.rating != null)
+                  Text(work[key] as String, style: style.meta),
+              if (credits.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: RatingBarIndicator(
-                    rating: summary.rating! / 10,
-                    itemSize: 20,
-                    itemBuilder: (_, __) => Icon(
-                      Icons.star_rounded,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
+                  child: Text(credits, style: textTheme.bodyMedium),
                 ),
+              const SizedBox(height: 8),
+              Text(story, style: style.accent),
               const SizedBox(height: 16),
-              Row(
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
                 children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () => showEntrySheet(context, work: work),
-                      icon: const Icon(Icons.replay_rounded),
-                      label: Text(LocaleKeys.diary_seen_again.tr()),
-                    ),
+                  FilledButton.icon(
+                    onPressed: () => showEntrySheet(context, work: work),
+                    icon: const Icon(Icons.replay_rounded),
+                    label: Text(LocaleKeys.diary_seen_again.tr()),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () =>
-                          showEntrySheet(context, work: work, type: diaryNote),
-                      icon: const Icon(Icons.chat_bubble_outline_rounded),
-                      label: Text(LocaleKeys.diary_add_note.tr()),
-                    ),
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        showEntrySheet(context, work: work, type: diaryNote),
+                    icon: const Icon(Icons.chat_bubble_outline_rounded),
+                    label: Text(LocaleKeys.diary_add_note.tr()),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              for (final entry in entries) _EntryCard(entry: entry),
+              const SizedBox(height: 24),
+              ...journal,
             ],
           ),
         );
@@ -140,10 +169,40 @@ class WorkScreen extends StatelessWidget {
   }
 }
 
-class _EntryCard extends StatelessWidget {
-  const _EntryCard({required this.entry});
+/// Years between two viewings, on the line of the journal
+class _Gap extends StatelessWidget {
+  const _Gap(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DiaryText(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 12,
+            child: Center(
+              child: Container(
+                  width: 2, height: 24, color: style.colors.outlineVariant),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Text('— $text —', style: style.meta),
+        ],
+      ),
+    );
+  }
+}
+
+/// An entry on the line of the journal: when, which time, what was felt
+class _JournalEntry extends StatelessWidget {
+  const _JournalEntry({required this.entry, this.ordinal});
 
   final DiaryRow entry;
+  final int? ordinal;
 
   /// An entry of a later version can't be edited here, only deleted
   Future<void> _deleteUnknown(BuildContext context) async {
@@ -179,55 +238,78 @@ class _EntryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = entry['type'];
     final known = type == diaryViewing || type == diaryNote;
-    final rating = entry['rating'] as int?;
-    final textTheme = Theme.of(context).textTheme;
-    final details = [
-      for (final key in ['part', 'place', 'with_whom'])
-        if (entry[key] is String) entry[key] as String
-    ];
+    final style = DiaryText(context);
+    final date = entry['date'] as String? ?? '';
+    final details = diaryEntryLine(entry);
+    final viewing = type == diaryViewing;
 
-    return Card.outlined(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: known
-            ? () => showEntrySheet(context, entry: entry)
-            : () => _deleteUnknown(context),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                [
-                  diaryDateText(context, entry['date'] as String?),
-                  if (type == diaryNote) LocaleKeys.diary_note.tr(),
-                  if (!known) LocaleKeys.diary_unknown_entry.tr(),
-                ].join(' · '),
-                style: textTheme.labelLarge,
-              ),
-              if (rating != null)
-                RatingBarIndicator(
-                  rating: rating / 10,
-                  itemSize: 18,
-                  itemBuilder: (_, __) => Icon(
-                    Icons.star_rounded,
-                    color: Theme.of(context).colorScheme.primary,
+    final label = [
+      date.isEmpty
+          ? LocaleKeys.diary_undated.tr()
+          : diaryAboutText(context, date) ?? diaryDateText(context, date),
+      if (viewing && ordinal != null)
+        ordinal == 1
+            ? LocaleKeys.diary_first.tr()
+            : LocaleKeys.diary_ordinal.tr(args: ['$ordinal']),
+      if (type == diaryNote) LocaleKeys.diary_note.tr(),
+      if (!known) LocaleKeys.diary_unknown_entry.tr(),
+    ].join(' · ');
+
+    return InkWell(
+      onTap: known
+          ? () => showEntrySheet(context, entry: entry)
+          : () => _deleteUnknown(context),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // the line of the journal, a dot at each viewing
+            SizedBox(
+              width: 12,
+              child: Column(
+                children: [
+                  const SizedBox(height: 6),
+                  Container(
+                    width: viewing ? 10 : 6,
+                    height: viewing ? 10 : 6,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: viewing
+                          ? style.colors.primary
+                          : style.colors.outlineVariant,
+                    ),
                   ),
+                  Expanded(
+                    child:
+                        Container(width: 2, color: style.colors.outlineVariant),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: viewing ? style.accent : style.meta),
+                    if (entry['text'] is String)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child:
+                            Text(entry['text'] as String, style: style.feeling),
+                      ),
+                    if (details.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(details, style: style.meta),
+                      ),
+                  ],
                 ),
-              if (entry['text'] is String)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child:
-                      Text(entry['text'] as String, style: textTheme.bodyLarge),
-                ),
-              if (details.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(details.join(' · '), style: textTheme.bodySmall),
-                ),
-            ],
-          ),
+              ),
+            ),
+          ],
         ),
       ),
     );

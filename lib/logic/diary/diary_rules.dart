@@ -9,6 +9,8 @@ library diary_rules;
 
 import 'dart:convert';
 
+import 'package:openreads/logic/diary/diary_text.dart';
+
 typedef DiaryRow = Map<String, Object?>;
 
 /// The diary in a v5 backup archive
@@ -312,4 +314,120 @@ class DiarySummary {
       lastDate: lastDate.isEmpty ? null : lastDate,
     );
   }
+}
+
+/// Numbers the viewings of each work, the oldest 1, by entry ID. Notes and
+/// entries of unknown types have no number.
+Map<String, int> diaryOrdinals(Iterable<DiaryRow> entries) {
+  final counts = <String, int>{};
+  final numbers = <String, int>{};
+  for (final entry in diaryTimeline(entries).reversed) {
+    if (entry['type'] != diaryViewing) continue;
+    final work = _text(entry, 'work_id');
+    final count = (counts[work] ?? 0) + 1;
+    counts[work] = count;
+    numbers[_text(entry, 'id')] = count;
+  }
+  return numbers;
+}
+
+class _WorkRank {
+  _WorkRank(this.id, this.created);
+
+  final String id;
+  final DateTime? created;
+  DiaryRow? viewing; // the newest, null if unseen
+  DiaryRow? entry; // the newest of any type
+
+  int get group => viewing != null
+      ? 0
+      : entry != null
+          ? 1
+          : 2;
+}
+
+/// The IDs of works as the works list shows them: the last seen first,
+/// then the unseen with entries by their newest, then works without
+/// entries, the newest made first
+List<String> diaryWorkOrder(
+    Iterable<DiaryRow> works, Iterable<DiaryRow> entries) {
+  final ranks = <String, _WorkRank>{};
+  final list = <_WorkRank>[];
+  for (final work in works) {
+    final rank = _WorkRank(_text(work, 'id'), _parseTime(work['created']));
+    ranks[rank.id] = rank;
+    list.add(rank);
+  }
+  for (final entry in entries) {
+    final rank = ranks[_text(entry, 'work_id')];
+    if (rank == null) continue;
+    if (rank.entry == null || diaryEntryIsNewer(entry, rank.entry!)) {
+      rank.entry = entry;
+    }
+    if (entry['type'] == diaryViewing &&
+        (rank.viewing == null || diaryEntryIsNewer(entry, rank.viewing!))) {
+      rank.viewing = entry;
+    }
+  }
+  int newest(DiaryRow a, DiaryRow b) {
+    if (_text(a, 'id') == _text(b, 'id')) return 0;
+    return diaryEntryIsNewer(a, b) ? -1 : 1;
+  }
+
+  // sort is not stable, so every tie is broken
+  list.sort((a, b) {
+    if (a.group != b.group) return a.group - b.group;
+    if (a.group == 0) {
+      final order = newest(a.viewing!, b.viewing!);
+      if (order != 0) return order;
+    } else if (a.group == 1) {
+      final order = newest(a.entry!, b.entry!);
+      if (order != 0) return order;
+    }
+    final ca = a.created, cb = b.created;
+    if (ca != null && cb != null && !ca.isAtSameMomentAs(cb)) {
+      return ca.isAfter(cb) ? -1 : 1;
+    }
+    return b.id.compareTo(a.id);
+  });
+  return [for (final rank in list) rank.id];
+}
+
+/// Up to [limit] works for the title [typed], by ID. With nothing typed:
+/// the unseen first, then the last seen. Otherwise works whose title,
+/// reading or original title is the text typed come first, then those that
+/// start with it, then those that have it, each in [diaryWorkOrder].
+List<String> diarySuggest(Iterable<DiaryRow> works, Iterable<DiaryRow> entries,
+    String typed, int limit) {
+  final order = diaryWorkOrder(works, entries);
+  final byId = {for (final work in works) _text(work, 'id'): work};
+  final seen = {
+    for (final entry in entries)
+      if (entry['type'] == diaryViewing) _text(entry, 'work_id'),
+  };
+  final buckets = [<String>[], <String>[], <String>[]];
+  final query = diaryFold(typed);
+  for (final id in order) {
+    if (query.isEmpty) {
+      buckets[seen.contains(id) ? 1 : 0].add(id);
+      continue;
+    }
+    var best = -1;
+    for (final key in ['title', 'title_reading', 'original_title']) {
+      final folded = diaryFold(_text(byId[id]!, key));
+      var rank = -1;
+      if (folded.isEmpty) {
+        rank = -1;
+      } else if (folded == query) {
+        rank = 0;
+      } else if (folded.startsWith(query)) {
+        rank = 1;
+      } else if (folded.contains(query)) {
+        rank = 2;
+      }
+      if (rank >= 0 && (best < 0 || rank < best)) best = rank;
+    }
+    if (best >= 0) buckets[best].add(id);
+  }
+  return [for (final bucket in buckets) ...bucket].take(limit).toList();
 }

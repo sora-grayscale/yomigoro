@@ -669,5 +669,13 @@
     "diary_viewing_count": "記録すると{}回観たことになります",
     "diary_other_day": "ほかの日",
     "diary_empty_title": "題名を入れてください",
-    "diary_unknown_entry_delete": "この記録は新しい版で作られたもので、ここでは編集できません。削除しますか？"
+    "diary_unknown_entry_delete": "この記録は新しい版で作られたもので、ここでは編集できません。削除しますか？",
+    "diary_about": "{}ごろ",
+    "diary_month_count": "{}本",
+    "diary_ordinal": "{}回目",
+    "diary_first": "初めて",
+    "diary_first_seen": "初めて {}",
+    "diary_times": "{}回",
+    "diary_gap": "{}年",
+    "diary_gap_about": "約{}年"
 }

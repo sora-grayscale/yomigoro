@@ -26,6 +26,29 @@ type cases struct {
 		Entries []Row    `json:"entries"`
 		Order   []string `json:"order"`
 	} `json:"timeline"`
+	Fold []struct {
+		Text   string `json:"text"`
+		Expect string `json:"expect"`
+	} `json:"fold"`
+	Ordinals []struct {
+		Name    string         `json:"name"`
+		Entries []Row          `json:"entries"`
+		Expect  map[string]int `json:"expect"`
+	} `json:"ordinals"`
+	WorksOrder []struct {
+		Name    string   `json:"name"`
+		Works   []Row    `json:"works"`
+		Entries []Row    `json:"entries"`
+		Order   []string `json:"order"`
+	} `json:"works_order"`
+	Suggest []struct {
+		Name    string   `json:"name"`
+		Works   []Row    `json:"works"`
+		Entries []Row    `json:"entries"`
+		Typed   string   `json:"typed"`
+		Limit   int      `json:"limit"`
+		Expect  []string `json:"expect"`
+	} `json:"suggest"`
 	Files []struct {
 		Name  string `json:"name"`
 		Text  string `json:"text"`
@@ -144,6 +167,51 @@ func TestValidDate(t *testing.T) {
 	} {
 		if got := ValidDate(date); got != want {
 			t.Errorf("ValidDate(%q) = %v", date, got)
+		}
+	}
+}
+
+func TestFold(t *testing.T) {
+	for _, c := range load(t).Fold {
+		if got := Fold(c.Text); got != c.Expect {
+			t.Errorf("Fold(%q) = %q, want %q", c.Text, got, c.Expect)
+		}
+	}
+}
+
+func TestOrdinals(t *testing.T) {
+	for _, c := range load(t).Ordinals {
+		if got := Ordinals(c.Entries); !reflect.DeepEqual(got, c.Expect) {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
+		}
+	}
+}
+
+func reversed(rows []Row) []Row {
+	out := make([]Row, len(rows))
+	for i, r := range rows {
+		out[len(rows)-1-i] = r
+	}
+	return out
+}
+
+func TestWorkOrder(t *testing.T) {
+	for _, c := range load(t).WorksOrder {
+		// the order doesn't depend on the order rows come in
+		for _, works := range [][]Row{c.Works, reversed(c.Works)} {
+			got := WorkOrder(works, reversed(c.Entries))
+			if !reflect.DeepEqual(got, c.Order) {
+				t.Errorf("%s: got %v, want %v", c.Name, got, c.Order)
+			}
+		}
+	}
+}
+
+func TestSuggest(t *testing.T) {
+	for _, c := range load(t).Suggest {
+		got := Suggest(c.Works, c.Entries, c.Typed, c.Limit)
+		if !reflect.DeepEqual(got, c.Expect) {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
 		}
 	}
 }
