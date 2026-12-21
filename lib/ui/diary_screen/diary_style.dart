@@ -56,12 +56,66 @@ Widget diaryMetaLine(BuildContext context, DiaryRow entry,
   );
 }
 
-/// The year and creators of a work in one line
-String diaryWorkLine(DiaryRow work) {
+/// The year and creators of a work in one line, its kind first when
+/// [kind]: アニメ · 2023 · 監督
+String diaryWorkLine(DiaryRow work, {bool kind = false}) {
   return [
+    if (kind) diaryKindText(diaryKind(work)),
     if (work['year'] != null) '${work['year']}',
     if (work['creators'] is String) work['creators'] as String,
   ].join(' · ');
+}
+
+/// 映画, ドラマ, アニメ or そのほか
+String diaryKindText(String kind) => 'diary_kind_$kind'.tr();
+
+/// The kinds of [works], in the order of [diaryKinds]
+List<String> diaryKindsOf(Iterable<DiaryRow> works) {
+  final found = {for (final work in works) diaryKind(work)};
+  return [
+    for (final kind in diaryKinds)
+      if (found.contains(kind)) kind,
+  ];
+}
+
+/// One row of chips to choose a kind of: [kinds], and すべて first when
+/// [all], which is null chosen
+class DiaryKindChips extends StatelessWidget {
+  const DiaryKindChips({
+    super.key,
+    required this.chosen,
+    required this.onChosen,
+    this.kinds = diaryKinds,
+    this.all = false,
+  });
+
+  final String? chosen;
+  final ValueChanged<String?> onChosen;
+  final List<String> kinds;
+  final bool all;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget chip(String? kind, String label) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ChoiceChip(
+            label: Text(label),
+            showCheckmark: false,
+            visualDensity: VisualDensity.compact,
+            selected: chosen == kind,
+            onSelected: (_) => onChosen(kind),
+          ),
+        );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          if (all) chip(null, LocaleKeys.diary_kind_all.tr()),
+          for (final kind in kinds) chip(kind, diaryKindText(kind)),
+        ],
+      ),
+    );
+  }
 }
 
 /// Years between two dates of viewings, for the gap between them on a

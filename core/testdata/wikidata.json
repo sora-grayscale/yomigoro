@@ -5342,6 +5342,101 @@
     ]
    },
    "sitelinks": 0
+  },
+  "Q900000005": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q5398426"
+        }
+       }
+      },
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q63952888"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q900000005",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "二つの類"
+    }
+   },
+   "sitelinks": 0
+  },
+  "Q900000006": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q5398426"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P4086": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": "99999"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q900000006",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "テレビだけのアニメ"
+    }
+   },
+   "sitelinks": 0
+  },
+  "Q900000007": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q1259759"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q900000007",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "短いドラマ"
+    }
+   },
+   "sitelinks": 0
   }
  },
  "names": {
@@ -6039,7 +6134,7 @@
      "imdb": "tt0000003",
      "wikidata": "Q900000001"
     },
-    "kind": "series",
+    "kind": "drama",
     "title": "Only English",
     "year": 1999
    },
@@ -6054,7 +6149,7 @@
      "imdb": "tt0000003",
      "wikidata": "Q900000001"
     },
-    "kind": "series",
+    "kind": "drama",
     "title": "Only English",
     "year": 1999
    },
@@ -6072,7 +6167,7 @@
      "imdb": "tt0000003",
      "wikidata": "Q900000001"
     },
-    "kind": "series",
+    "kind": "drama",
     "title": "Only English",
     "year": 1999
    }
@@ -6086,7 +6181,7 @@
     "external_ids": {
      "wikidata": "Q900000004"
     },
-    "kind": "series",
+    "kind": "drama",
     "original_title": "Mul Name",
     "title": "オンリー",
     "year": 2010
@@ -6101,7 +6196,7 @@
     "external_ids": {
      "wikidata": "Q900000004"
     },
-    "kind": "series",
+    "kind": "drama",
     "title": "Mul Name",
     "year": 2010
    }
@@ -6124,6 +6219,43 @@
    "item": "Q900000003",
    "name": "not a work",
    "typed": "小説"
+  },
+  {
+   "expect": {
+    "external_ids": {
+     "wikidata": "Q900000005"
+    },
+    "kind": "anime",
+    "title": "二つの類"
+   },
+   "item": "Q900000005",
+   "name": "a television series and an anime one: anime, whatever the order",
+   "typed": "二つの類"
+  },
+  {
+   "expect": {
+    "external_ids": {
+     "mal": "99999",
+     "wikidata": "Q900000006"
+    },
+    "kind": "anime",
+    "title": "テレビだけのアニメ"
+   },
+   "item": "Q900000006",
+   "name": "only a television series, with a MyAnimeList ID: anime",
+   "typed": "テレビだけ"
+  },
+  {
+   "expect": {
+    "external_ids": {
+     "wikidata": "Q900000007"
+    },
+    "kind": "drama",
+    "title": "短いドラマ"
+   },
+   "item": "Q900000007",
+   "name": "a miniseries: drama",
+   "typed": "短いドラマ"
   }
  ],
  "names_of": [
@@ -6170,16 +6302,16 @@
   "Q93204": "movie",
   "Q506240": "movie",
   "Q229390": "movie",
-  "Q5398426": "series",
-  "Q63952888": "series",
-  "Q581714": "series",
-  "Q526877": "series",
-  "Q117467246": "series",
-  "Q1107": "series",
-  "Q1259759": "series",
-  "Q3464665": "series",
-  "Q100269041": "series",
-  "Q220898": "series",
-  "Q1047299": "series"
+  "Q5398426": "drama",
+  "Q63952888": "anime",
+  "Q581714": "anime",
+  "Q526877": "drama",
+  "Q117467246": "anime",
+  "Q1107": "anime",
+  "Q1259759": "drama",
+  "Q3464665": "drama",
+  "Q100269041": "anime",
+  "Q220898": "anime",
+  "Q1047299": "anime"
  }
 }

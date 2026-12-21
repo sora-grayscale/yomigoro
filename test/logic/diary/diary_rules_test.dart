@@ -25,6 +25,7 @@ void main() {
       'suggest',
       'same',
       'folded_notes',
+      'kinds',
     ]) {
       expect(_cases[key], isNotEmpty, reason: key);
     }
@@ -160,6 +161,18 @@ void main() {
         final entries = _rows(c['entries']);
         expect(diaryFoldedNotes(entries), c['expect']);
         expect(diaryFoldedNotes(entries.reversed), c['expect']);
+      });
+    }
+  });
+
+  group('diaryKind', () {
+    final kinds = _cases['kinds'] as Map;
+    test('the kinds', () => expect(diaryKinds, kinds['list']));
+    for (final c in kinds['works'] as List) {
+      test(c['name'], () {
+        final work = (c['work'] as Map).cast<String, Object?>();
+        expect(diaryKind(work), c['kind']);
+        expect(diaryEpisodic(work), c['episodic']);
       });
     }
   });

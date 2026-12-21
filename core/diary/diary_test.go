@@ -61,6 +61,15 @@ type cases struct {
 		Entries []Row             `json:"entries"`
 		Expect  map[string]string `json:"expect"`
 	} `json:"folded_notes"`
+	Kinds struct {
+		List  []string `json:"list"`
+		Works []struct {
+			Name     string `json:"name"`
+			Work     Row    `json:"work"`
+			Kind     string `json:"kind"`
+			Episodic bool   `json:"episodic"`
+		} `json:"works"`
+	} `json:"kinds"`
 	Files []struct {
 		Name  string `json:"name"`
 		Text  string `json:"text"`
@@ -242,6 +251,21 @@ func TestFoldedNotes(t *testing.T) {
 			if got := FoldedNotes(entries); !reflect.DeepEqual(got, c.Expect) {
 				t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
 			}
+		}
+	}
+}
+
+func TestKinds(t *testing.T) {
+	c := load(t).Kinds
+	if !reflect.DeepEqual(Kinds, c.List) {
+		t.Errorf("got %v, want %v", Kinds, c.List)
+	}
+	for _, w := range c.Works {
+		if got := Kind(w.Work); got != w.Kind {
+			t.Errorf("%s: got %q, want %q", w.Name, got, w.Kind)
+		}
+		if got := Episodic(w.Work); got != w.Episodic {
+			t.Errorf("%s: episodic got %v, want %v", w.Name, got, w.Episodic)
 		}
 	}
 }

@@ -680,7 +680,13 @@ abstract class LocaleKeys {
   static const diary_wikidata_setting = 'diary_wikidata_setting';
   static const diary_wikidata_setting_note = 'diary_wikidata_setting_note';
   static const diary_wikidata_new = 'diary_wikidata_new';
-  static const diary_series = 'diary_series';
+  static const diary_kind_movie = 'diary_kind_movie';
+  static const diary_kind_drama = 'diary_kind_drama';
+  static const diary_kind_anime = 'diary_kind_anime';
+  static const diary_kind_other = 'diary_kind_other';
+  static const diary_kind_all = 'diary_kind_all';
+  static const diary_count = 'diary_count';
+  static const diary_kind = 'diary_kind';
   static const diary_wikidata_not_saved = 'diary_wikidata_not_saved';
   static const diary_change = 'diary_change';
   static const diary_wikidata_notice = 'diary_wikidata_notice';

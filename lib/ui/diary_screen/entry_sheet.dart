@@ -95,6 +95,9 @@ class _EntrySheetState extends State<EntrySheet> {
   late String _date = widget.entry == null ? Diary.today() : _old('date');
   late int? _rating = widget.entry?['rating'] as int?;
   late DiaryRow? _work = widget.work;
+  // the kind of a new work typed: that of the work made last, else a movie
+  late String _kind = _lastKind();
+  late final String _openKind = _kind;
   // a work found on Wikidata and picked, made when saved
   WikidataWork? _found;
   // works found on Wikidata for the title typed
@@ -131,9 +134,24 @@ class _EntrySheetState extends State<EntrySheet> {
 
   bool get _isNote => widget.type == diaryNote;
 
+  static String _lastKind() {
+    DiaryRow? last;
+    DateTime? lastTime;
+    for (final work in Diary.current.value.works) {
+      final created = DateTime.tryParse('${work['created']}');
+      if (created == null) continue;
+      if (lastTime == null || created.isAfter(lastTime)) {
+        last = work;
+        lastTime = created;
+      }
+    }
+    return last == null ? diaryMovie : diaryKind(last);
+  }
+
   // a field focused or a selection moved is no change
   bool get _changed {
     if (_date != _openDate || _rating != _openRating) return true;
+    if (_kind != _openKind) return true;
     if (_work != widget.work || _found != null) return true;
     final controllers = _controllers;
     for (var i = 0; i < controllers.length; i++) {
@@ -323,7 +341,7 @@ class _EntrySheetState extends State<EntrySheet> {
     } else if (work == null) {
       newWork = {
         'id': Diary.newId(),
-        'kind': 'movie',
+        'kind': _kind,
         'title': _title.text.trim(),
         'created': now,
         'updated': now,
@@ -847,8 +865,7 @@ class _EntrySheetState extends State<EntrySheet> {
     final found = picked.work;
     final style = DiaryText(context);
     final line = [
-      if (found['kind'] == 'series') LocaleKeys.diary_series.tr(),
-      diaryWorkLine(found),
+      diaryWorkLine(found, kind: diaryKind(found) != diaryMovie),
       if (found['original_title'] is String) found['original_title'] as String,
     ].where((text) => text.isNotEmpty).join(' · ');
     return Row(
@@ -978,13 +995,14 @@ class _EntrySheetState extends State<EntrySheet> {
     );
   }
 
-  /// シリーズ · 2023 · 是枝裕和ほか2人, and the original title, which tells
-  /// works of one title apart
+  /// アニメ · 2023 · 是枝裕和ほか2人, and the original title, which tells
+  /// works of one title apart; movies aren't said to be
   String _foundLine(DiaryRow found) {
     final creators = found['creators'];
     final names = creators is String ? creators.split('、') : const <String>[];
+    final kind = diaryKind(found);
     return [
-      if (found['kind'] == 'series') LocaleKeys.diary_series.tr(),
+      if (kind != diaryMovie) diaryKindText(kind),
       if (found['year'] != null) '${found['year']}',
       if (names.length > 1)
         LocaleKeys.diary_and_others
@@ -1073,9 +1091,9 @@ class _EntrySheetState extends State<EntrySheet> {
             ),
           _buildResults(suggestions),
           // what saving does when none of them is picked
-          if (_sameTitled(_title.text).isEmpty)
+          if (_sameTitled(_title.text).isEmpty) ...[
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.only(top: 8),
               child: Row(
                 children: [
                   Icon(Icons.add_rounded,
@@ -1091,6 +1109,15 @@ class _EntrySheetState extends State<EntrySheet> {
                 ],
               ),
             ),
+            // what kind the new work is, under what makes it
+            Padding(
+              padding: const EdgeInsets.only(left: 30, top: 4, bottom: 4),
+              child: DiaryKindChips(
+                chosen: _kind,
+                onChosen: (kind) => setState(() => _kind = kind!),
+              ),
+            ),
+          ],
         ],
       ],
     );
@@ -1102,6 +1129,9 @@ class _EntrySheetState extends State<EntrySheet> {
       diaryWorkLine(work),
       if (summary.unseen)
         LocaleKeys.diary_unseen.tr()
+      // episodes aren't seeing it again
+      else if (diaryEpisodic(work))
+        LocaleKeys.diary_count.tr(args: ['${summary.times}'])
       else
         LocaleKeys.diary_seen_times.tr(args: ['${summary.times}']),
     ].where((text) => text.isNotEmpty).join(' · ');

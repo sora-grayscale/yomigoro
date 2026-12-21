@@ -66,7 +66,10 @@ class WorkScreen extends StatelessWidget {
         }
         final entries = diaryTimeline(Diary.entriesOf(workId));
         final summary = DiarySummary.of(entries);
-        final ordinals = diaryOrdinals(entries);
+        // episodes aren't seeing it again
+        final episodic = diaryEpisodic(work);
+        final ordinals =
+            episodic ? const <String, int>{} : diaryOrdinals(entries);
         final style = DiaryText(context);
         final textTheme = Theme.of(context).textTheme;
 
@@ -85,11 +88,15 @@ class WorkScreen extends StatelessWidget {
                 .tr(args: [diaryDateText(context, first)]),
           if (summary.unseen)
             LocaleKeys.diary_unseen.tr()
+          else if (episodic)
+            LocaleKeys.diary_count.tr(args: ['${summary.times}'])
           else
             LocaleKeys.diary_times.tr(args: ['${summary.times}']),
           if (summary.rating != null) diaryRatingText(summary.rating!),
         ].join(' · ');
-        final credits = diaryWorkLine(work);
+        // kinds are told only when there are works of more than one
+        final credits = diaryWorkLine(work,
+            kind: diaryKindsOf(Diary.current.value.works).length > 1);
 
         // notes of the day of a viewing come after it, as on the
         // timeline; the gap of years before each viewing, from the one
