@@ -298,6 +298,70 @@ void main() {
           .where((chip) => chip.selected);
       expect((chosen.single.label as Text).data, 'アニメ');
     });
+    testWidgets('a month of episodes counts entries, not films',
+        (tester) async {
+      Diary.current.value = mixed;
+      await pumpAt(tester, const DiaryScreen(), width: 412, scale: 1.0);
+      expect(find.text('3件'), findsOneWidget);
+      expect(find.text('3本'), findsNothing);
+    });
+
+    testWidgets('a work of episodes goes on, from when it was started',
+        (tester) async {
+      Diary.current.value = mixed;
+      await pumpAt(tester, const WorkScreen(workId: anime),
+          width: 412, scale: 1.0);
+      expect(find.text('続きを観た'), findsOneWidget);
+      expect(find.text('また観た'), findsNothing);
+      expect(find.textContaining('観はじめ 2026年12月10日'), findsOneWidget);
+    });
+
+    testWidgets('a work of episodes picked is not counted as seen again',
+        (tester) async {
+      Diary.current.value = mixed;
+      await pumpAt(tester, const EntrySheet(type: diaryViewing, work: null),
+          width: 412, scale: 1.0);
+      await tester.enterText(find.widgetWithText(TextField, '題名'), '葬送');
+      await tester.pumpAndSettle();
+      // the kind tells it from a film of the title
+      expect(find.text('アニメ · 2023 · 2件'), findsOneWidget);
+      await tester.tap(find.text('葬送のフリーレン'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('観たことに'), findsNothing);
+      expect(find.text('アニメ · 2023'), findsOneWidget);
+    });
+
+    testWidgets('of works made at once, the larger ID is the last',
+        (tester) async {
+      Diary.current.value = DiaryFile([
+        _w(_long, 'b', {'kind': 'drama', 'created': '2026-12-21T02:00:00Z'}),
+        _w(_spirited, 'a',
+            {'kind': 'anime', 'created': '2026-12-21T02:00:00Z'}),
+      ], const []);
+      await pumpAt(tester, const EntrySheet(type: diaryViewing),
+          width: 412, scale: 1.0);
+      await tester.enterText(find.widgetWithText(TextField, '題名'), 'c');
+      await tester.pumpAndSettle();
+      final chosen = tester
+          .widgetList<ChoiceChip>(_kindChips)
+          .where((chip) => chip.selected);
+      expect((chosen.single.label as Text).data, 'ドラマ');
+    });
+
+    testWidgets('a kind of a later version made last starts at a movie',
+        (tester) async {
+      Diary.current.value = DiaryFile([
+        _w(_long, 'b', {'kind': 'stage'}),
+      ], const []);
+      await pumpAt(tester, const EntrySheet(type: diaryViewing),
+          width: 412, scale: 1.0);
+      await tester.enterText(find.widgetWithText(TextField, '題名'), 'c');
+      await tester.pumpAndSettle();
+      final chosen = tester
+          .widgetList<ChoiceChip>(_kindChips)
+          .where((chip) => chip.selected);
+      expect((chosen.single.label as Text).data, '映画');
+    });
   });
 
   group('with a database', () {
@@ -518,6 +582,23 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, '保存'));
       await settle(tester, () => Diary.current.value.works.isNotEmpty);
       expect(Diary.current.value.works.single['kind'], 'drama');
+    });
+
+    testWidgets('a new work of a title there is of the kind chosen in asking',
+        (tester) async {
+      await open(tester);
+      await pumpHome(tester);
+      await record(tester, '鬼滅の刃');
+      await settle(tester, () => Diary.current.value.works.isNotEmpty);
+      await record(tester, '鬼滅の刃');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('同じ題名'), findsWidgets);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'アニメ'));
+      await tester.pump();
+      await tester.tap(find.text('新しい作品として記録'));
+      await settle(tester, () => Diary.current.value.works.length == 2);
+      expect(Diary.current.value.works.map((work) => work['kind']).toSet(),
+          {'movie', 'anime'});
     });
 
     group('editing a work', () {

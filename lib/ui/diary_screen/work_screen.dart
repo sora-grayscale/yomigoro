@@ -84,7 +84,7 @@ class WorkScreen extends StatelessWidget {
         }
         final story = [
           if (first != null)
-            LocaleKeys.diary_first_seen
+            (episodic ? LocaleKeys.diary_started : LocaleKeys.diary_first_seen)
                 .tr(args: [diaryDateText(context, first)]),
           if (summary.unseen)
             LocaleKeys.diary_unseen.tr()
@@ -169,8 +169,12 @@ class WorkScreen extends StatelessWidget {
                 children: [
                   FilledButton.icon(
                     onPressed: () => showEntrySheet(context, work: work),
-                    icon: const Icon(Icons.replay_rounded),
-                    label: Text(LocaleKeys.diary_seen_again.tr()),
+                    // episodes go on, films are seen again
+                    icon: Icon(
+                        episodic ? Icons.add_rounded : Icons.replay_rounded),
+                    label: Text(episodic
+                        ? LocaleKeys.diary_watched_more.tr()
+                        : LocaleKeys.diary_seen_again.tr()),
                   ),
                   OutlinedButton.icon(
                     onPressed: () =>

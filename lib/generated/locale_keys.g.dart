@@ -686,6 +686,8 @@ abstract class LocaleKeys {
   static const diary_kind_other = 'diary_kind_other';
   static const diary_kind_all = 'diary_kind_all';
   static const diary_count = 'diary_count';
+  static const diary_started = 'diary_started';
+  static const diary_watched_more = 'diary_watched_more';
   static const diary_kind = 'diary_kind';
   static const diary_wikidata_not_saved = 'diary_wikidata_not_saved';
   static const diary_change = 'diary_change';

@@ -96,24 +96,20 @@ class DiaryKindChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget chip(String? kind, String label) => Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: ChoiceChip(
-            label: Text(label),
-            showCheckmark: false,
-            visualDensity: VisualDensity.compact,
-            selected: chosen == kind,
-            onSelected: (_) => onChosen(kind),
-          ),
+    Widget chip(String? kind, String label) => ChoiceChip(
+          label: Text(label),
+          visualDensity: VisualDensity.compact,
+          selected: chosen == kind,
+          onSelected: (_) => onChosen(kind),
         );
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          if (all) chip(null, LocaleKeys.diary_kind_all.tr()),
-          for (final kind in kinds) chip(kind, diaryKindText(kind)),
-        ],
-      ),
+    // a few chips, on two lines rather than cut off when narrow
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        if (all) chip(null, LocaleKeys.diary_kind_all.tr()),
+        for (final kind in kinds) chip(kind, diaryKindText(kind)),
+      ],
     );
   }
 }

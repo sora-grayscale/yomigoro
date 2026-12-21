@@ -121,7 +121,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
       itemBuilder: (context, index) {
         final item = items[index];
         if (item.heading != null) {
-          return _Heading(item.heading!, count: item.count);
+          return _Heading(item.heading!,
+              count: item.count, episodes: item.episodes);
         }
         return _EntryItem(
           item: item,
@@ -155,7 +156,10 @@ class _DiaryScreenState extends State<DiaryScreen> {
         heading = _Item(heading: text, count: 0);
         items.add(heading);
       }
-      if (entry['type'] == diaryViewing) heading.count = heading.count! + 1;
+      if (entry['type'] == diaryViewing) {
+        heading.count = heading.count! + 1;
+        if (_episodic(works[entry['work_id']])) heading.episodes = true;
+      }
       items.add(_Item(
         entry: entry,
         work: works[entry['work_id']],
@@ -174,7 +178,9 @@ class _DiaryScreenState extends State<DiaryScreen> {
     final typed = diaryFold(_filter.text);
     // kinds are told only when there are works of more than one
     final kinds = diaryKindsOf(diary.works);
-    final kind = kinds.length > 1 && kinds.contains(_kind) ? _kind : null;
+    // a kind no longer there isn't chosen again when it comes back
+    if (kinds.length < 2 || !kinds.contains(_kind)) _kind = null;
+    final kind = _kind;
     final byId = {for (final work in diary.works) work['id']: work};
     final entriesOf = <Object?, List<DiaryRow>>{};
     for (final entry in diary.entries) {
@@ -253,6 +259,8 @@ class _Item {
 
   final String? heading;
   int? count;
+  // whether episodes are counted, which aren't films (本)
+  bool episodes = false;
   final DiaryRow? entry;
   final DiaryRow? work;
   final int? ordinal;
@@ -260,10 +268,11 @@ class _Item {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading(this.text, {this.count});
+  const _Heading(this.text, {this.count, this.episodes = false});
 
   final String text;
   final int? count;
+  final bool episodes;
 
   @override
   Widget build(BuildContext context) {
@@ -276,7 +285,11 @@ class _Heading extends StatelessWidget {
         children: [
           Text(text, style: style.heading),
           if (count != null && count! > 0)
-            Text(LocaleKeys.diary_month_count.tr(args: ['$count']),
+            Text(
+                (episodes
+                        ? LocaleKeys.diary_count
+                        : LocaleKeys.diary_month_count)
+                    .tr(args: ['$count']),
                 style: style.meta),
         ],
       ),
