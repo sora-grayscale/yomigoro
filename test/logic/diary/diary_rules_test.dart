@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_text.dart';
 
 // the same cases as core/diary in Go
 final _cases = jsonDecode(File('core/testdata/diary.json').readAsStringSync())
@@ -13,7 +14,18 @@ List<DiaryRow> _rows(Object? list) =>
 
 void main() {
   test('the shared cases are there', () {
-    for (final key in ['validation', 'summaries', 'timeline', 'files']) {
+    for (final key in [
+      'validation',
+      'summaries',
+      'timeline',
+      'files',
+      'fold',
+      'ordinals',
+      'works_order',
+      'suggest',
+      'same',
+      'folded_notes',
+    ]) {
       expect(_cases[key], isNotEmpty, reason: key);
     }
   });
@@ -90,5 +102,65 @@ void main() {
     dates.forEach((date, valid) {
       expect(validDiaryDate(date), valid, reason: date);
     });
+  });
+
+  test('diaryFold', () {
+    for (final c in _cases['fold'] as List) {
+      expect(diaryFold(c['text']), c['expect'], reason: c['text'] as String);
+    }
+  });
+
+  group('diaryOrdinals', () {
+    for (final c in _cases['ordinals'] as List) {
+      test(c['name'], () {
+        expect(diaryOrdinals(_rows(c['entries'])), c['expect']);
+      });
+    }
+  });
+
+  group('diaryWorkOrder', () {
+    for (final c in _cases['works_order'] as List) {
+      test(c['name'], () {
+        final works = _rows(c['works']);
+        final entries = _rows(c['entries']).reversed.toList();
+        expect(diaryWorkOrder(works, entries), c['order']);
+        // the order doesn't depend on the order rows come in
+        expect(diaryWorkOrder(works.reversed, entries), c['order']);
+      });
+    }
+  });
+
+  group('diarySuggest', () {
+    for (final c in _cases['suggest'] as List) {
+      test(c['name'], () {
+        expect(
+          diarySuggest(_rows(c['works']), _rows(c['entries']),
+              c['typed'] as String, c['limit'] as int),
+          c['expect'],
+        );
+      });
+    }
+  });
+
+  group('diarySame', () {
+    for (final c in _cases['same'] as List) {
+      test(c['name'], () {
+        expect(
+          diarySame(
+              _rows(c['works']), _rows(c['entries']), c['typed'] as String),
+          c['expect'],
+        );
+      });
+    }
+  });
+
+  group('diaryFoldedNotes', () {
+    for (final c in _cases['folded_notes'] as List) {
+      test(c['name'], () {
+        final entries = _rows(c['entries']);
+        expect(diaryFoldedNotes(entries), c['expect']);
+        expect(diaryFoldedNotes(entries.reversed), c['expect']);
+      });
+    }
   });
 }

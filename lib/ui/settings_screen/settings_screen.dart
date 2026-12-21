@@ -15,6 +15,9 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
 import 'package:openreads/logic/cubit/developer_mode_cubit.dart';
+import 'package:openreads/logic/diary/diary_lookup.dart';
+import 'package:openreads/ui/diary_screen/entry_sheet.dart'
+    show showDiarySnackBar;
 import 'package:openreads/main.dart';
 import 'package:openreads/ui/common/data_loss_warning_dialog.dart';
 import 'package:openreads/ui/developer_screen/developer_screen.dart';
@@ -409,6 +412,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // only the title typed is sent, and the diary works the same without it
+  AbstractSettingsTile _buildDiaryLookupSetting() {
+    DiaryLookup.load();
+    return CustomSettingsTile(
+      child: ValueListenableBuilder<bool?>(
+        valueListenable: DiaryLookup.enabled,
+        builder: (context, on, _) => SettingsTile.switchTile(
+          title: Text(
+            LocaleKeys.diary_wikidata_setting.tr(),
+            style: const TextStyle(fontSize: 16),
+          ),
+          description: Text(LocaleKeys.diary_wikidata_setting_note.tr()),
+          leading: const Icon(Icons.travel_explore_rounded),
+          initialValue: on ?? true,
+          enabled: on != null,
+          onToggle: (value) => DiaryLookup.setEnabled(value).catchError(
+              (Object _) =>
+                  showDiarySnackBar(LocaleKeys.diary_wikidata_not_saved.tr())),
+        ),
+      ),
+    );
+  }
+
   SettingsTile _buildTrashSetting(BuildContext context) {
     return SettingsTile.navigation(
       title: Text(
@@ -699,10 +725,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
-                        tiles: <SettingsTile>[
+                        tiles: <AbstractSettingsTile>[
                           _buildBackupSetting(context),
                           _buildAppearanceSetting(context),
                           _buildLanguageSetting(context),
+                          _buildDiaryLookupSetting(),
                         ],
                       ),
                       SettingsSection(

@@ -40,11 +40,11 @@ flutter test --dart-define=WEB_V5_SAMPLE=/path/to/sample.backup test/ui/web_back
 
 ## 鑑賞記録の共通規則
 
-映画などの鑑賞記録は、規則を先に [core/diary](../core/diary) に置き、Dartの [diary_rules.dart](../lib/logic/diary/diary_rules.dart) と同じ [共通の例](../core/testdata/diary.json) で検証する。設計は [鑑賞記録の設計](media-diary.md) を参照。
+映画などの鑑賞記録は、規則を先に [core/diary](../core/diary) に置き、Dartの [diary_rules.dart](../lib/logic/diary/diary_rules.dart) と同じ [共通の例](../core/testdata/diary.json) で検証する。検証、並び順、作品の要約のほか、鑑賞の番号、作品一覧の並び、題名の候補、題名の照合も共通規則に含める。Wikidataで見つけた項目の並び替えと作品への変換も共通規則に置き、[別の例](../core/testdata/wikidata.json) で検証する。通信はクライアントが持つ。設計は [鑑賞記録の設計](media-diary.md) を参照。
 
 ```sh
 go test ./core/diary
-flutter test test/logic/diary/diary_rules_test.dart
+flutter test test/logic/diary/diary_rules_test.dart test/logic/diary/diary_wikidata_test.dart
 ```
 
 ## 本棚検索の共通テスト

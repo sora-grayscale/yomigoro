@@ -9,6 +9,8 @@ library diary_rules;
 
 import 'dart:convert';
 
+import 'package:openreads/logic/diary/diary_text.dart';
+
 typedef DiaryRow = Map<String, Object?>;
 
 /// The diary in a v5 backup archive
@@ -312,4 +314,167 @@ class DiarySummary {
       lastDate: lastDate.isEmpty ? null : lastDate,
     );
   }
+}
+
+/// Numbers the viewings of each work, the oldest 1, by entry ID. Notes and
+/// entries of unknown types have no number.
+Map<String, int> diaryOrdinals(Iterable<DiaryRow> entries) {
+  final counts = <String, int>{};
+  final numbers = <String, int>{};
+  for (final entry in diaryTimeline(entries).reversed) {
+    if (entry['type'] != diaryViewing) continue;
+    final work = _text(entry, 'work_id');
+    final count = (counts[work] ?? 0) + 1;
+    counts[work] = count;
+    numbers[_text(entry, 'id')] = count;
+  }
+  return numbers;
+}
+
+class _WorkRank {
+  _WorkRank(this.id, this.created);
+
+  final String id;
+  final DateTime? created;
+  DiaryRow? viewing; // the newest, null if unseen
+  DiaryRow? entry; // the newest of any type
+
+  int get group => viewing != null
+      ? 0
+      : entry != null
+          ? 1
+          : 2;
+}
+
+/// The IDs of works as the works list shows them: the last seen first,
+/// then the unseen with entries by their newest, then works without
+/// entries, the newest made first
+List<String> diaryWorkOrder(
+    Iterable<DiaryRow> works, Iterable<DiaryRow> entries) {
+  final ranks = <String, _WorkRank>{};
+  final list = <_WorkRank>[];
+  for (final work in works) {
+    final rank = _WorkRank(_text(work, 'id'), _parseTime(work['created']));
+    ranks[rank.id] = rank;
+    list.add(rank);
+  }
+  for (final entry in entries) {
+    final rank = ranks[_text(entry, 'work_id')];
+    if (rank == null) continue;
+    if (rank.entry == null || diaryEntryIsNewer(entry, rank.entry!)) {
+      rank.entry = entry;
+    }
+    if (entry['type'] == diaryViewing &&
+        (rank.viewing == null || diaryEntryIsNewer(entry, rank.viewing!))) {
+      rank.viewing = entry;
+    }
+  }
+  int newest(DiaryRow a, DiaryRow b) {
+    if (_text(a, 'id') == _text(b, 'id')) return 0;
+    return diaryEntryIsNewer(a, b) ? -1 : 1;
+  }
+
+  // sort is not stable, so every tie is broken
+  list.sort((a, b) {
+    if (a.group != b.group) return a.group - b.group;
+    if (a.group == 0) {
+      final order = newest(a.viewing!, b.viewing!);
+      if (order != 0) return order;
+    } else if (a.group == 1) {
+      final order = newest(a.entry!, b.entry!);
+      if (order != 0) return order;
+    }
+    final ca = a.created, cb = b.created;
+    if (ca != null && cb != null && !ca.isAtSameMomentAs(cb)) {
+      return ca.isAfter(cb) ? -1 : 1;
+    }
+    return b.id.compareTo(a.id);
+  });
+  return [for (final rank in list) rank.id];
+}
+
+/// Up to [limit] works for the title [typed], by ID. With nothing typed:
+/// up to two unseen, then the last seen, then the other unseen. Otherwise works whose title,
+/// reading or original title is the text typed come first, then those that
+/// start with it, then those that have it, each in [diaryWorkOrder].
+List<String> diarySuggest(Iterable<DiaryRow> works, Iterable<DiaryRow> entries,
+    String typed, int limit) {
+  final order = diaryWorkOrder(works, entries);
+  final byId = {for (final work in works) _text(work, 'id'): work};
+  final seen = {
+    for (final entry in entries)
+      if (entry['type'] == diaryViewing) _text(entry, 'work_id'),
+  };
+  if (limit <= 0) return [];
+  final buckets = [<String>[], <String>[], <String>[]];
+  final query = diaryFold(typed);
+  for (final id in order) {
+    if (query.isEmpty) {
+      if (seen.contains(id)) {
+        buckets[1].add(id);
+      } else if (buckets[0].length < 2) {
+        buckets[0].add(id);
+      } else {
+        buckets[2].add(id);
+      }
+      continue;
+    }
+    var best = -1;
+    for (final key in ['title', 'title_reading', 'original_title']) {
+      final folded = diaryFold(_text(byId[id]!, key));
+      var rank = -1;
+      if (folded.isEmpty) {
+        rank = -1;
+      } else if (folded == query) {
+        rank = 0;
+      } else if (folded.startsWith(query)) {
+        rank = 1;
+      } else if (folded.contains(query)) {
+        rank = 2;
+      }
+      if (rank >= 0 && (best < 0 || rank < best)) best = rank;
+    }
+    if (best >= 0) buckets[best].add(id);
+  }
+  return [for (final bucket in buckets) ...bucket].take(limit).toList();
+}
+
+/// The works whose title, reading or original title is the text [typed],
+/// folded, in [diaryWorkOrder]: the works a new title would duplicate
+List<String> diarySame(
+    Iterable<DiaryRow> works, Iterable<DiaryRow> entries, String typed) {
+  final query = diaryFold(typed);
+  if (query.isEmpty) return [];
+  final byId = {for (final work in works) _text(work, 'id'): work};
+  return [
+    for (final id in diaryWorkOrder(works, entries))
+      if (['title', 'title_reading', 'original_title']
+          .any((key) => diaryFold(_text(byId[id]!, key)) == query))
+        id,
+  ];
+}
+
+/// By note ID, the viewing a note is shown under: of the same work and
+/// the same day, the newest one written before the note. Notes of a month,
+/// a year or no date stand on their own.
+Map<String, String> diaryFoldedNotes(Iterable<DiaryRow> entries) {
+  final out = <String, String>{};
+  for (final note in entries) {
+    final date = _text(note, 'date');
+    if (note['type'] != diaryNote || date.length != 10) continue;
+    final written = _parseTime(note['created']);
+    DiaryRow? under;
+    for (final viewing in entries) {
+      if (viewing['type'] != diaryViewing ||
+          _text(viewing, 'date') != date ||
+          _text(viewing, 'work_id') != _text(note, 'work_id')) {
+        continue;
+      }
+      final time = _parseTime(viewing['created']);
+      if (time != null && written != null && time.isAfter(written)) continue;
+      if (under == null || diaryEntryIsNewer(viewing, under)) under = viewing;
+    }
+    if (under != null) out[_text(note, 'id')] = _text(under, 'id');
+  }
+  return out;
 }
