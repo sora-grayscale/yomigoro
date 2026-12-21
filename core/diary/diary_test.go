@@ -1,6 +1,7 @@
 package diary
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
@@ -10,21 +11,26 @@ import (
 
 type cases struct {
 	Validation []struct {
-		Name    string  `json:"name"`
-		Works   []Work  `json:"works"`
-		Entries []Entry `json:"entries"`
-		Error   string  `json:"error"`
+		Name    string `json:"name"`
+		Works   []Row  `json:"works"`
+		Entries []Row  `json:"entries"`
+		Error   string `json:"error"`
 	} `json:"validation"`
 	Summaries []struct {
 		Name    string  `json:"name"`
-		Entries []Entry `json:"entries"`
+		Entries []Row   `json:"entries"`
 		Expect  Summary `json:"expect"`
 	} `json:"summaries"`
 	Timeline []struct {
 		Name    string   `json:"name"`
-		Entries []Entry  `json:"entries"`
+		Entries []Row    `json:"entries"`
 		Order   []string `json:"order"`
 	} `json:"timeline"`
+	Files []struct {
+		Name  string `json:"name"`
+		Text  string `json:"text"`
+		Error string `json:"error"`
+	} `json:"files"`
 }
 
 func load(t *testing.T) cases {
@@ -33,29 +39,66 @@ func load(t *testing.T) cases {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// numbers stay json.Number, as Parse reads them
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.UseNumber()
 	var c cases
-	if err := json.Unmarshal(data, &c); err != nil {
+	if err := d.Decode(&c); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Validation) == 0 || len(c.Summaries) == 0 || len(c.Timeline) == 0 {
+	if len(c.Validation) == 0 || len(c.Summaries) == 0 || len(c.Timeline) == 0 || len(c.Files) == 0 {
 		t.Fatal("no cases")
 	}
 	return c
 }
 
+func code(t *testing.T, name string, err error) string {
+	t.Helper()
+	var e *Error
+	if errors.As(err, &e) {
+		return e.Code
+	}
+	if err != nil {
+		t.Fatalf("%s: unexpected error %v", name, err)
+	}
+	return ""
+}
+
 func TestValidate(t *testing.T) {
 	for _, tc := range load(t).Validation {
-		err := Validate(tc.Works, tc.Entries)
-		code := ""
-		var e *Error
-		if errors.As(err, &e) {
-			code = e.Code
-		} else if err != nil {
-			t.Fatalf("%s: unexpected error %v", tc.Name, err)
+		if got := code(t, tc.Name, Validate(tc.Works, tc.Entries)); got != tc.Error {
+			t.Errorf("%s: got %q, want %q", tc.Name, got, tc.Error)
 		}
-		if code != tc.Error {
-			t.Errorf("%s: got %q, want %q", tc.Name, code, tc.Error)
+	}
+}
+
+func TestParse(t *testing.T) {
+	for _, tc := range load(t).Files {
+		file, err := Parse([]byte(tc.Text))
+		if got := code(t, tc.Name, err); got != tc.Error {
+			t.Errorf("%s: got %q, want %q", tc.Name, got, tc.Error)
 		}
+		if err == nil && file == nil {
+			t.Errorf("%s: no file", tc.Name)
+		}
+	}
+}
+
+func TestUnknownFieldsAreKept(t *testing.T) {
+	text := `{"version":1,"works":[{"id":"a1b2c3d4-0000-4000-8000-000000000001","kind":"movie","title":"t","stage":{"floor":2},"year":2001,"created":"2026-12-21T01:00:00Z","updated":"2026-12-21T01:00:00Z"}],"entries":[]}`
+	file, err := Parse([]byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := json.Marshal(file.Works[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before, after any
+	json.Unmarshal([]byte(text), &before)
+	json.Unmarshal(out, &after)
+	if !reflect.DeepEqual(before.(map[string]any)["works"].([]any)[0], after) {
+		t.Errorf("row changed: %s", out)
 	}
 }
 
@@ -69,25 +112,25 @@ func TestSummarize(t *testing.T) {
 	}
 }
 
+func ids(rows []Row) []string {
+	var result []string
+	for _, row := range rows {
+		result = append(result, row["id"].(string))
+	}
+	return result
+}
+
 func TestTimeline(t *testing.T) {
 	for _, tc := range load(t).Timeline {
-		var got []string
-		for _, e := range Timeline(tc.Entries) {
-			got = append(got, e.ID)
-		}
-		if !reflect.DeepEqual(got, tc.Order) {
+		if got := ids(Timeline(tc.Entries)); !reflect.DeepEqual(got, tc.Order) {
 			t.Errorf("%s: got %v, want %v", tc.Name, got, tc.Order)
 		}
 		// the order doesn't depend on the order entries come in
-		reversed := append([]Entry(nil), tc.Entries...)
+		reversed := append([]Row(nil), tc.Entries...)
 		for i, j := 0, len(reversed)-1; i < j; i, j = i+1, j-1 {
 			reversed[i], reversed[j] = reversed[j], reversed[i]
 		}
-		got = got[:0]
-		for _, e := range Timeline(reversed) {
-			got = append(got, e.ID)
-		}
-		if !reflect.DeepEqual(got, tc.Order) {
+		if got := ids(Timeline(reversed)); !reflect.DeepEqual(got, tc.Order) {
 			t.Errorf("%s reversed: got %v, want %v", tc.Name, got, tc.Order)
 		}
 	}

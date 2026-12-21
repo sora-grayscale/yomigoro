@@ -13,7 +13,7 @@ List<DiaryRow> _rows(Object? list) =>
 
 void main() {
   test('the shared cases are there', () {
-    for (final key in ['validation', 'summaries', 'timeline']) {
+    for (final key in ['validation', 'summaries', 'timeline', 'files']) {
       expect(_cases[key], isNotEmpty, reason: key);
     }
   });
@@ -30,6 +30,28 @@ void main() {
         expect(code, c['error']);
       });
     }
+  });
+
+  group('DiaryFile.parse', () {
+    for (final c in _cases['files'] as List) {
+      test(c['name'], () {
+        String code = '';
+        try {
+          DiaryFile.parse(c['text'] as String);
+        } on DiaryError catch (error) {
+          code = error.code;
+        }
+        expect(code, c['error']);
+      });
+    }
+  });
+
+  test('unknown fields are kept when the file is written back', () {
+    const text = '{"version":1,"works":[{"id":"a1b2c3d4-0000-4000-8000-'
+        '000000000001","kind":"movie","title":"t","stage":{"floor":2},'
+        '"year":2001,"created":"2026-12-21T01:00:00Z",'
+        '"updated":"2026-12-21T01:00:00Z"}],"entries":[]}';
+    expect(jsonDecode(DiaryFile.parse(text).toText()), jsonDecode(text));
   });
 
   group('DiarySummary', () {

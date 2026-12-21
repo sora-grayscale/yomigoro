@@ -3,225 +3,1034 @@
     {
       "name": "a movie seen twice with a later note",
       "works": [
-        {"id": "0b3c6a52-8f0e-4d4f-9a51-6f1d2c3b4a10", "kind": "movie", "title": "千と千尋の神隠し", "title_reading": "せんとちひろのかみかくし", "year": 2001, "creators": "宮崎駿", "external_ids": {"wikidata": "Q155653"}, "created": "2026-12-21T01:00:00.000Z", "updated": "2026-12-21T01:00:00.000Z"}
+        {
+          "id": "0b3c6a52-8f0e-4d4f-9a51-6f1d2c3b4a10",
+          "kind": "movie",
+          "title": "千と千尋の神隠し",
+          "title_reading": "せんとちひろのかみかくし",
+          "year": 2001,
+          "creators": "宮崎駿",
+          "external_ids": {
+            "wikidata": "Q155653"
+          },
+          "created": "2026-12-21T01:00:00.000Z",
+          "updated": "2026-12-21T01:00:00.000Z"
+        }
       ],
       "entries": [
-        {"id": "5d0f9a1e-2b7c-4c3d-8e6f-1a2b3c4d5e01", "work_id": "0b3c6a52-8f0e-4d4f-9a51-6f1d2c3b4a10", "date": "2001-07", "experienced": true, "place": "映画館", "created": "2026-12-21T01:00:00.000Z", "updated": "2026-12-21T01:00:00.000Z"},
-        {"id": "5d0f9a1e-2b7c-4c3d-8e6f-1a2b3c4d5e02", "work_id": "0b3c6a52-8f0e-4d4f-9a51-6f1d2c3b4a10", "date": "2026-12-20", "experienced": true, "text": "湯屋の場面で泣いた", "rating": 45, "with_whom": "家族", "created": "2026-12-21T01:01:00.000Z", "updated": "2026-12-21T01:01:00Z"},
-        {"id": "5d0f9a1e-2b7c-4c3d-8e6f-1a2b3c4d5e03", "work_id": "0b3c6a52-8f0e-4d4f-9a51-6f1d2c3b4a10", "date": "2026-12-21", "experienced": false, "text": "翌日も思い出した", "created": "2026-12-21T01:02:00+09:00", "updated": "2026-12-21T01:02:00.123456Z"}
+        {
+          "id": "5d0f9a1e-2b7c-4c3d-8e6f-1a2b3c4d5e01",
+          "work_id": "0b3c6a52-8f0e-4d4f-9a51-6f1d2c3b4a10",
+          "date": "2001-07",
+          "place": "映画館",
+          "created": "2026-12-21T01:00:00.000Z",
+          "updated": "2026-12-21T01:00:00.000Z",
+          "type": "viewing"
+        },
+        {
+          "id": "5d0f9a1e-2b7c-4c3d-8e6f-1a2b3c4d5e02",
+          "work_id": "0b3c6a52-8f0e-4d4f-9a51-6f1d2c3b4a10",
+          "date": "2026-12-20",
+          "text": "湯屋の場面で泣いた",
+          "rating": 45,
+          "with_whom": "家族",
+          "created": "2026-12-21T01:01:00.000Z",
+          "updated": "2026-12-21T01:01:00Z",
+          "type": "viewing"
+        },
+        {
+          "id": "5d0f9a1e-2b7c-4c3d-8e6f-1a2b3c4d5e03",
+          "work_id": "0b3c6a52-8f0e-4d4f-9a51-6f1d2c3b4a10",
+          "date": "2026-12-21",
+          "text": "翌日も思い出した",
+          "created": "2026-12-21T01:02:00+09:00",
+          "updated": "2026-12-21T01:02:00.123456Z",
+          "type": "note"
+        }
       ],
       "error": ""
     },
     {
       "name": "unknown kinds, unknown fields and an undated entry are kept",
       "works": [
-        {"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "play", "title": "  夏の夜の夢 ", "stage": "新国立劇場", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "play",
+          "title": "  夏の夜の夢 ",
+          "stage": "新国立劇場",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
       ],
       "entries": [
-        {"id": "a1b2c3d4-0000-4000-8000-000000000002", "work_id": "a1b2c3d4-0000-4000-8000-000000000001", "experienced": true, "seat": "2階", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "seat": "2階",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        }
       ],
       "error": ""
     },
     {
       "name": "a work nobody has seen yet",
       "works": [
-        {"id": "a1b2c3d4-0000-4000-8000-000000000003", "kind": "movie", "title": "まだ観ていない映画", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000003",
+          "kind": "movie",
+          "title": "まだ観ていない映画",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
       ],
       "entries": [],
       "error": ""
     },
     {
       "name": "uppercase ID",
-      "works": [{"id": "A1B2C3D4-0000-4000-8000-000000000001", "kind": "movie", "title": "t", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "A1B2C3D4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
       "entries": [],
       "error": "invalid_id"
     },
     {
       "name": "ID without hyphens",
-      "works": [{"id": "a1b2c3d4000040008000000000000001", "kind": "movie", "title": "t", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4000040008000000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
       "entries": [],
       "error": "invalid_id"
     },
     {
       "name": "two works with one ID",
       "works": [
-        {"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": "a", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"},
-        {"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": "b", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "a",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        },
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "b",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
       ],
       "entries": [],
       "error": "duplicate_id"
     },
     {
       "name": "an entry with the ID of a work",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": "a", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
-      "entries": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "work_id": "a1b2c3d4-0000-4000-8000-000000000001", "experienced": true, "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "a",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        }
+      ],
       "error": "duplicate_id"
     },
     {
       "name": "no kind",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": " ", "title": "t", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": " ",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
       "entries": [],
       "error": "empty_kind"
     },
     {
       "name": "blank title",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": " \u3000\n", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": " 　\n",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
       "entries": [],
       "error": "empty_title"
     },
     {
       "name": "missing title",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
       "entries": [],
       "error": "empty_title"
     },
     {
       "name": "year out of range",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": "t", "year": 1799, "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "year": 0,
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
       "entries": [],
       "error": "invalid_year"
     },
     {
       "name": "time without a zone",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": "t", "created": "2026-12-21T01:00:00", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
       "entries": [],
       "error": "invalid_time"
     },
     {
       "name": "missing update time",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": "t", "created": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z"
+        }
+      ],
       "entries": [],
       "error": "invalid_time"
     },
     {
       "name": "entry for a work that isn't there",
       "works": [],
-      "entries": [{"id": "a1b2c3d4-0000-4000-8000-000000000002", "work_id": "a1b2c3d4-0000-4000-8000-000000000001", "experienced": true, "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        }
+      ],
       "error": "unknown_work"
     },
     {
       "name": "February 30th",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": "t", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
-      "entries": [{"id": "a1b2c3d4-0000-4000-8000-000000000002", "work_id": "a1b2c3d4-0000-4000-8000-000000000001", "date": "2026-02-30", "experienced": true, "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "date": "2026-02-30",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        }
+      ],
       "error": "invalid_date"
     },
     {
       "name": "February 29th of a common year",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": "t", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
-      "entries": [{"id": "a1b2c3d4-0000-4000-8000-000000000002", "work_id": "a1b2c3d4-0000-4000-8000-000000000001", "date": "2100-02-29", "experienced": true, "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "date": "2100-02-29",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        }
+      ],
       "error": "invalid_date"
     },
     {
       "name": "date with slashes",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": "t", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
-      "entries": [{"id": "a1b2c3d4-0000-4000-8000-000000000002", "work_id": "a1b2c3d4-0000-4000-8000-000000000001", "date": "2026/12/21", "experienced": true, "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "date": "2026/12/21",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        }
+      ],
       "error": "invalid_date"
     },
     {
       "name": "month 13",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": "t", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
-      "entries": [{"id": "a1b2c3d4-0000-4000-8000-000000000002", "work_id": "a1b2c3d4-0000-4000-8000-000000000001", "date": "2026-13", "experienced": true, "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "date": "2026-13",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        }
+      ],
       "error": "invalid_date"
     },
     {
       "name": "rating above five stars",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": "t", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
-      "entries": [{"id": "a1b2c3d4-0000-4000-8000-000000000002", "work_id": "a1b2c3d4-0000-4000-8000-000000000001", "experienced": true, "rating": 51, "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "rating": 51,
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        }
+      ],
       "error": "invalid_rating"
     },
     {
       "name": "rating of zero",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": "t", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
-      "entries": [{"id": "a1b2c3d4-0000-4000-8000-000000000002", "work_id": "a1b2c3d4-0000-4000-8000-000000000001", "experienced": true, "rating": 0, "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "rating": 0,
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        }
+      ],
       "error": "invalid_rating"
     },
     {
       "name": "fractional rating",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": "t", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
-      "entries": [{"id": "a1b2c3d4-0000-4000-8000-000000000002", "work_id": "a1b2c3d4-0000-4000-8000-000000000001", "experienced": true, "rating": 4.5, "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "rating": 4.5,
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        }
+      ],
       "error": "invalid_rating"
     },
     {
       "name": "a note with nothing in it",
-      "works": [{"id": "a1b2c3d4-0000-4000-8000-000000000001", "kind": "movie", "title": "t", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
-      "entries": [{"id": "a1b2c3d4-0000-4000-8000-000000000002", "work_id": "a1b2c3d4-0000-4000-8000-000000000001", "date": "2026-12-21", "experienced": false, "text": "  ", "created": "2026-12-21T01:00:00Z", "updated": "2026-12-21T01:00:00Z"}],
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "date": "2026-12-21",
+          "text": "  ",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "type": "note"
+        }
+      ],
       "error": "empty_entry"
+    },
+    {
+      "name": "a play from long ago",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "play",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "year": 1595
+        }
+      ],
+      "entries": [],
+      "error": ""
+    },
+    {
+      "name": "an entry type from a later version is kept",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "type": "wish",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "error": ""
+    },
+    {
+      "name": "an entry without a type",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "error": "empty_type"
+    },
+    {
+      "name": "a blank entry type",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "type": " ",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "error": "empty_type"
+    },
+    {
+      "name": "a boolean entry type",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "type": true,
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "error": "invalid_type"
+    },
+    {
+      "name": "a title made of a byte order mark",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "﻿　",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [],
+      "error": "empty_title"
+    },
+    {
+      "name": "a numeric title",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": 2001,
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [],
+      "error": "invalid_type"
+    },
+    {
+      "name": "a year as text",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "year": "2001"
+        }
+      ],
+      "entries": [],
+      "error": "invalid_type"
+    },
+    {
+      "name": "a fractional year",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "year": 2001.5
+        }
+      ],
+      "entries": [],
+      "error": "invalid_year"
+    },
+    {
+      "name": "a numeric external ID",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "external_ids": {
+            "tmdb": 129
+          }
+        }
+      ],
+      "entries": [],
+      "error": "invalid_type"
+    },
+    {
+      "name": "external IDs as a list",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "external_ids": [
+            "Q155653"
+          ]
+        }
+      ],
+      "entries": [],
+      "error": "invalid_type"
+    },
+    {
+      "name": "a date as a number",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "type": "viewing",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "date": 2026
+        }
+      ],
+      "error": "invalid_type"
+    },
+    {
+      "name": "a rating as text",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "type": "viewing",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "rating": "45"
+        }
+      ],
+      "error": "invalid_type"
+    },
+    {
+      "name": "null fields are like missing ones",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "year": null,
+          "creators": null
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000002",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "type": "viewing",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z",
+          "date": null,
+          "rating": null,
+          "text": null
+        }
+      ],
+      "error": ""
+    },
+    {
+      "name": "February 30th as a time",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-02-30T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [],
+      "error": "invalid_time"
+    },
+    {
+      "name": "a leap second",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-31T23:59:60Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [],
+      "error": "invalid_time"
+    },
+    {
+      "name": "hour 24",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T24:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [],
+      "error": "invalid_time"
+    },
+    {
+      "name": "an offset of 25 hours",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00+25:00",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [],
+      "error": "invalid_time"
+    },
+    {
+      "name": "nanoseconds",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": "2026-12-21T01:00:00.000000001Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [],
+      "error": "invalid_time"
+    },
+    {
+      "name": "a time as a number",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "t",
+          "created": 1766278800,
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [],
+      "error": "invalid_time"
     }
   ],
   "summaries": [
     {
       "name": "counts viewings, keeps the latest rating and the last viewing day",
       "entries": [
-        {"id": "00000000-0000-4000-8000-000000000001", "date": "2001-07", "experienced": true, "rating": 30, "created": "2026-12-21T01:00:00Z"},
-        {"id": "00000000-0000-4000-8000-000000000002", "date": "2026-12-20", "experienced": true, "rating": 45, "created": "2026-12-21T01:01:00Z"},
-        {"id": "00000000-0000-4000-8000-000000000003", "date": "2026-12-21", "experienced": false, "text": "思い出した", "created": "2026-12-21T01:02:00Z"}
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "date": "2001-07",
+          "rating": 30,
+          "created": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "date": "2026-12-20",
+          "rating": 45,
+          "created": "2026-12-21T01:01:00Z",
+          "type": "viewing"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "date": "2026-12-21",
+          "text": "思い出した",
+          "created": "2026-12-21T01:02:00Z",
+          "type": "note"
+        }
       ],
-      "expect": {"times": 2, "wanted": false, "rating": 45, "last_date": "2026-12-20"}
+      "expect": {
+        "times": 2,
+        "rating": 45,
+        "last_date": "2026-12-20",
+        "unseen": false
+      }
     },
     {
       "name": "a later note can change the rating",
       "entries": [
-        {"id": "00000000-0000-4000-8000-000000000001", "date": "2026-12-20", "experienced": true, "rating": 45, "created": "2026-12-21T01:00:00Z"},
-        {"id": "00000000-0000-4000-8000-000000000002", "date": "2026-12-21", "experienced": false, "rating": 35, "created": "2026-12-21T01:01:00Z"}
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "date": "2026-12-20",
+          "rating": 45,
+          "created": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "date": "2026-12-21",
+          "rating": 35,
+          "created": "2026-12-21T01:01:00Z",
+          "type": "note"
+        }
       ],
-      "expect": {"times": 1, "wanted": false, "rating": 35, "last_date": "2026-12-20"}
+      "expect": {
+        "times": 1,
+        "rating": 35,
+        "last_date": "2026-12-20",
+        "unseen": false
+      }
     },
     {
       "name": "on the same day the entry written later wins",
       "entries": [
-        {"id": "00000000-0000-4000-8000-000000000002", "date": "2026-12-20", "experienced": true, "rating": 20, "created": "2026-12-21T02:00:00Z"},
-        {"id": "00000000-0000-4000-8000-000000000001", "date": "2026-12-20", "experienced": true, "rating": 40, "created": "2026-12-21T01:00:00Z"}
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "date": "2026-12-20",
+          "rating": 20,
+          "created": "2026-12-21T02:00:00Z",
+          "type": "viewing"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "date": "2026-12-20",
+          "rating": 40,
+          "created": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        }
       ],
-      "expect": {"times": 2, "wanted": false, "rating": 20, "last_date": "2026-12-20"}
+      "expect": {
+        "times": 2,
+        "rating": 20,
+        "last_date": "2026-12-20",
+        "unseen": false
+      }
     },
     {
       "name": "times in other zones are compared as instants",
       "entries": [
-        {"id": "00000000-0000-4000-8000-000000000001", "date": "2026-12-20", "experienced": true, "rating": 20, "created": "2026-12-21T09:30:00+09:00"},
-        {"id": "00000000-0000-4000-8000-000000000002", "date": "2026-12-20", "experienced": true, "rating": 40, "created": "2026-12-21T01:00:00Z"}
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "date": "2026-12-20",
+          "rating": 20,
+          "created": "2026-12-21T09:30:00+09:00",
+          "type": "viewing"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "date": "2026-12-20",
+          "rating": 40,
+          "created": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        }
       ],
-      "expect": {"times": 2, "wanted": false, "rating": 40, "last_date": "2026-12-20"}
+      "expect": {
+        "times": 2,
+        "rating": 40,
+        "last_date": "2026-12-20",
+        "unseen": false
+      }
     },
     {
       "name": "undated viewings count but have no last day",
       "entries": [
-        {"id": "00000000-0000-4000-8000-000000000001", "experienced": true, "rating": 30, "created": "2026-12-21T01:00:00Z"},
-        {"id": "00000000-0000-4000-8000-000000000002", "experienced": true, "created": "2026-12-21T01:01:00Z"}
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "rating": 30,
+          "created": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "created": "2026-12-21T01:01:00Z",
+          "type": "viewing"
+        }
       ],
-      "expect": {"times": 2, "wanted": false, "rating": 30, "last_date": null}
+      "expect": {
+        "times": 2,
+        "rating": 30,
+        "last_date": null,
+        "unseen": false
+      }
     },
     {
       "name": "a dated rating is newer than an undated one written later",
       "entries": [
-        {"id": "00000000-0000-4000-8000-000000000001", "date": "1999", "experienced": true, "rating": 10, "created": "2026-12-21T01:00:00Z"},
-        {"id": "00000000-0000-4000-8000-000000000002", "experienced": true, "rating": 50, "created": "2026-12-21T05:00:00Z"}
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "date": "1999",
+          "rating": 10,
+          "created": "2026-12-21T01:00:00Z",
+          "type": "viewing"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "rating": 50,
+          "created": "2026-12-21T05:00:00Z",
+          "type": "viewing"
+        }
       ],
-      "expect": {"times": 2, "wanted": false, "rating": 10, "last_date": "1999"}
+      "expect": {
+        "times": 2,
+        "rating": 10,
+        "last_date": "1999",
+        "unseen": false
+      }
     },
     {
-      "name": "only notes means it's still wanted",
+      "name": "only notes means it is unseen",
       "entries": [
-        {"id": "00000000-0000-4000-8000-000000000001", "date": "2026-12-21", "experienced": false, "text": "予告編が良かった", "created": "2026-12-21T01:00:00Z"}
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "date": "2026-12-21",
+          "text": "予告編が良かった",
+          "created": "2026-12-21T01:00:00Z",
+          "type": "note"
+        }
       ],
-      "expect": {"times": 0, "wanted": true, "rating": null, "last_date": null}
+      "expect": {
+        "times": 0,
+        "rating": null,
+        "last_date": null,
+        "unseen": true
+      }
     },
     {
       "name": "no entries",
       "entries": [],
-      "expect": {"times": 0, "wanted": true, "rating": null, "last_date": null}
+      "expect": {
+        "times": 0,
+        "rating": null,
+        "last_date": null,
+        "unseen": true
+      }
+    },
+    {
+      "name": "entry types from a later version are not viewings",
+      "entries": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "date": "2026-12-21",
+          "type": "wish",
+          "rating": 30,
+          "created": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "expect": {
+        "times": 0,
+        "unseen": true,
+        "rating": 30,
+        "last_date": null
+      }
     }
   ],
   "timeline": [
     {
       "name": "newest first, months after their days, undated last",
       "entries": [
-        {"id": "00000000-0000-4000-8000-000000000001", "date": "2026-12", "created": "2026-12-21T01:00:00Z"},
-        {"id": "00000000-0000-4000-8000-000000000002", "created": "2026-12-21T09:00:00Z"},
-        {"id": "00000000-0000-4000-8000-000000000003", "date": "2026-12-21", "created": "2026-12-21T01:00:00Z"},
-        {"id": "00000000-0000-4000-8000-000000000004", "date": "2026-12-21", "created": "2026-12-21T03:00:00Z"},
-        {"id": "00000000-0000-4000-8000-000000000005", "date": "2026", "created": "2026-12-21T01:00:00Z"},
-        {"id": "00000000-0000-4000-8000-000000000006", "date": "2026-11-30", "created": "2026-12-21T01:00:00Z"},
-        {"id": "00000000-0000-4000-8000-000000000007", "created": "2026-12-21T01:00:00Z"}
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "date": "2026-12",
+          "created": "2026-12-21T01:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "created": "2026-12-21T09:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "date": "2026-12-21",
+          "created": "2026-12-21T01:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "date": "2026-12-21",
+          "created": "2026-12-21T03:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "date": "2026",
+          "created": "2026-12-21T01:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000006",
+          "date": "2026-11-30",
+          "created": "2026-12-21T01:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000007",
+          "created": "2026-12-21T01:00:00Z"
+        }
       ],
       "order": [
         "00000000-0000-4000-8000-000000000004",
@@ -236,13 +1045,102 @@
     {
       "name": "same day and time are ordered by ID",
       "entries": [
-        {"id": "00000000-0000-4000-8000-00000000000a", "date": "2026-12-21", "created": "2026-12-21T01:00:00Z"},
-        {"id": "00000000-0000-4000-8000-00000000000b", "date": "2026-12-21", "created": "2026-12-21T01:00:00.000Z"}
+        {
+          "id": "00000000-0000-4000-8000-00000000000a",
+          "date": "2026-12-21",
+          "created": "2026-12-21T01:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-00000000000b",
+          "date": "2026-12-21",
+          "created": "2026-12-21T01:00:00.000Z"
+        }
       ],
       "order": [
         "00000000-0000-4000-8000-00000000000b",
         "00000000-0000-4000-8000-00000000000a"
       ]
+    },
+    {
+      "name": "microseconds are compared",
+      "entries": [
+        {
+          "id": "00000000-0000-4000-8000-00000000000a",
+          "date": "2026-12-21",
+          "created": "2026-12-21T01:00:00.000002Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-00000000000b",
+          "date": "2026-12-21",
+          "created": "2026-12-21T01:00:00.000001Z"
+        }
+      ],
+      "order": [
+        "00000000-0000-4000-8000-00000000000a",
+        "00000000-0000-4000-8000-00000000000b"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "name": "a file of this version",
+      "text": "{\"version\": 1, \"works\": [{\"id\": \"a1b2c3d4-0000-4000-8000-000000000001\", \"kind\": \"movie\", \"title\": \"t\", \"created\": \"2026-12-21T01:00:00Z\", \"updated\": \"2026-12-21T01:00:00Z\"}], \"entries\": [{\"id\": \"a1b2c3d4-0000-4000-8000-000000000002\", \"work_id\": \"a1b2c3d4-0000-4000-8000-000000000001\", \"type\": \"viewing\", \"created\": \"2026-12-21T01:00:00Z\", \"updated\": \"2026-12-21T01:00:00Z\", \"date\": \"2026-12-21\"}]}",
+      "error": ""
+    },
+    {
+      "name": "an empty diary",
+      "text": "{\"version\":1,\"works\":[],\"entries\":[]}",
+      "error": ""
+    },
+    {
+      "name": "fields of a later version at the top",
+      "text": "{\"version\": 1, \"works\": [{\"id\": \"a1b2c3d4-0000-4000-8000-000000000001\", \"kind\": \"movie\", \"title\": \"t\", \"created\": \"2026-12-21T01:00:00Z\", \"updated\": \"2026-12-21T01:00:00Z\"}], \"entries\": [{\"id\": \"a1b2c3d4-0000-4000-8000-000000000002\", \"work_id\": \"a1b2c3d4-0000-4000-8000-000000000001\", \"type\": \"viewing\", \"created\": \"2026-12-21T01:00:00Z\", \"updated\": \"2026-12-21T01:00:00Z\", \"date\": \"2026-12-21\"}], \"lists\": []}",
+      "error": ""
+    },
+    {
+      "name": "a later version",
+      "text": "{\"version\": 2, \"works\": [{\"id\": \"a1b2c3d4-0000-4000-8000-000000000001\", \"kind\": \"movie\", \"title\": \"t\", \"created\": \"2026-12-21T01:00:00Z\", \"updated\": \"2026-12-21T01:00:00Z\"}], \"entries\": [{\"id\": \"a1b2c3d4-0000-4000-8000-000000000002\", \"work_id\": \"a1b2c3d4-0000-4000-8000-000000000001\", \"type\": \"viewing\", \"created\": \"2026-12-21T01:00:00Z\", \"updated\": \"2026-12-21T01:00:00Z\", \"date\": \"2026-12-21\"}]}",
+      "error": "unsupported_version"
+    },
+    {
+      "name": "no version",
+      "text": "{\"works\":[],\"entries\":[]}",
+      "error": "unsupported_version"
+    },
+    {
+      "name": "version as text",
+      "text": "{\"version\":\"1\",\"works\":[],\"entries\":[]}",
+      "error": "unsupported_version"
+    },
+    {
+      "name": "no entries list",
+      "text": "{\"version\":1,\"works\":[]}",
+      "error": "invalid_type"
+    },
+    {
+      "name": "works as an object",
+      "text": "{\"version\":1,\"works\":{},\"entries\":[]}",
+      "error": "invalid_type"
+    },
+    {
+      "name": "a work that is not an object",
+      "text": "{\"version\":1,\"works\":[1],\"entries\":[]}",
+      "error": "invalid_type"
+    },
+    {
+      "name": "a bare list",
+      "text": "[]",
+      "error": "invalid_type"
+    },
+    {
+      "name": "broken JSON",
+      "text": "{\"version\":1,",
+      "error": "invalid_json"
+    },
+    {
+      "name": "a broken row stops the whole file",
+      "text": "{\"version\": 1, \"works\": [{\"id\": \"a1b2c3d4-0000-4000-8000-000000000001\", \"kind\": \"movie\", \"title\": \"t\", \"created\": \"2026-12-21T01:00:00Z\", \"updated\": \"2026-12-21T01:00:00Z\"}], \"entries\": [{\"id\": \"a1b2c3d4-0000-4000-8000-000000000002\", \"work_id\": \"a1b2c3d4-0000-4000-8000-000000000001\", \"type\": \"viewing\", \"created\": \"2026-12-21T01:00:00Z\", \"updated\": \"2026-12-21T01:00:00Z\", \"date\": \"2026-02-30\"}]}",
+      "error": "invalid_date"
     }
   ]
 }

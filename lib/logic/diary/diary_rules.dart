@@ -3,21 +3,33 @@
 /// (core/diary), both run the cases in core/testdata/diary.json.
 /// See docs/media-diary.md.
 ///
-/// Works and entries are JSON rows as they are in the backup, so fields
-/// this version doesn't know are kept.
+/// Works and entries are JSON objects as they are in the file, so fields
+/// this version doesn't know are kept when a row is written back.
 library diary_rules;
+
+import 'dart:convert';
 
 typedef DiaryRow = Map<String, Object?>;
 
-/// File names of the diary in a v5 backup archive
-const diaryWorksFile = 'diary_works.backup';
-const diaryEntriesFile = 'diary_entries.backup';
+/// The diary in a v5 backup archive
+const diaryFileName = 'diary.backup';
+
+/// Version of the diary file this app reads and writes
+const diaryVersion = 1;
+
+/// Entry types this version knows. Other types are kept, and are neither
+/// viewings nor notes.
+const diaryViewing = 'viewing';
+const diaryNote = 'note';
 
 /// A broken rule, with the ID of the record that breaks it. The codes are
 /// the same in Go and Dart.
 class DiaryError implements Exception {
-  const DiaryError(this.code, this.id);
+  const DiaryError(this.code, [this.id]);
 
+  static const invalidJson = 'invalid_json';
+  static const unsupportedVersion = 'unsupported_version';
+  static const invalidType = 'invalid_type';
   static const invalidId = 'invalid_id';
   static const duplicateId = 'duplicate_id';
   static const emptyKind = 'empty_kind';
@@ -25,6 +37,7 @@ class DiaryError implements Exception {
   static const invalidYear = 'invalid_year';
   static const invalidTime = 'invalid_time';
   static const unknownWork = 'unknown_work';
+  static const emptyType = 'empty_type';
   static const invalidDate = 'invalid_date';
   static const invalidRating = 'invalid_rating';
   static const emptyEntry = 'empty_entry';
@@ -36,11 +49,73 @@ class DiaryError implements Exception {
   String toString() => 'DiaryError($code, $id)';
 }
 
+/// Works and entries of a diary file
+class DiaryFile {
+  const DiaryFile(this.works, this.entries);
+
+  final List<DiaryRow> works;
+  final List<DiaryRow> entries;
+
+  /// Reads and checks a diary file
+  static DiaryFile parse(String text) {
+    Object? top;
+    try {
+      top = jsonDecode(text);
+    } on FormatException {
+      throw const DiaryError(DiaryError.invalidJson);
+    }
+    if (top is! Map<String, Object?>) {
+      throw const DiaryError(DiaryError.invalidType);
+    }
+    final version = top['version'];
+    if (version is! int || version != diaryVersion) {
+      throw const DiaryError(DiaryError.unsupportedVersion);
+    }
+    List<DiaryRow> rows(String key) {
+      final list = top as Map<String, Object?>;
+      final items = list[key];
+      if (items is! List) throw const DiaryError(DiaryError.invalidType);
+      return [
+        for (final item in items)
+          if (item is Map<String, Object?>)
+            item
+          else
+            throw const DiaryError(DiaryError.invalidType),
+      ];
+    }
+
+    final file = DiaryFile(rows('works'), rows('entries'));
+    validateDiary(file.works, file.entries);
+    return file;
+  }
+
+  String toText() => jsonEncode({
+        'version': diaryVersion,
+        'works': works,
+        'entries': entries,
+      });
+}
+
 final _idPattern =
     RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
-final _timePattern = RegExp(
-    r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$');
+// the day of the month is checked with validDiaryDate
+final _timePattern = RegExp(r'^(\d{4}-(0[1-9]|1[0-2])-\d{2})'
+    r'T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,6})?'
+    r'(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$');
 final _datePattern = RegExp(r'^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$');
+
+const _workTexts = [
+  'kind',
+  'title',
+  'title_reading',
+  'original_title',
+  'creators'
+];
+const _entryTexts = ['type', 'date', 'text', 'part', 'place', 'with_whom'];
+
+/// Whether [text] has only white space; Dart's trim() counts a byte order
+/// mark as one, like core/diary
+bool diaryBlank(Object? text) => text is! String || text.trim().isEmpty;
 
 /// Whether [id] is a UUID in lowercase with hyphens
 bool validDiaryId(Object? id) => id is String && _idPattern.hasMatch(id);
@@ -63,24 +138,87 @@ bool validDiaryDate(Object? date) {
 }
 
 DateTime? _parseTime(Object? value) {
-  if (value is! String || !_timePattern.hasMatch(value)) return null;
+  if (value is! String) return null;
+  final match = _timePattern.firstMatch(value);
+  if (match == null || !validDiaryDate(match[1])) return null;
   return DateTime.tryParse(value);
 }
 
-bool _blank(Object? value) => value is! String || value.trim().isEmpty;
+String _text(DiaryRow row, String key) {
+  final value = row[key];
+  return value is String ? value : '';
+}
 
 /// The rating of an entry from 1 to 50 (stars times 10), null without one.
 /// Throws for a rating that isn't one.
 int? diaryRating(DiaryRow entry) {
   final rating = entry['rating'];
   if (rating == null) return null;
+  if (rating is! num) throw DiaryError(DiaryError.invalidType, entry['id']);
   if (rating is! int || rating < 1 || rating > 50) {
     throw DiaryError(DiaryError.invalidRating, entry['id']);
   }
   return rating;
 }
 
-/// Checks works and entries together, the way they are restored
+void _checkTexts(DiaryRow row, List<String> keys) {
+  for (final key in keys) {
+    final value = row[key];
+    if (value != null && value is! String) {
+      throw DiaryError(DiaryError.invalidType, row['id']);
+    }
+  }
+}
+
+void _checkTimes(DiaryRow row) {
+  for (final key in const ['created', 'updated']) {
+    if (_parseTime(row[key]) == null) {
+      throw DiaryError(DiaryError.invalidTime, row['id']);
+    }
+  }
+}
+
+void _checkWork(DiaryRow work) {
+  final id = work['id'];
+  _checkTexts(work, _workTexts);
+  if (diaryBlank(work['kind'])) throw DiaryError(DiaryError.emptyKind, id);
+  if (diaryBlank(work['title'])) throw DiaryError(DiaryError.emptyTitle, id);
+  final year = work['year'];
+  if (year != null) {
+    if (year is! num) throw DiaryError(DiaryError.invalidType, id);
+    if (year is! int || year < 1 || year > 9999) {
+      throw DiaryError(DiaryError.invalidYear, id);
+    }
+  }
+  final externalIds = work['external_ids'];
+  if (externalIds != null &&
+      (externalIds is! Map || externalIds.values.any((v) => v is! String))) {
+    throw DiaryError(DiaryError.invalidType, id);
+  }
+  _checkTimes(work);
+}
+
+void _checkEntry(DiaryRow entry, Set<String> works) {
+  final id = entry['id'];
+  _checkTexts(entry, _entryTexts);
+  if (!works.contains(entry['work_id'])) {
+    throw DiaryError(DiaryError.unknownWork, id);
+  }
+  final type = _text(entry, 'type');
+  if (diaryBlank(type)) throw DiaryError(DiaryError.emptyType, id);
+  final date = _text(entry, 'date');
+  if (date.isNotEmpty && !validDiaryDate(date)) {
+    throw DiaryError(DiaryError.invalidDate, id);
+  }
+  final rating = diaryRating(entry);
+  if (type == diaryNote && diaryBlank(entry['text']) && rating == null) {
+    throw DiaryError(DiaryError.emptyEntry, id);
+  }
+  _checkTimes(entry);
+}
+
+/// Checks works and entries together, the way they are restored.
+/// One broken row stops the whole diary.
 void validateDiary(List<DiaryRow> works, List<DiaryRow> entries) {
   final ids = <String>{};
   final workIds = <String>{};
@@ -89,64 +227,30 @@ void validateDiary(List<DiaryRow> works, List<DiaryRow> entries) {
     if (!ids.add(id as String)) throw DiaryError(DiaryError.duplicateId, id);
   }
 
-  void checkTimes(DiaryRow row) {
-    for (final key in const ['created', 'updated']) {
-      if (_parseTime(row[key]) == null) {
-        throw DiaryError(DiaryError.invalidTime, row['id']);
-      }
-    }
-  }
-
   for (final work in works) {
-    final id = work['id'];
-    addId(id);
-    workIds.add(id as String);
-    final year = work['year'];
-    if (_blank(work['kind'])) throw DiaryError(DiaryError.emptyKind, id);
-    if (_blank(work['title'])) throw DiaryError(DiaryError.emptyTitle, id);
-    if (year != null && (year is! int || year < 1800 || year > 9999)) {
-      throw DiaryError(DiaryError.invalidYear, id);
-    }
-    checkTimes(work);
+    addId(work['id']);
+    workIds.add(work['id'] as String);
+    _checkWork(work);
   }
-
   for (final entry in entries) {
-    final id = entry['id'];
-    addId(id);
-    if (!workIds.contains(entry['work_id'])) {
-      throw DiaryError(DiaryError.unknownWork, id);
-    }
-    final date = entry['date'];
-    if (date != null && date != '' && !validDiaryDate(date)) {
-      throw DiaryError(DiaryError.invalidDate, id);
-    }
-    final rating = diaryRating(entry);
-    if (entry['experienced'] != true &&
-        _blank(entry['text']) &&
-        rating == null) {
-      throw DiaryError(DiaryError.emptyEntry, id);
-    }
-    checkTimes(entry);
+    addId(entry['id']);
+    _checkEntry(entry, workIds);
   }
-}
-
-String _date(DiaryRow entry) {
-  final date = entry['date'];
-  return date is String ? date : '';
 }
 
 /// Whether entry [a] comes after entry [b]: by date, where undated is the
 /// oldest and dates are compared as text, then by the time it was written,
-/// then by ID so that the order is always the same
+/// then by ID so that the order is always the same.
+/// Entries are expected to be valid.
 bool diaryEntryIsNewer(DiaryRow a, DiaryRow b) {
-  final byDate = _date(a).compareTo(_date(b));
+  final byDate = _text(a, 'date').compareTo(_text(b, 'date'));
   if (byDate != 0) return byDate > 0;
   final ta = _parseTime(a['created']);
   final tb = _parseTime(b['created']);
   if (ta != null && tb != null && !ta.isAtSameMomentAs(tb)) {
     return ta.isAfter(tb);
   }
-  return (a['id'] as String).compareTo(b['id'] as String) > 0;
+  return _text(a, 'id').compareTo(_text(b, 'id')) > 0;
 }
 
 /// Entries newest first
@@ -177,37 +281,35 @@ class DiarySummary {
   /// The date of the last viewing with a date
   final String? lastDate;
 
-  /// Not seen yet
-  bool get wanted => times == 0;
+  /// Not seen yet, which isn't the same as wanting to see it
+  bool get unseen => times == 0;
 
   Map<String, Object?> toJSON() => {
         'times': times,
-        'wanted': wanted,
+        'unseen': unseen,
         'rating': rating,
         'last_date': lastDate,
       };
 
+  /// The summary of one work from its valid entries
   static DiarySummary of(Iterable<DiaryRow> entries) {
     var times = 0;
     DiaryRow? rated;
-    String? lastDate;
+    var lastDate = '';
     for (final entry in entries) {
       if (diaryRating(entry) != null &&
           (rated == null || diaryEntryIsNewer(entry, rated))) {
         rated = entry;
       }
-      if (entry['experienced'] != true) continue;
+      if (entry['type'] != diaryViewing) continue;
       times++;
-      final date = _date(entry);
-      if (date.isNotEmpty &&
-          (lastDate == null || date.compareTo(lastDate) > 0)) {
-        lastDate = date;
-      }
+      final date = _text(entry, 'date');
+      if (date.compareTo(lastDate) > 0) lastDate = date;
     }
     return DiarySummary(
       times: times,
       rating: rated == null ? null : diaryRating(rated),
-      lastDate: lastDate,
+      lastDate: lastDate.isEmpty ? null : lastDate,
     );
   }
 }
