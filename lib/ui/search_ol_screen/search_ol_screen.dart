@@ -294,6 +294,9 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       subtitle: result.subtitle,
       author: authors ?? '',
       pages: result.numberOfPages,
+      publisher: (result.publishers?.isNotEmpty ?? false)
+          ? result.publishers![0]
+          : null,
       status: widget.status,
       favourite: false,
       isbn: (result.isbn13 != null && result.isbn13!.isNotEmpty)
