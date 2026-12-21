@@ -175,7 +175,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
     _pagesCtrl.text = (book.pages ?? '').toString();
     _descriptionCtrl.text = book.description ?? '';
     _isbnCtrl.text = book.isbn ?? '';
-    _olidCtrl.text = book.olid ?? '';
+    _olidCtrl.text = book.olEditionId ?? '';
     _myReviewCtrl.text = book.myReview ?? '';
     _notesCtrl.text = book.notes ?? '';
 
@@ -615,7 +615,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
     });
 
     _olidCtrl.addListener(() {
-      context.read<EditBookCubit>().setOLID(_olidCtrl.text);
+      context.read<EditBookCubit>().setOLEditionId(_olidCtrl.text);
     });
 
     _seriesNameCtrl.addListener(() {

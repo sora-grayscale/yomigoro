@@ -49,6 +49,7 @@ class BookTextField extends StatefulWidget {
 
 class _BookTextFieldState extends State<BookTextField> {
   bool showClearButton = false;
+  final _focusNode = FocusNode();
 
   @override
   void initState() {
@@ -70,6 +71,12 @@ class _BookTextFieldState extends State<BookTextField> {
   }
 
   @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Padding(
       padding: widget.padding,
@@ -85,7 +92,7 @@ class _BookTextFieldState extends State<BookTextField> {
         child: Scrollbar(
           child: widget.suggestions != null && widget.suggestions!.isNotEmpty
               ? _buildTypeAheadField()
-              : _buildTextField(context),
+              : _buildTextField(context, focusNode: _focusNode),
         ),
       ),
     );
@@ -169,7 +176,12 @@ class _BookTextFieldState extends State<BookTextField> {
                   setState(() {
                     showClearButton = false;
                   });
-                  focusNode?.requestFocus();
+                  // the keyboard can be closed while the field keeps the focus
+                  if (focusNode?.hasFocus ?? false) {
+                    SystemChannels.textInput.invokeMethod('TextInput.show');
+                  } else {
+                    focusNode?.requestFocus();
+                  }
                 },
                 tooltip: LocaleKeys.clear_field.tr(),
                 icon: const Icon(Icons.clear),
