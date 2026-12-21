@@ -184,6 +184,8 @@ class _EntrySheetState extends State<EntrySheet> {
 
   /// A work with the title typed, written alike
   DiaryRow? _sameTitled(String title) {
+    // a title of only dots or spaces is like no other
+    if (_fold(title).isEmpty) return null;
     for (final work in Diary.current.value.works) {
       if (_fold(work['title']) == _fold(title)) return work;
     }
@@ -340,7 +342,8 @@ class _EntrySheetState extends State<EntrySheet> {
     return PopScope(
       canPop: !_changed && !_saving,
       onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
+        // a save under way closes the sheet itself
+        if (didPop || _saving) return;
         if (await _confirmDiscard() && context.mounted) {
           Navigator.of(context).pop();
         }

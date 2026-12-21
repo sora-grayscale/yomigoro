@@ -7,6 +7,11 @@ void main() {
     expect(diaryFold('千と千尋の 神隠し'), diaryFold('千と千尋の神隠し'));
     expect(diaryFold('ＰＥＲＦＥＣＴ　ＤＡＹＳ'), diaryFold('Perfect Days'));
     expect(diaryFold('ヴィム・ヴェンダース'), 'ゔぃむゔぇんだーす');
+    expect(diaryFold('ｽﾀｰ・ｳｫｰｽﾞ'), diaryFold('スター・ウォーズ'));
+    expect(diaryFold('ﾄﾞﾗｲﾌﾞ･ﾏｲ･ｶｰ'), diaryFold('ドライブ・マイ・カー'));
+    expect(diaryFold('ﾊﾟﾌﾟﾘｶ ﾂﾞﾃﾞﾄﾞ ｳﾞ'), 'ぱぷりかづでどゔ');
+    expect(diaryFold('ﾟｱﾞ'), 'ﾟあﾞ');
+    expect(diaryFold('・・・'), '');
     expect(diaryFold(null), '');
     expect(diaryFold(2001), '');
   });

@@ -18,11 +18,43 @@ String diaryFold(Object? text) {
     }
     // full width ASCII to half width
     if (c >= 0xFF01 && c <= 0xFF5E) c -= 0xFEE0;
+    // half width katakana to full width, voicing marks joined
+    if (c >= 0xFF66 && c <= 0xFF9D) {
+      c = _halfKana.codeUnitAt(c - 0xFF66);
+    } else if ((c == 0xFF9E || c == 0xFF9F) && out.isNotEmpty) {
+      final text = out.toString();
+      final last = text.codeUnitAt(text.length - 1);
+      final voiced = _voice(last, c == 0xFF9F);
+      if (voiced != null) {
+        out
+          ..clear()
+          ..write(text.substring(0, text.length - 1))
+          ..writeCharCode(voiced);
+        continue;
+      }
+    }
     // katakana to hiragana, ヴ included
     if (c >= 0x30A1 && c <= 0x30F6) c -= 0x60;
     out.writeCharCode(c);
   }
   return out.toString().toLowerCase();
+}
+
+// ｦ to ﾝ as full width katakana, turned to hiragana after
+const _halfKana = 'ヲァィゥェォャュョッーアイウエオカキクケコサシスセソタチツテト'
+    'ナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン';
+
+/// The kana with a voicing mark (゛) or, if [semi], a half one (゜)
+int? _voice(int kana, bool semi) {
+  // hiragana, as katakana was turned already
+  if (!semi && kana == 0x3046) return 0x3094; // う゛ ゔ
+  // か to ち, then つ, て and と
+  final isKa = (kana >= 0x304B && kana <= 0x3062 && kana.isOdd) ||
+      (kana >= 0x3064 && kana <= 0x3069 && kana.isEven);
+  final isHa = kana >= 0x306F && kana <= 0x307B && (kana - 0x306F) % 3 == 0;
+  if (!semi && (isKa || isHa)) return kana + 1;
+  if (semi && isHa) return kana + 2;
+  return null;
 }
 
 /// Full width digits, as a Japanese keyboard may type them, to ASCII

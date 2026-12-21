@@ -57,8 +57,9 @@ class WorkScreen extends StatelessWidget {
         if (work == null) {
           // deleted from elsewhere, by an undo of its first record
           WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!context.mounted) return;
             final route = ModalRoute.of(context);
-            if (context.mounted && route != null && route.isCurrent) {
+            if (route != null && route.isCurrent) {
               Navigator.of(context).pop();
             }
           });

@@ -40,9 +40,7 @@ class _WorkEditSheetState extends State<_WorkEditSheet> {
       key: TextEditingController(
           text: widget.work[key] == null ? '' : '${widget.work[key]}'),
   };
-  late final _open = {
-    for (final field in _fields.entries) field.key: field.value.text,
-  };
+  late final Map<String, String> _open;
   String? _error;
   bool _saving = false;
 
@@ -52,7 +50,9 @@ class _WorkEditSheetState extends State<_WorkEditSheet> {
   @override
   void initState() {
     super.initState();
-    _open;
+    _open = {
+      for (final field in _fields.entries) field.key: field.value.text,
+    };
     for (final controller in _fields.values) {
       controller.addListener(_rebuild);
     }
@@ -137,7 +137,8 @@ class _WorkEditSheetState extends State<_WorkEditSheet> {
     return PopScope(
       canPop: !_changed && !_saving,
       onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
+        // a save under way closes the sheet itself
+        if (didPop || _saving) return;
         if (await _confirmDiscard() && context.mounted) {
           Navigator.of(context).pop();
         }
