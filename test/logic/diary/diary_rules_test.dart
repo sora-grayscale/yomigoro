@@ -26,6 +26,7 @@ void main() {
       'same',
       'folded_notes',
       'kinds',
+      'fresh',
     ]) {
       expect(_cases[key], isNotEmpty, reason: key);
     }
@@ -173,6 +174,25 @@ void main() {
         final work = (c['work'] as Map).cast<String, Object?>();
         expect(diaryKind(work), c['kind']);
         expect(diaryEpisodic(work), c['episodic']);
+      });
+    }
+  });
+
+  group('diaryFresh', () {
+    for (final c in _cases['fresh'] as List) {
+      test(c['name'], () {
+        final found = [
+          for (final f in c['found'] as List)
+            DiaryFoundWork((f['work'] as Map).cast<String, Object?>(),
+                (f['names'] as List).cast<String>()),
+        ];
+        expect(
+          diaryFresh(
+                  _rows(c['works']), (c['shown'] as List).cast<String>(), found)
+              .map((row) => row.toJson())
+              .toList(),
+          c['expect'],
+        );
       });
     }
   });

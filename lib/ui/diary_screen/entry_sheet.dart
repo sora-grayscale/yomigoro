@@ -85,6 +85,9 @@ class _EntrySheetState extends State<EntrySheet> {
   late final _title = TextEditingController();
   late final _text = TextEditingController(text: _old('text'));
   final _feeling = FocusNode();
+  final _titleFocus = FocusNode();
+  // the title typed before a work was picked, back when it's let go of
+  String _typedBefore = '';
   late final _year = TextEditingController();
   late final _creators = TextEditingController();
   late final _reading = TextEditingController();
@@ -162,6 +165,17 @@ class _EntrySheetState extends State<EntrySheet> {
   static bool get _kindsTold =>
       diaryKindsOf(Diary.current.value.works).length > 1;
 
+  bool get _picked => _work != null || _found != null;
+
+  /// Whether a title is being chosen: typed, in the title field, nothing
+  /// picked. The list of works then has the room under the title, so what
+  /// comes late is put under it and nothing moves under a finger.
+  bool get _choosing =>
+      widget.work == null &&
+      !_picked &&
+      _titleFocus.hasFocus &&
+      diaryFold(_title.text).isNotEmpty;
+
   // a field focused or a selection moved is no change
   bool get _changed {
     if (_date != _openDate || _rating != _openRating) return true;
@@ -185,6 +199,7 @@ class _EntrySheetState extends State<EntrySheet> {
       controller.addListener(_rebuild);
     }
     if (widget.work == null) {
+      _titleFocus.addListener(_rebuild);
       _title.addListener(_lookUpLater);
       DiaryLookup.enabled.addListener(_lookUpAgain);
       DiaryLookup.load().then((_) {
@@ -209,6 +224,7 @@ class _EntrySheetState extends State<EntrySheet> {
       controller.dispose();
     }
     _feeling.dispose();
+    _titleFocus.dispose();
     _wait?.cancel();
     if (widget.work == null) {
       DiaryLookup.enabled.removeListener(_lookUpAgain);
@@ -500,6 +516,7 @@ class _EntrySheetState extends State<EntrySheet> {
     final canSave = !_saving &&
         (work != null || found != null || _title.text.trim().isNotEmpty);
     final colors = Theme.of(context).colorScheme;
+    final choosing = _choosing;
 
     return PopScope(
       canPop: !_changed && !_saving,
@@ -554,58 +571,61 @@ class _EntrySheetState extends State<EntrySheet> {
               ),
             ),
             Flexible(
+              // while choosing, the sheet keeps its height as works come
+              fit: choosing ? FlexFit.tight : FlexFit.loose,
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (work != null)
-                      _buildWork(work, summary!)
-                    else if (found != null)
-                      _buildFound(found)
+                    if (widget.work != null)
+                      _buildWork(work!, summary!)
                     else
                       _buildTitleField(),
-                    const SizedBox(height: 12),
-                    _buildDate(),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _text,
-                      focusNode: _feeling,
-                      minLines: 3,
-                      maxLines: 8,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: InputDecoration(
-                        labelText: LocaleKeys.diary_feeling.tr(),
-                        alignLabelWithHint: true,
-                        border: const OutlineInputBorder(),
+                    if (!choosing) ...[
+                      const SizedBox(height: 12),
+                      _buildDate(),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _text,
+                        focusNode: _feeling,
+                        minLines: 3,
+                        maxLines: 8,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          labelText: LocaleKeys.diary_feeling.tr(),
+                          alignLabelWithHint: true,
+                          border: const OutlineInputBorder(),
+                        ),
+                        onChanged: (_) => setState(() => _error = null),
                       ),
-                      onChanged: (_) => setState(() => _error = null),
-                    ),
-                    const SizedBox(height: 8),
-                    _buildRating(),
-                    ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      title: Text(LocaleKeys.diary_details.tr()),
-                      // what's filled in shows while it's closed
-                      subtitle: _detailsLine.isEmpty
-                          ? null
-                          : Text(_detailsLine,
-                              maxLines: 1, overflow: TextOverflow.ellipsis),
-                      children: [
-                        if (work == null && found == null) ...[
-                          _field(_year, LocaleKeys.diary_year.tr(),
-                              keyboard: TextInputType.number),
-                          _field(_creators, LocaleKeys.diary_creators.tr()),
-                          _field(_reading, LocaleKeys.diary_title_reading.tr()),
-                          _field(
-                              _original, LocaleKeys.diary_original_title.tr()),
+                      const SizedBox(height: 8),
+                      _buildRating(),
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: Text(LocaleKeys.diary_details.tr()),
+                        // what's filled in shows while it's closed
+                        subtitle: _detailsLine.isEmpty
+                            ? null
+                            : Text(_detailsLine,
+                                maxLines: 1, overflow: TextOverflow.ellipsis),
+                        children: [
+                          if (work == null && found == null) ...[
+                            _field(_year, LocaleKeys.diary_year.tr(),
+                                keyboard: TextInputType.number),
+                            _field(_creators, LocaleKeys.diary_creators.tr()),
+                            _field(
+                                _reading, LocaleKeys.diary_title_reading.tr()),
+                            _field(_original,
+                                LocaleKeys.diary_original_title.tr()),
+                          ],
+                          _field(_place, LocaleKeys.diary_place.tr()),
+                          _field(_withWhom, LocaleKeys.diary_with_whom.tr()),
+                          _field(_part, LocaleKeys.diary_part.tr()),
                         ],
-                        _field(_place, LocaleKeys.diary_place.tr()),
-                        _field(_withWhom, LocaleKeys.diary_with_whom.tr()),
-                        _field(_part, LocaleKeys.diary_part.tr()),
-                      ],
-                    ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -687,36 +707,28 @@ class _EntrySheetState extends State<EntrySheet> {
     );
   }
 
+  /// The work the sheet is of: its title and one line
   Widget _buildWork(DiaryRow work, DiarySummary summary) {
     final style = DiaryText(context);
-    final line = [
-      diaryWorkLine(work, kind: _kindsTold),
-      // episodes aren't seeing it again
-      if (widget.entry == null && !_isNote && !diaryEpisodic(work))
-        LocaleKeys.diary_viewing_count.tr(args: ['${summary.times + 1}']),
-    ].where((text) => text.isNotEmpty).join(' · ');
-    return Row(
+    final line = _pickedLine(work, summary);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(work['title'] as String,
-                  style: Theme.of(context).textTheme.titleLarge),
-              if (line.isNotEmpty) Text(line, style: style.meta),
-            ],
-          ),
-        ),
-        // a work picked from the suggestions can be changed
-        if (widget.work == null)
-          IconButton(
-            tooltip: LocaleKeys.clear_field.tr(),
-            icon: const Icon(Icons.close_rounded),
-            onPressed: _unpick,
-          ),
+        Text(work['title'] as String,
+            style: Theme.of(context).textTheme.titleLarge),
+        if (line.isNotEmpty) Text(line, style: style.meta),
       ],
     );
   }
+
+  /// The year and creators of a work logged under, and how often it will
+  /// have been seen
+  String _pickedLine(DiaryRow work, DiarySummary summary) => [
+        diaryWorkLine(work, kind: _kindsTold),
+        // episodes aren't seeing it again
+        if (widget.entry == null && !_isNote && !diaryEpisodic(work))
+          LocaleKeys.diary_viewing_count.tr(args: ['${summary.times + 1}']),
+      ].where((text) => text.isNotEmpty).join(' · ');
 
   /// 今日 and 昨日 at a tap, any other day, month, year or none in a sheet.
   /// An entry being edited shows its own date.
@@ -779,19 +791,35 @@ class _EntrySheetState extends State<EntrySheet> {
       ].map((text) => text.trim()).where((text) => text.isNotEmpty).join(' · ');
 
   /// The work picked, the feeling next
-  void _pick(DiaryRow work) {
-    _stopLookUp();
-    setState(() => _work = work);
-    _feeling.requestFocus();
-  }
+  void _pick(DiaryRow work) => _picking(() => _work = work, work['title']);
 
   /// A work found on Wikidata picked: the one in the diary of the same
   /// item, else a new work made of it when saved
   void _pickFound(WikidataWork found) {
     final work = _byWikidata(found);
     if (work != null) return _pick(work);
-    _stopLookUp();
-    setState(() => _found = found);
+    _picking(() => _found = found, found.work['title']);
+  }
+
+  /// The title field gets the title of what is picked; what was found for
+  /// the title typed is kept for when it's let go of, unless still coming
+  void _picking(void Function() pick, Object? title) {
+    _typedBefore = _title.text;
+    if (_lookUp == _LookUp.waiting) {
+      _stopLookUp();
+      _lookUp = _LookUp.idle;
+    }
+    setState(pick);
+    _title.value = TextEditingValue(
+      text: '$title',
+      selection: TextSelection.collapsed(offset: '$title'.length),
+    );
+    _toFeeling();
+  }
+
+  /// On to the feeling, which shows once the title is left
+  void _toFeeling() {
+    _titleFocus.unfocus();
     _feeling.requestFocus();
   }
 
@@ -801,6 +829,11 @@ class _EntrySheetState extends State<EntrySheet> {
       _work = null;
       _found = null;
     });
+    _title.value = TextEditingValue(
+      text: _typedBefore,
+      selection: TextSelection.collapsed(offset: _typedBefore.length),
+    );
+    _titleFocus.requestFocus();
     _lookUpLater();
   }
 
@@ -894,35 +927,6 @@ class _EntrySheetState extends State<EntrySheet> {
     }
   }
 
-  /// A work found on Wikidata, to be made when saved
-  Widget _buildFound(WikidataWork picked) {
-    final found = picked.work;
-    final style = DiaryText(context);
-    final line = [
-      diaryWorkLine(found, kind: diaryKind(found) != diaryMovie),
-      if (found['original_title'] is String) found['original_title'] as String,
-    ].where((text) => text.isNotEmpty).join(' · ');
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(found['title'] as String,
-                  style: Theme.of(context).textTheme.titleLarge),
-              if (line.isNotEmpty) Text(line, style: style.meta),
-              Text(LocaleKeys.diary_wikidata_new.tr(), style: style.accent),
-            ],
-          ),
-        ),
-        TextButton(
-          onPressed: _unpick,
-          child: Text(LocaleKeys.diary_change.tr()),
-        ),
-      ],
-    );
-  }
-
   /// Whether lookups are to be explained under the title: before the
   /// first title is sent
   static bool _explain() =>
@@ -948,48 +952,36 @@ class _EntrySheetState extends State<EntrySheet> {
     );
   }
 
-  /// What Wikidata gave for the title typed, but works among [shown] or
-  /// with a name of one of them; while looking, a line that holds the place
-  Widget _buildResults(List<DiaryRow> shown) {
-    if (_lookUp == _LookUp.idle) return const SizedBox.shrink();
+  /// One fixed line of how looking up on Wikidata goes, with ⓘ: looking,
+  /// found, nothing more or out of reach. What is found goes under it.
+  Widget _buildStatus(int fresh) {
     final style = DiaryText(context);
-    final names = {
-      for (final work in shown)
-        for (final key in ['title', 'title_reading', 'original_title'])
-          if (work[key] is String) diaryFold(work[key]),
-    };
-    final ids = {
-      for (final work in shown) (work['external_ids'] as Map?)?['wikidata'],
-    };
-    final results = [
-      for (final found in _results)
-        if (!ids.contains(found.id) &&
-            !_namesOf(found).any((name) => names.contains(diaryFold(name))))
-          found,
-    ];
-    final String heading;
+    final String text;
     switch (_lookUp) {
       case _LookUp.waiting:
-        heading = LocaleKeys.diary_wikidata_looking.tr();
+        text = LocaleKeys.diary_wikidata_looking.tr();
         break;
       case _LookUp.failed:
-        heading = LocaleKeys.diary_wikidata_failed.tr();
+        text = LocaleKeys.diary_wikidata_failed.tr();
         break;
       default:
-        heading = _results.isEmpty
+        text = _results.isEmpty
             ? LocaleKeys.diary_wikidata_none.tr()
-            : LocaleKeys.diary_from_wikidata.tr();
-    }
-    // all found are in the diary, and shown above
-    if (_lookUp == _LookUp.done && _results.isNotEmpty && results.isEmpty) {
-      return const SizedBox.shrink();
+            : fresh == 0
+                ? LocaleKeys.diary_wikidata_no_more.tr()
+                : LocaleKeys.diary_from_wikidata.tr();
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            Expanded(child: Text(heading, style: style.meta)),
+            Expanded(child: Text(text, style: style.meta)),
+            if (_lookUp == _LookUp.failed)
+              TextButton(
+                onPressed: _lookUpAgain,
+                child: Text(LocaleKeys.try_again.tr()),
+              ),
             IconButton(
               tooltip: LocaleKeys.diary_wikidata_about_title.tr(),
               visualDensity: VisualDensity.compact,
@@ -999,32 +991,13 @@ class _EntrySheetState extends State<EntrySheet> {
             ),
           ],
         ),
-        if (_lookUp == _LookUp.waiting)
-          const LinearProgressIndicator(minHeight: 2),
-        for (final found in results)
-          InkWell(
-            onTap: () => _pickFound(found),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                children: [
-                  Icon(Icons.travel_explore_rounded,
-                      size: 18, color: style.colors.onSurfaceVariant),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(found.work['title'] as String, style: style.title),
-                        if (_foundLine(found.work).isNotEmpty)
-                          Text(_foundLine(found.work), style: style.meta),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        // the same height looking or not
+        SizedBox(
+          height: 2,
+          child: _lookUp == _LookUp.waiting
+              ? const LinearProgressIndicator(minHeight: 2)
+              : null,
+        ),
       ],
     );
   }
@@ -1047,22 +1020,121 @@ class _EntrySheetState extends State<EntrySheet> {
     ].join(' · ');
   }
 
+  /// A row of the list: a work of the diary or one found on Wikidata
+  Widget _row(IconData icon, String title, String line, VoidCallback onTap) {
+    final style = DiaryText(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: style.colors.onSurfaceVariant),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: style.title),
+                  if (line.isNotEmpty) Text(line, style: style.meta),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _workRow(DiaryRow work) => _row(Icons.north_west_rounded,
+      work['title'] as String, _workLine(work), () => _pick(work));
+
+  /// What saving does with no work picked, the kind of that new work under
+  /// it. Tapped, on to the feeling.
+  Widget _buildNewWork() {
+    final style = DiaryText(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: _choosing ? _toFeeling : null,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 4),
+            child: Row(
+              children: [
+                Icon(Icons.add_rounded, size: 18, color: style.colors.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    LocaleKeys.diary_new_title_named
+                        .tr(args: [_title.text.trim()]),
+                    style: style.accent,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        // what kind the new work is, under what makes it
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: DiaryKindChips(
+            chosen: _kind,
+            onChosen: (kind) => setState(() => _kind = kind!),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The title field, and the one list of works for the title typed:
+  /// works of the diary, what saving makes otherwise, then what Wikidata
+  /// finds, which comes last as it comes late. A work picked is the title,
+  /// with its line under it and a way back to the title typed.
   Widget _buildTitleField() {
     final diary = Diary.current.value;
     final byId = {for (final work in diary.works) work['id']: work};
+    final picked = _picked;
     // a title of only dots or spaces is nothing typed
-    final typed = diaryFold(_title.text).isNotEmpty;
-    final suggestions = [
-      for (final id in diarySuggest(diary.works, diary.entries, _title.text, 5))
-        byId[id]!,
-    ];
+    final typed = !picked && diaryFold(_title.text).isNotEmpty;
+    final choosing = _choosing;
+    final suggestions = picked
+        ? const <DiaryRow>[]
+        : [
+            for (final id in diarySuggest(
+                diary.works, diary.entries, _title.text, typed ? 3 : 5))
+              byId[id]!,
+          ];
+    final fresh = choosing && _lookUp == _LookUp.done
+        ? diaryFresh(diary.works,
+                [for (final w in suggestions) w['id'] as String], _results)
+            .take(5)
+            .toList()
+        : const <DiaryFresh>[];
     final style = DiaryText(context);
+    final work = _work;
+    final found = _found;
+    Widget? helper;
+    if (work != null) {
+      final line = _pickedLine(work, Diary.summaryOf(work['id'] as String));
+      if (line.isNotEmpty) helper = Text(line, style: style.meta);
+    } else if (found != null) {
+      final line = _foundLine(found.work);
+      helper = Text.rich(TextSpan(children: [
+        if (line.isNotEmpty) TextSpan(text: '$line\n', style: style.meta),
+        TextSpan(text: LocaleKeys.diary_wikidata_new.tr(), style: style.accent),
+      ]));
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
           controller: _title,
+          focusNode: _titleFocus,
           autofocus: true,
+          readOnly: picked,
+          // a work picked is let go of by a tap
+          onTap: picked ? _unpick : null,
           textInputAction: TextInputAction.next,
           // a work of this very title is picked, then the feeling;
           // saving stays the button's, so a half typed title isn't saved
@@ -1071,17 +1143,26 @@ class _EntrySheetState extends State<EntrySheet> {
             if (same.length == 1) {
               _pick(same.single);
             } else {
-              _feeling.requestFocus();
+              _toFeeling();
             }
           },
+          style: picked ? style.title : null,
           decoration: InputDecoration(
             labelText: LocaleKeys.diary_title.tr(),
             border: const OutlineInputBorder(),
+            helper: helper,
+            suffixIcon: picked
+                ? IconButton(
+                    tooltip: LocaleKeys.diary_change.tr(),
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: _unpick,
+                  )
+                : null,
           ),
         ),
         if (_explaining && DiaryLookup.enabled.value == true) _buildNotice(),
         // before typing: one tap for a work to see or seen lately
-        if (!typed && suggestions.isNotEmpty)
+        if (!picked && !typed && suggestions.isNotEmpty)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.only(top: 8),
@@ -1098,61 +1179,23 @@ class _EntrySheetState extends State<EntrySheet> {
               ],
             ),
           ),
-        if (typed) ...[
-          for (final work in suggestions)
-            InkWell(
-              onTap: () => _pick(work),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  children: [
-                    Icon(Icons.north_west_rounded,
-                        size: 18, color: style.colors.onSurfaceVariant),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(work['title'] as String, style: style.title),
-                          if (_workLine(work).isNotEmpty)
-                            Text(_workLine(work), style: style.meta),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+        if (choosing) ...[
+          for (final work in suggestions) _workRow(work),
+          if (_sameTitled(_title.text).isEmpty) _buildNewWork(),
+          if (_lookUp != _LookUp.idle) _buildStatus(fresh.length),
+          for (final row in fresh)
+            if (row.work != null)
+              _workRow(byId[row.work]!)
+            else
+              _row(
+                Icons.travel_explore_rounded,
+                _results[row.found].work['title'] as String,
+                _foundLine(_results[row.found].work),
+                () => _pickFound(_results[row.found]),
               ),
-            ),
-          _buildResults(suggestions),
-          // what saving does when none of them is picked
-          if (_sameTitled(_title.text).isEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Row(
-                children: [
-                  Icon(Icons.add_rounded,
-                      size: 18, color: style.colors.primary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      LocaleKeys.diary_new_title_named
-                          .tr(args: [_title.text.trim()]),
-                      style: style.accent,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            // what kind the new work is, under what makes it
-            Padding(
-              padding: const EdgeInsets.only(top: 4, bottom: 4),
-              child: DiaryKindChips(
-                chosen: _kind,
-                onChosen: (kind) => setState(() => _kind = kind!),
-              ),
-            ),
-          ],
-        ],
+        ] else if (typed && _sameTitled(_title.text).isEmpty)
+          // left for the feeling: what saving makes
+          _buildNewWork(),
       ],
     );
   }

@@ -3307,5 +3307,504 @@
         "episodic": false
       }
     ]
-  }
+  },
+  "fresh": [
+    {
+      "name": "new works are listed in their order",
+      "works": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "千と千尋の神隠し",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "original_title": "Spirited Away",
+          "external_ids": {
+            "wikidata": "Q155653"
+          }
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "movie",
+          "title": "パーフェクトデイズ",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "kind": "movie",
+          "title": "怪物",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "external_ids": {
+            "wikidata": "Q116687945"
+          }
+        }
+      ],
+      "shown": [],
+      "found": [
+        {
+          "work": {
+            "kind": "movie",
+            "title": "ハウルの動く城",
+            "external_ids": {
+              "wikidata": "Q1"
+            }
+          },
+          "names": []
+        },
+        {
+          "work": {
+            "kind": "movie",
+            "title": "もののけ姫",
+            "external_ids": {
+              "wikidata": "Q2"
+            }
+          },
+          "names": []
+        }
+      ],
+      "expect": [
+        {
+          "found": 0
+        },
+        {
+          "found": 1
+        }
+      ]
+    },
+    {
+      "name": "the item of a work shown is left out",
+      "works": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "千と千尋の神隠し",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "original_title": "Spirited Away",
+          "external_ids": {
+            "wikidata": "Q155653"
+          }
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "movie",
+          "title": "パーフェクトデイズ",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "kind": "movie",
+          "title": "怪物",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "external_ids": {
+            "wikidata": "Q116687945"
+          }
+        }
+      ],
+      "shown": [
+        "00000000-0000-4000-8000-000000000001"
+      ],
+      "found": [
+        {
+          "work": {
+            "kind": "movie",
+            "title": "千と千尋の神隠し",
+            "external_ids": {
+              "wikidata": "Q155653"
+            }
+          },
+          "names": []
+        },
+        {
+          "work": {
+            "kind": "movie",
+            "title": "もののけ姫",
+            "external_ids": {
+              "wikidata": "Q2"
+            }
+          },
+          "names": []
+        }
+      ],
+      "expect": [
+        {
+          "found": 1
+        }
+      ]
+    },
+    {
+      "name": "the item of a work not shown is that work",
+      "works": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "千と千尋の神隠し",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "original_title": "Spirited Away",
+          "external_ids": {
+            "wikidata": "Q155653"
+          }
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "movie",
+          "title": "パーフェクトデイズ",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "kind": "movie",
+          "title": "怪物",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "external_ids": {
+            "wikidata": "Q116687945"
+          }
+        }
+      ],
+      "shown": [
+        "00000000-0000-4000-8000-000000000001"
+      ],
+      "found": [
+        {
+          "work": {
+            "kind": "movie",
+            "title": "怪物",
+            "external_ids": {
+              "wikidata": "Q116687945"
+            }
+          },
+          "names": []
+        },
+        {
+          "work": {
+            "kind": "movie",
+            "title": "もののけ姫",
+            "external_ids": {
+              "wikidata": "Q2"
+            }
+          },
+          "names": []
+        }
+      ],
+      "expect": [
+        {
+          "found": -1,
+          "work": "00000000-0000-4000-8000-000000000003"
+        },
+        {
+          "found": 1
+        }
+      ]
+    },
+    {
+      "name": "a work is listed once, for two items of it",
+      "works": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "千と千尋の神隠し",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "original_title": "Spirited Away",
+          "external_ids": {
+            "wikidata": "Q155653"
+          }
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "movie",
+          "title": "パーフェクトデイズ",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "kind": "movie",
+          "title": "怪物",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "external_ids": {
+            "wikidata": "Q116687945"
+          }
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "kind": "movie",
+          "title": "怪物 2",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "external_ids": {
+            "wikidata": "Q116687945"
+          }
+        }
+      ],
+      "shown": [],
+      "found": [
+        {
+          "work": {
+            "kind": "movie",
+            "title": "怪物",
+            "external_ids": {
+              "wikidata": "Q116687945"
+            }
+          },
+          "names": []
+        },
+        {
+          "work": {
+            "kind": "movie",
+            "title": "怪物",
+            "external_ids": {
+              "wikidata": "Q116687945"
+            }
+          },
+          "names": []
+        }
+      ],
+      "expect": [
+        {
+          "found": -1,
+          "work": "00000000-0000-4000-8000-000000000003"
+        }
+      ]
+    },
+    {
+      "name": "a name of a work shown, written alike, may be it",
+      "works": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "千と千尋の神隠し",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "original_title": "Spirited Away",
+          "external_ids": {
+            "wikidata": "Q155653"
+          }
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "movie",
+          "title": "パーフェクトデイズ",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "kind": "movie",
+          "title": "怪物",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "external_ids": {
+            "wikidata": "Q116687945"
+          }
+        }
+      ],
+      "shown": [
+        "00000000-0000-4000-8000-000000000002"
+      ],
+      "found": [
+        {
+          "work": {
+            "kind": "movie",
+            "title": "PERFECT DAYS",
+            "external_ids": {
+              "wikidata": "Q117663112"
+            }
+          },
+          "names": [
+            "PERFECT DAYS",
+            "パーフェクト・デイズ"
+          ]
+        },
+        {
+          "work": {
+            "kind": "movie",
+            "title": "ぱーふぇくとでいず２",
+            "external_ids": {
+              "wikidata": "Q3"
+            }
+          },
+          "names": []
+        }
+      ],
+      "expect": [
+        {
+          "found": 1
+        }
+      ]
+    },
+    {
+      "name": "its title, reading or original title alike one shown",
+      "works": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "千と千尋の神隠し",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "original_title": "Spirited Away",
+          "external_ids": {
+            "wikidata": "Q155653"
+          }
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "movie",
+          "title": "パーフェクトデイズ",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "kind": "movie",
+          "title": "怪物",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "external_ids": {
+            "wikidata": "Q116687945"
+          }
+        }
+      ],
+      "shown": [
+        "00000000-0000-4000-8000-000000000001",
+        "00000000-0000-4000-8000-000000000002"
+      ],
+      "found": [
+        {
+          "work": {
+            "kind": "movie",
+            "title": "Other",
+            "external_ids": {
+              "wikidata": "Q9"
+            },
+            "original_title": "spirited away"
+          },
+          "names": []
+        },
+        {
+          "work": {
+            "kind": "movie",
+            "title": "x",
+            "external_ids": {
+              "wikidata": "Q8"
+            },
+            "title_reading": "パーフェクトデイズ"
+          },
+          "names": []
+        },
+        {
+          "work": {
+            "kind": "movie",
+            "title": "y",
+            "external_ids": {
+              "wikidata": "Q7"
+            }
+          },
+          "names": []
+        }
+      ],
+      "expect": [
+        {
+          "found": 2
+        }
+      ]
+    },
+    {
+      "name": "a name alike a work not shown is listed",
+      "works": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "千と千尋の神隠し",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "original_title": "Spirited Away",
+          "external_ids": {
+            "wikidata": "Q155653"
+          }
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "movie",
+          "title": "パーフェクトデイズ",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "kind": "movie",
+          "title": "怪物",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "external_ids": {
+            "wikidata": "Q116687945"
+          }
+        }
+      ],
+      "shown": [],
+      "found": [
+        {
+          "work": {
+            "kind": "movie",
+            "title": "PERFECT DAYS",
+            "external_ids": {
+              "wikidata": "Q117663112"
+            }
+          },
+          "names": [
+            "パーフェクトデイズ"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "found": 0
+        }
+      ]
+    },
+    {
+      "name": "a blank name is alike nothing",
+      "works": [
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "kind": "movie",
+          "title": "x",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "original_title": " "
+        }
+      ],
+      "shown": [
+        "00000000-0000-4000-8000-000000000005"
+      ],
+      "found": [
+        {
+          "work": {
+            "kind": "movie",
+            "title": "z",
+            "external_ids": {
+              "wikidata": "Q6"
+            }
+          },
+          "names": [
+            "",
+            " "
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "found": 0
+        }
+      ]
+    }
+  ]
 }

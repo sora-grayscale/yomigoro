@@ -696,6 +696,7 @@ abstract class LocaleKeys {
   static const diary_wikidata_looking = 'diary_wikidata_looking';
   static const diary_wikidata_failed = 'diary_wikidata_failed';
   static const diary_wikidata_none = 'diary_wikidata_none';
+  static const diary_wikidata_no_more = 'diary_wikidata_no_more';
   static const diary_and_others = 'diary_and_others';
   static const first_published = 'first_published';
   static const ol_work_id = 'ol_work_id';
