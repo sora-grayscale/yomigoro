@@ -167,7 +167,7 @@ void main() {
         .popUntil((route) => route.isFirst);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('千と千尋の神隠し', findRichText: true).first);
+    await tester.tap(find.textContaining('千と千尋の神隠し', findRichText: true).first);
     await tester.pumpAndSettle();
     expect(find.byType(WorkScreen), findsOneWidget);
   });
@@ -179,7 +179,7 @@ void main() {
     ]);
     await pumpAt(tester, const DiaryScreen(), width: 412, scale: 1.0);
     // one row of the title, the note folded under it
-    expect(find.text('千と千尋の神隠し', findRichText: true), findsOneWidget);
+    expect(find.textContaining('千と千尋の神隠し', findRichText: true), findsOneWidget);
     expect(find.text('後で'), findsOneWidget);
   });
 
@@ -270,16 +270,48 @@ void main() {
       expect(find.textContaining('トイレの光'), findsOneWidget);
     });
 
-    testWidgets('a title and done is a record', (tester) async {
+    testWidgets('done on a title picks its work, and saves nothing',
+        (tester) async {
+      await open(tester);
+      await pumpHome(tester);
+      await record(tester, 'パーフェクト・デイズ');
+      await settle(tester, () => Diary.current.value.works.isNotEmpty);
+
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.widgetWithText(TextField, '題名'), 'ﾊﾟｰﾌｪｸﾄ ﾃﾞｲｽﾞ');
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('記録すると2回観たことに'), findsOneWidget);
+      expect(Diary.current.value.entries, hasLength(1));
+    });
+
+    testWidgets('a half typed title is not saved by done', (tester) async {
       await open(tester);
       await pumpHome(tester);
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, '題名'), '怪物');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.enterText(find.widgetWithText(TextField, '題名'), 'せん');
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      expect(find.text('「せん」を新しい作品として記録'), findsOneWidget);
+      expect(find.byType(EntrySheet), findsOneWidget);
+      expect(Diary.current.value.works, isEmpty);
+    });
+
+    testWidgets('an original title typed is the work it is of', (tester) async {
+      await open(tester);
+      await pumpHome(tester);
+      Diary.save(work: _diary.works.first, entry: _diary.entries[1]);
       await settle(tester, () => Diary.current.value.works.isNotEmpty);
-      expect(Diary.current.value.works.single['title'], '怪物');
-      expect(Diary.current.value.entries.single['date'], Diary.today());
+      await record(tester, 'spirited away');
+      await tester.pumpAndSettle();
+      // asked, not made again
+      expect(find.text('新しい作品として記録'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ListTile, '千と千尋の神隠し'));
+      await settle(tester, () => Diary.current.value.entries.length == 2);
+      expect(Diary.current.value.works, hasLength(1));
     });
 
     testWidgets('undoing a first record takes its new work away',
@@ -326,11 +358,11 @@ void main() {
       // written another way, it's the same title
       await record(tester, 'ぱーふぇくと デイズ');
       await tester.pumpAndSettle();
-      expect(find.text('同じ作品'), findsOneWidget);
+      expect(find.text('新しい作品として記録'), findsOneWidget);
       tester.state<NavigatorState>(find.byType(Navigator).last).pop();
       await tester.pumpAndSettle();
 
-      expect(find.text('同じ作品'), findsNothing);
+      expect(find.text('新しい作品として記録'), findsNothing);
       final save =
           tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
       expect(save.onPressed, isNotNull);

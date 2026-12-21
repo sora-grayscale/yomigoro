@@ -136,29 +136,18 @@ class _DiaryScreenState extends State<DiaryScreen> {
     final entries = diaryTimeline(diary.entries);
     final ordinals = diaryOrdinals(diary.entries);
 
-    String key(DiaryRow entry) => '${entry['work_id']} ${entry['date']}';
-    final viewingOfDay = <String, DiaryRow>{};
-    for (final entry in entries) {
-      final date = entry['date'] as String? ?? '';
-      if (entry['type'] == diaryViewing && date.isNotEmpty) {
-        viewingOfDay.putIfAbsent(key(entry), () => entry);
-      }
-    }
+    final folded = diaryFoldedNotes(diary.entries);
     final notesOf = <Object?, List<DiaryRow>>{};
-    final folded = <Object?>{};
     // oldest first under their viewing, as they were written
     for (final entry in entries.reversed) {
-      final viewing = viewingOfDay[key(entry)];
-      if (entry['type'] == diaryNote && viewing != null) {
-        notesOf.putIfAbsent(viewing['id'], () => []).add(entry);
-        folded.add(entry['id']);
-      }
+      final viewing = folded[entry['id']];
+      if (viewing != null) notesOf.putIfAbsent(viewing, () => []).add(entry);
     }
 
     final items = <_Item>[];
     _Item? heading;
     for (final entry in entries) {
-      if (folded.contains(entry['id'])) continue;
+      if (folded.containsKey(entry['id'])) continue;
       final text = diaryDateHeading(context, entry['date'] as String?);
       if (heading == null || heading.heading != text) {
         heading = _Item(heading: text, count: 0);
@@ -178,6 +167,10 @@ class _DiaryScreenState extends State<DiaryScreen> {
   Widget _buildWorks(DiaryFile diary) {
     final typed = diaryFold(_filter.text);
     final byId = {for (final work in diary.works) work['id']: work};
+    final entriesOf = <Object?, List<DiaryRow>>{};
+    for (final entry in diary.entries) {
+      entriesOf.putIfAbsent(entry['work_id'], () => []).add(entry);
+    }
     final rows = <Widget>[];
     var unseenHeading = false;
     for (final id in diaryWorkOrder(diary.works, diary.entries)) {
@@ -187,7 +180,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
               .any((key) => diaryFold(work[key]).contains(typed))) {
         continue;
       }
-      final summary = Diary.summaryOf(id);
+      final summary = DiarySummary.of(entriesOf[id] ?? const []);
       if (summary.unseen && !unseenHeading) {
         unseenHeading = true;
         rows.add(_Heading(LocaleKeys.diary_unseen.tr()));
@@ -215,9 +208,10 @@ class _DiaryScreenState extends State<DiaryScreen> {
           ),
         ),
         Expanded(
-          child: ListView(
+          child: ListView.builder(
             padding: const EdgeInsets.only(top: 8, bottom: 96),
-            children: rows,
+            itemCount: rows.length,
+            itemBuilder: (_, index) => rows[index],
           ),
         ),
       ],
@@ -287,13 +281,6 @@ class _EntryItem extends StatelessWidget {
     final style = DiaryText(context);
     final locale = Localizations.localeOf(context).toString();
     final gutter = MediaQuery.textScalerOf(context).scale(36);
-    final details = diaryEntryLine(entry);
-
-    final line = [
-      if (type == diaryNote) LocaleKeys.diary_note.tr(),
-      if (!known) LocaleKeys.diary_unknown_entry.tr(),
-      if (details.isNotEmpty) details,
-    ].join(' · ');
 
     return InkWell(
       // entries of a later version can't be edited here
@@ -318,29 +305,53 @@ class _EntryItem extends StatelessWidget {
                         ),
                       ],
                     )
-                  : null,
+                  // the heading has the month or year, the day isn't known
+                  : date.isNotEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            LocaleKeys.diary_day_unknown.tr(),
+                            style: style.meta,
+                            textAlign: TextAlign.center,
+                          ),
+                        )
+                      : null,
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  GestureDetector(
-                    onTap: onOpenWork,
-                    child: Text.rich(
-                      TextSpan(children: [
-                        TextSpan(
-                          text: item.work?['title'] as String? ?? '',
-                          style: style.title,
+                  // the title goes to the work, the rest edits the entry
+                  Semantics(
+                    button: true,
+                    child: InkWell(
+                      onTap: onOpenWork,
+                      borderRadius: BorderRadius.circular(4),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(
+                              text: item.work?['title'] as String? ?? '',
+                              style: style.title,
+                            ),
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Icon(Icons.chevron_right_rounded,
+                                  size: 18,
+                                  color: style.colors.onSurfaceVariant),
+                            ),
+                            if (item.ordinal != null && item.ordinal! > 1)
+                              TextSpan(
+                                text: ' ${LocaleKeys.diary_ordinal.tr(args: [
+                                      '${item.ordinal}'
+                                    ])}',
+                                style: style.accent,
+                              ),
+                          ]),
                         ),
-                        if (item.ordinal != null && item.ordinal! > 1)
-                          TextSpan(
-                            text: '  ${LocaleKeys.diary_ordinal.tr(args: [
-                                  '${item.ordinal}'
-                                ])}',
-                            style: style.accent,
-                          ),
-                      ]),
+                      ),
                     ),
                   ),
                   if (text != null)
@@ -353,11 +364,10 @@ class _EntryItem extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  if (line.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(line, style: style.meta),
-                    ),
+                  diaryMetaLine(context, entry, before: [
+                    if (type == diaryNote) LocaleKeys.diary_note.tr(),
+                    if (!known) LocaleKeys.diary_unknown_entry.tr(),
+                  ]),
                   for (final note in item.notes) _FoldedNote(note),
                 ],
               ),
@@ -378,7 +388,6 @@ class _FoldedNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = DiaryText(context);
-    final line = diaryEntryLine(note);
     return GestureDetector(
       onTap: () => showEntrySheet(context, entry: note),
       child: Container(
@@ -400,7 +409,7 @@ class _FoldedNote extends StatelessWidget {
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
               ),
-            if (line.isNotEmpty) Text(line, style: style.meta),
+            diaryMetaLine(context, note),
           ],
         ),
       ),
@@ -425,10 +434,19 @@ class _WorkRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = DiaryText(context);
     final line = diaryWorkLine(work);
+    final locale = Localizations.localeOf(context).toString();
+    final last = summary.lastDate;
     final trailing = [
       if (summary.rating != null) diaryRatingText(summary.rating!),
-      if (summary.times > 1) '×${summary.times}',
-    ].join('  ');
+      if (summary.times > 1)
+        LocaleKeys.diary_times.tr(args: ['${summary.times}']),
+    ].join(' · ');
+    // the list is in the order of these
+    final when = last == null
+        ? null
+        : last.length == 10
+            ? DateFormat.yMd(locale).format(DateTime.parse(last))
+            : diaryDateText(context, last);
 
     return InkWell(
       onTap: onTap,
@@ -446,9 +464,15 @@ class _WorkRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (trailing.isNotEmpty) ...[
+            if (trailing.isNotEmpty || when != null) ...[
               const SizedBox(width: 12),
-              Text(trailing, style: style.accent),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (trailing.isNotEmpty) Text(trailing, style: style.accent),
+                  if (when != null) Text(when, style: style.meta),
+                ],
+              ),
             ],
           ],
         ),

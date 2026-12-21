@@ -394,7 +394,7 @@ List<String> diaryWorkOrder(
 }
 
 /// Up to [limit] works for the title [typed], by ID. With nothing typed:
-/// the unseen first, then the last seen. Otherwise works whose title,
+/// up to two unseen, then the last seen, then the other unseen. Otherwise works whose title,
 /// reading or original title is the text typed come first, then those that
 /// start with it, then those that have it, each in [diaryWorkOrder].
 List<String> diarySuggest(Iterable<DiaryRow> works, Iterable<DiaryRow> entries,
@@ -405,11 +405,18 @@ List<String> diarySuggest(Iterable<DiaryRow> works, Iterable<DiaryRow> entries,
     for (final entry in entries)
       if (entry['type'] == diaryViewing) _text(entry, 'work_id'),
   };
+  if (limit <= 0) return [];
   final buckets = [<String>[], <String>[], <String>[]];
   final query = diaryFold(typed);
   for (final id in order) {
     if (query.isEmpty) {
-      buckets[seen.contains(id) ? 1 : 0].add(id);
+      if (seen.contains(id)) {
+        buckets[1].add(id);
+      } else if (buckets[0].length < 2) {
+        buckets[0].add(id);
+      } else {
+        buckets[2].add(id);
+      }
       continue;
     }
     var best = -1;
@@ -430,4 +437,44 @@ List<String> diarySuggest(Iterable<DiaryRow> works, Iterable<DiaryRow> entries,
     if (best >= 0) buckets[best].add(id);
   }
   return [for (final bucket in buckets) ...bucket].take(limit).toList();
+}
+
+/// The works whose title, reading or original title is the text [typed],
+/// folded, in [diaryWorkOrder]: the works a new title would duplicate
+List<String> diarySame(
+    Iterable<DiaryRow> works, Iterable<DiaryRow> entries, String typed) {
+  final query = diaryFold(typed);
+  if (query.isEmpty) return [];
+  final byId = {for (final work in works) _text(work, 'id'): work};
+  return [
+    for (final id in diaryWorkOrder(works, entries))
+      if (['title', 'title_reading', 'original_title']
+          .any((key) => diaryFold(_text(byId[id]!, key)) == query))
+        id,
+  ];
+}
+
+/// By note ID, the viewing a note is shown under: of the same work and
+/// the same day, the newest one written before the note. Notes of a month,
+/// a year or no date stand on their own.
+Map<String, String> diaryFoldedNotes(Iterable<DiaryRow> entries) {
+  final out = <String, String>{};
+  for (final note in entries) {
+    final date = _text(note, 'date');
+    if (note['type'] != diaryNote || date.length != 10) continue;
+    final written = _parseTime(note['created']);
+    DiaryRow? under;
+    for (final viewing in entries) {
+      if (viewing['type'] != diaryViewing ||
+          _text(viewing, 'date') != date ||
+          _text(viewing, 'work_id') != _text(note, 'work_id')) {
+        continue;
+      }
+      final time = _parseTime(viewing['created']);
+      if (time != null && written != null && time.isAfter(written)) continue;
+      if (under == null || diaryEntryIsNewer(viewing, under)) under = viewing;
+    }
+    if (under != null) out[_text(note, 'id')] = _text(under, 'id');
+  }
+  return out;
 }

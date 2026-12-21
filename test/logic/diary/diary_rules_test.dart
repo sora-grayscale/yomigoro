@@ -23,6 +23,8 @@ void main() {
       'ordinals',
       'works_order',
       'suggest',
+      'same',
+      'folded_notes',
     ]) {
       expect(_cases[key], isNotEmpty, reason: key);
     }
@@ -136,6 +138,28 @@ void main() {
               c['typed'] as String, c['limit'] as int),
           c['expect'],
         );
+      });
+    }
+  });
+
+  group('diarySame', () {
+    for (final c in _cases['same'] as List) {
+      test(c['name'], () {
+        expect(
+          diarySame(
+              _rows(c['works']), _rows(c['entries']), c['typed'] as String),
+          c['expect'],
+        );
+      });
+    }
+  });
+
+  group('diaryFoldedNotes', () {
+    for (final c in _cases['folded_notes'] as List) {
+      test(c['name'], () {
+        final entries = _rows(c['entries']);
+        expect(diaryFoldedNotes(entries), c['expect']);
+        expect(diaryFoldedNotes(entries.reversed), c['expect']);
       });
     }
   });

@@ -664,7 +664,7 @@
     "diary_delete_work": "Delete work",
     "diary_delete_work_confirm": "Delete \"{}\" and its {} entries?",
     "diary_delete_entry": "Delete entry",
-    "diary_same_title": "\"{}\" is already there. Log it as the same work?",
+    "diary_same_title": "There's already a work called \"{}\". Log it under which one?",
     "diary_same_work": "Same work",
     "diary_new_work": "Another work",
     "diary_filter_works": "Filter by title",
@@ -684,5 +684,10 @@
     "diary_first_seen": "First {}",
     "diary_times": "{} times",
     "diary_gap": "{} years",
-    "diary_gap_about": "about {} years"
+    "diary_gap_about": "about {} years",
+    "diary_day_unknown": "Day?",
+    "diary_edit_entry": "Edit entry",
+    "diary_new_title_named": "Log \"{}\" as a new work",
+    "diary_gap_one": "1 year",
+    "diary_gap_about_one": "about 1 year"
 }

@@ -49,6 +49,18 @@ type cases struct {
 		Limit   int      `json:"limit"`
 		Expect  []string `json:"expect"`
 	} `json:"suggest"`
+	Same []struct {
+		Name    string   `json:"name"`
+		Works   []Row    `json:"works"`
+		Entries []Row    `json:"entries"`
+		Typed   string   `json:"typed"`
+		Expect  []string `json:"expect"`
+	} `json:"same"`
+	FoldedNotes []struct {
+		Name    string            `json:"name"`
+		Entries []Row             `json:"entries"`
+		Expect  map[string]string `json:"expect"`
+	} `json:"folded_notes"`
 	Files []struct {
 		Name  string `json:"name"`
 		Text  string `json:"text"`
@@ -212,6 +224,24 @@ func TestSuggest(t *testing.T) {
 		got := Suggest(c.Works, c.Entries, c.Typed, c.Limit)
 		if !reflect.DeepEqual(got, c.Expect) {
 			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
+		}
+	}
+}
+
+func TestSame(t *testing.T) {
+	for _, c := range load(t).Same {
+		if got := Same(c.Works, c.Entries, c.Typed); !reflect.DeepEqual(got, c.Expect) {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
+		}
+	}
+}
+
+func TestFoldedNotes(t *testing.T) {
+	for _, c := range load(t).FoldedNotes {
+		for _, entries := range [][]Row{c.Entries, reversed(c.Entries)} {
+			if got := FoldedNotes(entries); !reflect.DeepEqual(got, c.Expect) {
+				t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
+			}
 		}
 	}
 }

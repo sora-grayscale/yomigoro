@@ -657,7 +657,7 @@
     "diary_delete_work": "作品を削除",
     "diary_delete_work_confirm": "「{}」と記録{}件を削除しますか？",
     "diary_delete_entry": "記録を削除",
-    "diary_same_title": "「{}」は登録済みです。同じ作品として記録しますか？",
+    "diary_same_title": "「{}」と同じ題名の作品があります。どれに記録しますか？",
     "diary_same_work": "同じ作品",
     "diary_new_work": "別の作品",
     "diary_filter_works": "題名で絞り込む",
@@ -677,5 +677,10 @@
     "diary_first_seen": "初めて {}",
     "diary_times": "{}回",
     "diary_gap": "{}年",
-    "diary_gap_about": "約{}年"
+    "diary_gap_about": "約{}年",
+    "diary_day_unknown": "日不明",
+    "diary_edit_entry": "記録を編集",
+    "diary_new_title_named": "「{}」を新しい作品として記録",
+    "diary_gap_one": "1年",
+    "diary_gap_about_one": "約1年"
 }

@@ -21,14 +21,39 @@ String? diaryAboutText(BuildContext context, String? date) {
   return LocaleKeys.diary_about.tr(args: [diaryDateText(context, date)]);
 }
 
-/// The details of an entry in one line: rating, part, place, company
-String diaryEntryLine(DiaryRow entry, {bool rating = true}) {
-  final value = entry['rating'];
+/// The details of an entry in one line: part, place, company
+String diaryEntryLine(DiaryRow entry) {
   return [
-    if (rating && value is int) diaryRatingText(value),
     for (final key in ['part', 'place', 'with_whom'])
       if (entry[key] is String) entry[key] as String,
   ].join(' · ');
+}
+
+/// One quiet line under an entry: [before], the rating in the accent
+/// color, then the details; nothing when there's nothing to say
+Widget diaryMetaLine(BuildContext context, DiaryRow entry,
+    {List<String> before = const []}) {
+  final style = DiaryText(context);
+  final rating = entry['rating'];
+  final details = diaryEntryLine(entry);
+  final parts = <InlineSpan>[];
+  void add(InlineSpan span) {
+    if (parts.isNotEmpty) parts.add(TextSpan(text: ' · ', style: style.meta));
+    parts.add(span);
+  }
+
+  for (final text in before) {
+    add(TextSpan(text: text, style: style.meta));
+  }
+  if (rating is int) {
+    add(TextSpan(text: diaryRatingText(rating), style: style.accent));
+  }
+  if (details.isNotEmpty) add(TextSpan(text: details, style: style.meta));
+  if (parts.isEmpty) return const SizedBox.shrink();
+  return Padding(
+    padding: const EdgeInsets.only(top: 4),
+    child: Text.rich(TextSpan(children: parts)),
+  );
 }
 
 /// The year and creators of a work in one line
@@ -40,24 +65,42 @@ String diaryWorkLine(DiaryRow work) {
 }
 
 /// Years between two dates of viewings, for the gap between them on a
-/// work: "7年", "約18年" when a day or month isn't known; null under a year
+/// work: "7年" between days, "約18年" when a day or month isn't known;
+/// null when it may be under a year
 String? diaryGapText(String newer, String older) {
   if (newer.isEmpty || older.isEmpty) return null;
-  int part(String date, int start, int end) =>
-      date.length >= end ? int.parse(date.substring(start, end)) : 0;
-  final exact = newer.length == 10 && older.length == 10;
-  final months = (part(newer, 0, 4) - part(older, 0, 4)) * 12 +
-      (newer.length >= 7 && older.length >= 7
-          ? part(newer, 5, 7) - part(older, 5, 7)
-          : 0);
-  var years = months ~/ 12;
-  if (exact && months % 12 == 0 && part(newer, 8, 10) < part(older, 8, 10)) {
-    years--;
+  final List<int> a = _bounds(older);
+  final List<int> b = _bounds(newer);
+  // the gap is at least from the end of the older date to the start of
+  // the newer one, at most from its start to the end of the newer one
+  final least = _months(a[3], a[4], a[5], b[0], b[1], b[2]);
+  if (least < 12) return null;
+  if (newer.length == 10 && older.length == 10) {
+    final years = least ~/ 12;
+    return years == 1
+        ? LocaleKeys.diary_gap_one.tr()
+        : LocaleKeys.diary_gap.tr(args: ['$years']);
   }
-  if (years < 1) return null;
-  return exact
-      ? LocaleKeys.diary_gap.tr(args: ['$years'])
+  final most = _months(a[0], a[1], a[2], b[3], b[4], b[5]);
+  final years = ((least + most) / 24).round();
+  return years == 1
+      ? LocaleKeys.diary_gap_about_one.tr()
       : LocaleKeys.diary_gap_about.tr(args: ['$years']);
+}
+
+/// The first and last day a date may be: year, month, day of each
+List<int> _bounds(String date) {
+  final year = int.parse(date.substring(0, 4));
+  final month = date.length >= 7 ? int.parse(date.substring(5, 7)) : null;
+  final day = date.length == 10 ? int.parse(date.substring(8, 10)) : null;
+  final lastMonth = month ?? 12;
+  final lastDay = day ?? DateTime(year, lastMonth + 1, 0).day;
+  return [year, month ?? 1, day ?? 1, year, lastMonth, lastDay];
+}
+
+/// Whole months from one day to a later one
+int _months(int y1, int m1, int d1, int y2, int m2, int d2) {
+  return (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
 }
 
 /// Text styles of the diary, from the theme

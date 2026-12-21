@@ -70,12 +70,12 @@ class WorkScreen extends StatelessWidget {
         final style = DiaryText(context);
         final textTheme = Theme.of(context).textTheme;
 
-        // when it was first seen, if the day or month or year is known
+        // when it was first seen, unless the first viewing has no date
         String? first;
         for (final entry in entries.reversed) {
-          final date = entry['date'] as String? ?? '';
-          if (entry['type'] == diaryViewing && date.isNotEmpty) {
-            first = date;
+          if (entry['type'] == diaryViewing) {
+            final date = entry['date'] as String? ?? '';
+            if (date.isNotEmpty) first = date;
             break;
           }
         }
@@ -91,11 +91,22 @@ class WorkScreen extends StatelessWidget {
         ].join(' · ');
         final credits = diaryWorkLine(work);
 
-        // the gap of years before each viewing, from the one before it
+        // notes of the day of a viewing come after it, as on the
+        // timeline; the gap of years before each viewing, from the one
+        // newer than it
+        final folded = diaryFoldedNotes(entries);
+        final notesOf = <Object?, List<DiaryRow>>{};
+        for (final entry in entries.reversed) {
+          final viewing = folded[entry['id']];
+          if (viewing != null) {
+            notesOf.putIfAbsent(viewing, () => []).add(entry);
+          }
+        }
         final journal = <Widget>[];
         String? newer;
         for (final entry in entries) {
           final date = entry['date'] as String? ?? '';
+          if (folded.containsKey(entry['id'])) continue;
           if (entry['type'] != diaryViewing) {
             journal.add(_JournalEntry(entry: entry));
             continue;
@@ -106,6 +117,9 @@ class WorkScreen extends StatelessWidget {
             entry: entry,
             ordinal: ordinals[entry['id']],
           ));
+          for (final note in notesOf[entry['id']] ?? const <DiaryRow>[]) {
+            journal.add(_JournalEntry(entry: note));
+          }
           if (date.isNotEmpty) newer = date;
         }
 
@@ -240,7 +254,6 @@ class _JournalEntry extends StatelessWidget {
     final known = type == diaryViewing || type == diaryNote;
     final style = DiaryText(context);
     final date = entry['date'] as String? ?? '';
-    final details = diaryEntryLine(entry);
     final viewing = type == diaryViewing;
 
     final label = [
@@ -300,11 +313,7 @@ class _JournalEntry extends StatelessWidget {
                         child:
                             Text(entry['text'] as String, style: style.feeling),
                       ),
-                    if (details.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(details, style: style.meta),
-                      ),
+                    diaryMetaLine(context, entry),
                   ],
                 ),
               ),

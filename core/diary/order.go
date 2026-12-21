@@ -16,6 +16,12 @@ func Fold(s string) string {
 		switch c {
 		case ' ', '\t', '\n', '\u3000', '\u30fb', '\uff65', '\u00b7':
 			continue
+		case '\u301c': // 〜 as ～, which turns to ~
+			c = '~'
+		case '\u3099': // combining voicing marks as the half width ones
+			c = 0xff9e
+		case '\u309a':
+			c = 0xff9f
 		}
 		// full width ASCII to half width
 		if c >= 0xff01 && c <= 0xff5e {
@@ -149,7 +155,7 @@ func WorkOrder(works, entries []Row) []string {
 }
 
 // Suggest gives up to limit works for the title typed, by ID. With nothing
-// typed: the unseen first, then the last seen. Otherwise works whose title,
+// typed: up to two unseen, then the last seen, then the other unseen. Otherwise works whose title,
 // reading or original title is the text typed come first, then those that
 // start with it, then those that have it, each in the order of WorkOrder.
 func Suggest(works, entries []Row, typed string, limit int) []string {
@@ -164,14 +170,20 @@ func Suggest(works, entries []Row, typed string, limit int) []string {
 			seen[text(e, "work_id")] = true
 		}
 	}
+	if limit <= 0 {
+		return []string{}
+	}
 	var buckets [3][]string
 	query := Fold(typed)
 	for _, id := range order {
 		if query == "" {
-			if seen[id] {
+			switch {
+			case seen[id]:
 				buckets[1] = append(buckets[1], id)
-			} else {
+			case len(buckets[0]) < 2:
 				buckets[0] = append(buckets[0], id)
+			default:
+				buckets[2] = append(buckets[2], id)
 			}
 			continue
 		}
@@ -206,4 +218,59 @@ func Suggest(works, entries []Row, typed string, limit int) []string {
 		}
 	}
 	return ids
+}
+
+// Same gives the works whose title, reading or original title is the text
+// typed, folded, in the order of WorkOrder: the works a new title would
+// duplicate
+func Same(works, entries []Row, typed string) []string {
+	query := Fold(typed)
+	ids := []string{}
+	if query == "" {
+		return ids
+	}
+	byID := map[string]Row{}
+	for _, w := range works {
+		byID[text(w, "id")] = w
+	}
+	for _, id := range WorkOrder(works, entries) {
+		for _, key := range []string{"title", "title_reading", "original_title"} {
+			if Fold(text(byID[id], key)) == query {
+				ids = append(ids, id)
+				break
+			}
+		}
+	}
+	return ids
+}
+
+// FoldedNotes gives, by note ID, the viewing a note is shown under: of
+// the same work and the same day, the newest one written before the note.
+// Notes of a month, a year or no date stand on their own.
+func FoldedNotes(entries []Row) map[string]string {
+	out := map[string]string{}
+	for _, note := range entries {
+		date := text(note, "date")
+		if text(note, "type") != Note || len(date) != 10 {
+			continue
+		}
+		written, _ := parseTime(note["created"])
+		var under Row
+		for _, v := range entries {
+			if text(v, "type") != Viewing || text(v, "date") != date ||
+				text(v, "work_id") != text(note, "work_id") {
+				continue
+			}
+			if t, _ := parseTime(v["created"]); t.After(written) {
+				continue
+			}
+			if under == nil || Newer(v, under) {
+				under = v
+			}
+		}
+		if under != nil {
+			out[text(note, "id")] = text(under, "id")
+		}
+	}
+	return out
 }

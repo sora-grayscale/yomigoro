@@ -79,6 +79,7 @@ class EntrySheet extends StatefulWidget {
 class _EntrySheetState extends State<EntrySheet> {
   late final _title = TextEditingController();
   late final _text = TextEditingController(text: _old('text'));
+  final _feeling = FocusNode();
   late final _year = TextEditingController();
   late final _creators = TextEditingController();
   late final _reading = TextEditingController();
@@ -146,10 +147,9 @@ class _EntrySheetState extends State<EntrySheet> {
     for (final controller in _controllers) {
       controller.dispose();
     }
+    _feeling.dispose();
     super.dispose();
   }
-
-  String _fold(Object? text) => diaryFold(text);
 
   Future<bool> _confirmDiscard() async {
     if (!_changed) return true;
@@ -172,37 +172,52 @@ class _EntrySheetState extends State<EntrySheet> {
         false;
   }
 
-  /// A work with the title typed, written alike
-  DiaryRow? _sameTitled(String title) {
-    // a title of only dots or spaces is like no other
-    if (_fold(title).isEmpty) return null;
-    for (final work in Diary.current.value.works) {
-      if (_fold(work['title']) == _fold(title)) return work;
-    }
-    return null;
+  /// The works a new work of the title typed would duplicate: of that
+  /// title, reading or original title, written alike
+  List<DiaryRow> _sameTitled(String title) {
+    final diary = Diary.current.value;
+    final byId = {for (final work in diary.works) work['id']: work};
+    return [
+      for (final id in diarySame(diary.works, diary.entries, title)) byId[id]!,
+    ];
   }
 
-  /// Whether to log under the work of the same title: true for it, false
-  /// for a new work, null when the user went back to the sheet
-  Future<bool?> _askSameWork(String title) {
-    return showDialog<bool>(
+  /// Which of [same] to log under: one of them, [_asNew] for a new work,
+  /// null when the user went back to the sheet
+  Future<Object?> _askSameWork(String title, List<DiaryRow> same) {
+    return showDialog<Object>(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        content: Text(LocaleKeys.diary_same_title.tr(args: [title.trim()])),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(LocaleKeys.diary_same_title.tr(args: [title.trim()])),
+              const SizedBox(height: 8),
+              for (final work in same)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(work['title'] as String),
+                  subtitle:
+                      _workLine(work).isEmpty ? null : Text(_workLine(work)),
+                  onTap: () => Navigator.pop(context, work),
+                ),
+            ],
+          ),
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(LocaleKeys.diary_new_work.tr()),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(LocaleKeys.diary_same_work.tr()),
+            onPressed: () => Navigator.pop(context, _asNew),
+            child: Text(LocaleKeys.diary_new_title.tr()),
           ),
         ],
       ),
     );
   }
+
+  static final _asNew = Object();
 
   void _set(DiaryRow row, String key, String value) {
     if (value.trim().isEmpty) {
@@ -226,14 +241,14 @@ class _EntrySheetState extends State<EntrySheet> {
     setState(() => _saving = true);
     if (work == null) {
       final same = _sameTitled(_title.text);
-      if (same != null) {
-        final choice = await _askSameWork(_title.text);
+      if (same.isNotEmpty) {
+        final choice = await _askSameWork(_title.text, same);
         if (!mounted) return;
         if (choice == null) {
           setState(() => _saving = false);
           return;
         }
-        if (choice) work = same;
+        if (choice is DiaryRow) work = choice;
       }
     }
     final now = Diary.now();
@@ -365,9 +380,11 @@ class _EntrySheetState extends State<EntrySheet> {
                   ),
                   Expanded(
                     child: Text(
-                      _isNote
-                          ? LocaleKeys.diary_add_note.tr()
-                          : LocaleKeys.diary_record.tr(),
+                      widget.entry != null
+                          ? LocaleKeys.diary_edit_entry.tr()
+                          : _isNote
+                              ? LocaleKeys.diary_add_note.tr()
+                              : LocaleKeys.diary_record.tr(),
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
@@ -396,6 +413,7 @@ class _EntrySheetState extends State<EntrySheet> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: _text,
+                      focusNode: _feeling,
                       minLines: 3,
                       maxLines: 8,
                       textCapitalization: TextCapitalization.sentences,
@@ -411,6 +429,11 @@ class _EntrySheetState extends State<EntrySheet> {
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
                       title: Text(LocaleKeys.diary_details.tr()),
+                      // what's filled in shows while it's closed
+                      subtitle: _detailsLine.isEmpty
+                          ? null
+                          : Text(_detailsLine,
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
                       children: [
                         if (work == null) ...[
                           _field(_year, LocaleKeys.diary_year.tr(),
@@ -465,6 +488,7 @@ class _EntrySheetState extends State<EntrySheet> {
             allowHalfRating: true,
             minRating: 0.5,
             itemSize: 32,
+            unratedColor: Theme.of(context).colorScheme.outlineVariant,
             itemBuilder: (_, __) => Icon(
               Icons.star_rounded,
               color: Theme.of(context).colorScheme.primary,
@@ -535,33 +559,36 @@ class _EntrySheetState extends State<EntrySheet> {
     );
   }
 
-  /// 今日 and 昨日 at a tap, any other day, month, year or none in a sheet
+  /// 今日 and 昨日 at a tap, any other day, month, year or none in a sheet.
+  /// An entry being edited shows its own date.
   Widget _buildDate() {
     final today = Diary.today();
     final yesterday =
         diaryDay(DateTime.now().subtract(const Duration(days: 1)));
-    final other = _date != today && _date != yesterday;
+    final editing = widget.entry != null;
+    final other = editing || (_date != today && _date != yesterday);
     void choose(String date) => setState(() => _date = date);
     return Wrap(
       spacing: 8,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        ChoiceChip(
-          label: Text(LocaleKeys.diary_today.tr()),
-          selected: _date == today,
-          onSelected: (_) => choose(today),
-        ),
-        ChoiceChip(
-          label: Text(LocaleKeys.diary_yesterday.tr()),
-          selected: _date == yesterday,
-          onSelected: (_) => choose(yesterday),
-        ),
+        if (!editing) ...[
+          ChoiceChip(
+            label: Text(LocaleKeys.diary_today.tr()),
+            selected: _date == today,
+            onSelected: (_) => choose(today),
+          ),
+          ChoiceChip(
+            label: Text(LocaleKeys.diary_yesterday.tr()),
+            selected: _date == yesterday,
+            onSelected: (_) => choose(yesterday),
+          ),
+        ],
         ChoiceChip(
           avatar: other ? null : const Icon(Icons.event_rounded, size: 18),
-          label: Text(other
-              ? diaryDateText(context, _date)
-              : LocaleKeys.diary_other_day.tr()),
+          label: Text(
+              other ? _dateWithDay(_date) : LocaleKeys.diary_other_day.tr()),
           selected: other,
           onSelected: (_) async {
             final date = await chooseDiaryDate(context, _date);
@@ -572,10 +599,37 @@ class _EntrySheetState extends State<EntrySheet> {
     );
   }
 
+  /// 2026年12月20日(日): a day with its weekday, other dates as they are
+  String _dateWithDay(String date) {
+    final text = diaryDateText(context, date);
+    if (date.length != 10) return text;
+    final locale = Localizations.localeOf(context).toString();
+    return '$text (${DateFormat.E(locale).format(DateTime.parse(date))})';
+  }
+
+  String get _detailsLine => [
+        if (_work == null) ...[
+          _year.text,
+          _creators.text,
+          _reading.text,
+          _original.text,
+        ],
+        _place.text,
+        _withWhom.text,
+        _part.text,
+      ].map((text) => text.trim()).where((text) => text.isNotEmpty).join(' · ');
+
+  /// The work picked, the feeling next
+  void _pick(DiaryRow work) {
+    setState(() => _work = work);
+    _feeling.requestFocus();
+  }
+
   Widget _buildTitleField() {
     final diary = Diary.current.value;
     final byId = {for (final work in diary.works) work['id']: work};
-    final typed = _title.text.trim().isNotEmpty;
+    // a title of only dots or spaces is nothing typed
+    final typed = diaryFold(_title.text).isNotEmpty;
     final suggestions = [
       for (final id in diarySuggest(diary.works, diary.entries, _title.text, 5))
         byId[id]!,
@@ -587,10 +641,16 @@ class _EntrySheetState extends State<EntrySheet> {
         TextField(
           controller: _title,
           autofocus: true,
-          // a title is enough: done saves
-          textInputAction: TextInputAction.done,
+          textInputAction: TextInputAction.next,
+          // a work of this very title is picked, then the feeling;
+          // saving stays the button's, so a half typed title isn't saved
           onSubmitted: (_) {
-            if (!_saving && _title.text.trim().isNotEmpty) _save();
+            final same = _sameTitled(_title.text);
+            if (same.length == 1) {
+              _pick(same.single);
+            } else {
+              _feeling.requestFocus();
+            }
           },
           decoration: InputDecoration(
             labelText: LocaleKeys.diary_title.tr(),
@@ -599,24 +659,26 @@ class _EntrySheetState extends State<EntrySheet> {
         ),
         // before typing: one tap for a work to see or seen lately
         if (!typed && suggestions.isNotEmpty)
-          Padding(
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.only(top: 8),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 4,
+            child: Row(
               children: [
                 for (final work in suggestions)
-                  ActionChip(
-                    label: Text(work['title'] as String),
-                    onPressed: () => setState(() => _work = work),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ActionChip(
+                      label: Text(work['title'] as String),
+                      onPressed: () => _pick(work),
+                    ),
                   ),
               ],
             ),
           ),
-        if (typed)
+        if (typed) ...[
           for (final work in suggestions)
             InkWell(
-              onTap: () => setState(() => _work = work),
+              onTap: () => _pick(work),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
@@ -638,6 +700,26 @@ class _EntrySheetState extends State<EntrySheet> {
                 ),
               ),
             ),
+          // what saving does when none of them is picked
+          if (_sameTitled(_title.text).isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Icon(Icons.add_rounded,
+                      size: 18, color: style.colors.primary),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      LocaleKeys.diary_new_title_named
+                          .tr(args: [_title.text.trim()]),
+                      style: style.accent,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ],
     );
   }

@@ -17,6 +17,11 @@ String diaryFold(Object? text) {
         c == 0x00B7) {
       continue;
     }
+    // 〜 as ～, which turns to ~
+    if (c == 0x301C) c = 0x7E;
+    // combining voicing marks as the half width ones
+    if (c == 0x3099) c = 0xFF9E;
+    if (c == 0x309A) c = 0xFF9F;
     // full width ASCII to half width
     if (c >= 0xFF01 && c <= 0xFF5E) c -= 0xFEE0;
     // half width katakana to full width, voicing marks joined
