@@ -44,13 +44,28 @@ class JapaneseQuickSearch {
   static Uri _japanQuery(SearchQuery query) =>
       _japanUri(_term(query), volumes: query.hasVolume);
 
-  /// The books of the series, when a volume was searched for with [search]
-  /// and isn't among them
+  /// Books by the title without the volume, when one was searched for with
+  /// [search] and isn't among them: those of just that title, or else with
+  /// it in theirs
   List<NDLSearchResult> seriesOf(SearchQuery query, NDLSearchMode mode) {
-    if (!query.hasVolume || mode == NDLSearchMode.fuzzy) return const [];
-    return _matches(_cache[_japanQuery(query)] ?? const [],
-        SearchQuery.parse(query.core), mode);
+    if (!query.hasVolume ||
+        (mode != NDLSearchMode.general && mode != NDLSearchMode.title)) {
+      return const [];
+    }
+    final books = _matches(_cache[_japanQuery(query)] ?? const [],
+        SearchQuery.parse(query.core), NDLSearchMode.title);
+    final title = foldTitle(query.core);
+    final same = [
+      for (final book in books)
+        if (foldTitle(book.title.split(RegExp(r'\s[:：]\s')).first) == title)
+          book
+    ];
+    return same.isEmpty ? books : same;
   }
+
+  /// Whether Japan Search answered [query]: finding nothing isn't the same
+  /// as not being reached
+  bool hasAnswer(SearchQuery query) => _cache.containsKey(_japanQuery(query));
 
   List<NDLSearchResult> cachedVolume(SearchQuery query, NDLSearchMode mode) {
     if (!query.hasVolume ||
@@ -153,14 +168,14 @@ class JapaneseQuickSearch {
     // Skip rather than queue a speculative lookup for a rapidly changing query.
     var now = _now();
     var last = _last[uri.host];
-    if (wait && last != null) {
+    // another may have taken the turn waited for
+    while (wait && last != null) {
       final left = _spacing - now.difference(last);
-      if (left > Duration.zero && left <= _spacing) {
-        await Future<void>.delayed(left);
-        if (token?.cancelled == true) return const [];
-        now = _now();
-        last = null;
-      }
+      if (left <= Duration.zero || left > _spacing) break;
+      await Future<void>.delayed(left);
+      if (token?.cancelled == true) return const [];
+      now = _now();
+      last = _last[uri.host];
     }
     if (last != null &&
         !now.isBefore(last) &&

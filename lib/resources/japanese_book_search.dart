@@ -10,7 +10,7 @@ import 'package:openreads/resources/title_names.dart';
 /// One snapshot of the first page. NDL retains its own pagination cursor.
 class JapaneseMatches {
   JapaneseMatches._(this.ndl, this.items, this.sources,
-      {this.fullName, this.missingVolume = false});
+      {this.fullName, this.fullText, this.missingVolume = false});
   final NDLRankedSearch? ndl;
   final List<NDLScoredResult> items;
   // Only editions absent from NDL need the alternative source UI.
@@ -19,7 +19,11 @@ class JapaneseMatches {
   /// The title searched for instead of the short name typed
   final String? fullName;
 
-  /// The volume asked for wasn't found: these are others of its series
+  /// The words typed with [fullName] in them, to search for those
+  final String? fullText;
+
+  /// The volume asked for wasn't found: these are others, or of a title
+  /// like it
   final bool missingVolume;
 
   static JapaneseMatches merge(
@@ -28,12 +32,11 @@ class JapaneseMatches {
     List<NDLScoredResult> preview = const [],
     List<NDLSearchResult> japan = const [],
     List<NDLSearchResult> open = const [],
-    String? fullName,
     bool missingVolume = false,
   }) {
     final primary = ndl?.items ?? preview;
     if (japan.isEmpty && open.isEmpty) {
-      return JapaneseMatches._(ndl, primary, const {}, fullName: fullName);
+      return JapaneseMatches._(ndl, primary, const {});
     }
 
     // Always merge in this order, regardless of network arrival order.
@@ -65,9 +68,16 @@ class JapaneseMatches {
     final ranked = rankNDLResults(books.values.toList(), query,
         confirmations: confirmations);
     return JapaneseMatches._(ndl, ranked, sources,
-        fullName: fullName, missingVolume: missingVolume);
+        missingVolume: missingVolume);
   }
 }
+
+/// Whether [items] are all of other volumes than [query] asks for. One that
+/// doesn't tell its volume may be it.
+bool _otherVolumes(List<NDLScoredResult> items, SearchQuery query) =>
+    query.hasVolume &&
+    items.isNotEmpty &&
+    items.every((s) => s.score <= s.base - 25);
 
 class JapaneseBookSearch {
   JapaneseBookSearch(this.ndl, this.quick, {this.names});
@@ -88,8 +98,14 @@ class JapaneseBookSearch {
     required void Function(NDLSearchStatus) onStatus,
     required void Function(JapaneseMatches) onPreview,
   }) async {
-    var query = SearchQuery.parse(text);
+    final query = SearchQuery.parse(text);
+    // the title of a short name typed, and what was found by it
     String? fullName;
+    SearchQuery? fullQuery;
+    String? fullText;
+    List<NDLSearchResult> byFullName = const [];
+    var fullMissing = false;
+    var triedFullName = false;
     var japan = quick.cachedVolume(query, mode);
     List<NDLSearchResult> open = const [];
     List<NDLScoredResult> preview = const [];
@@ -102,27 +118,57 @@ class JapaneseBookSearch {
           preview: preview,
           japan: japan,
           open: open,
-          fullName: fullName,
         );
-    JapaneseMatches found() {
+    JapaneseMatches byWords() {
       final matches = merged();
+      if (_otherVolumes(matches.items, query)) {
+        return JapaneseMatches._(matches.ndl, matches.items, matches.sources,
+            missingVolume: true);
+      }
       if (matches.items.isNotEmpty) return matches;
       // rather the series than nothing when only the volume is missing
       final series = quick.seriesOf(query, mode);
       return series.isEmpty
           ? matches
           : JapaneseMatches.merge(SearchQuery.parse(query.core),
-              ndl: primary,
-              japan: series,
-              fullName: fullName,
-              missingVolume: true);
+              ndl: primary, japan: series, missingVolume: true);
+    }
+
+    JapaneseMatches found() {
+      final typed = byWords();
+      final full = fullQuery;
+      if (full == null ||
+          (!typed.missingVolume && hasStrongMatch(typed.items, query))) {
+        return typed;
+      }
+      final named = JapaneseMatches.merge(full, japan: byFullName);
+      final keys = {
+        for (final s in named.items) NDLSearchService.resultKey(s.result)
+      };
+      // each ranked by its own words, those of the full title first
+      return JapaneseMatches._(
+          primary,
+          [
+            ...named.items,
+            if (!typed.missingVolume)
+              for (final s in typed.items)
+                if (keys.add(NDLSearchService.resultKey(s.result))) s
+          ],
+          {...typed.sources, ...named.sources},
+          fullName: fullName,
+          fullText: fullText,
+          missingVolume: fullMissing);
     }
 
     JapaneseMatches snapshot() => latest ??= found();
 
     void update() {
       latest = null;
-      if (!finished && !token.cancelled) onPreview(snapshot());
+      if (finished || token.cancelled) return;
+      // other volumes only once the full title was tried, so that they
+      // aren't replaced under the finger
+      if (snapshot().missingVolume && !triedFullName) return;
+      onPreview(snapshot());
     }
 
     var loadingOthers = false;
@@ -191,6 +237,8 @@ class JapaneseBookSearch {
       if (names == null ||
           query.tokens.isEmpty ||
           (mode != NDLSearchMode.general && mode != NDLSearchMode.title) ||
+          // a word is sent on only when it is known to find nothing
+          !quick.hasAnswer(query) ||
           found()) {
         return;
       }
@@ -198,32 +246,30 @@ class JapaneseBookSearch {
       final name = await names.of(short, token);
       if (name == null || finished || token.cancelled) return;
       final full = name + query.normalized.substring(short.length);
-      final books = await quick.search(full, mode,
+      final fullWords = SearchQuery.parse(full);
+      var books = await quick.search(full, mode,
           japanSearch: true, token: token, wait: true);
-      // answers to the words as typed come first
-      if (finished || token.cancelled || found()) return;
-      final typed = query;
-      final series = snapshot().items.isNotEmpty;
-      query = SearchQuery.parse(full);
-      fullName = name;
-      japan = books;
-      latest = null;
-      final now = snapshot();
-      if (now.items.isEmpty || (series && now.missingVolume)) {
-        query = typed;
-        fullName = null;
-        japan = const [];
-        latest = null;
-      } else {
-        update();
+      final missing = books.isEmpty;
+      if (missing && snapshot().items.isEmpty) {
+        books = quick.seriesOf(fullWords, mode);
       }
+      // answers to the words as typed come first
+      if (books.isEmpty || finished || token.cancelled || found()) return;
+      fullName = name;
+      fullText = full;
+      fullQuery = missing ? SearchQuery.parse(fullWords.core) : fullWords;
+      fullMissing = missing;
+      byFullName = books;
+      update();
     }
 
     Future<void> loadJapan() async {
       await load(true);
       if (finished || token.cancelled) return;
       await tryFullName();
-      // only now, so that it isn't replaced under the finger
+      if (finished || token.cancelled) return;
+      triedFullName = true;
+      latest = null;
       if (snapshot().missingVolume) update();
     }
 

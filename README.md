@@ -131,7 +131,7 @@ Openreads の「設定 › バックアップ」でバックアップを作り�
 | [版元ドットコム](https://www.hanmoto.com/) | ISBN | 表紙を探すとき |
 | [Open Library](https://openlibrary.org/) | 検索語、ISBN | 日本語の検索で候補を補うとき、日本語を含まない言葉で探すとき、ほかで見つからないとき、表紙を探すとき |
 | amzn.asia・amzn.to・a.co | 共有された短縮リンク | 短縮リンクを共有されたとき（転送先のアドレスだけを読み、Amazon の商品ページは読み込みません。amzn.to は Bitly のサービスです） |
-| [Wikidata](https://www.wikidata.org/)・[日本語版 Wikipedia](https://ja.wikipedia.org/) | 鑑賞記録で打った題名。本の検索では最初の言葉（日本語版 Wikipedia だけ） | 作品を探すとき。初めての前に案内を出し、設定で止められます。感想や日付は送りません。本は、打った言葉で見つからず、略称かもしれないとき（鑑賞記録の設定で止めていれば送りません） |
+| [Wikidata](https://www.wikidata.org/)・[日本語版 Wikipedia](https://ja.wikipedia.org/) | 鑑賞記録で打った題名。本の検索では最初の空白までの言葉（日本語版 Wikipedia だけ） | 作品を探すとき。初めての前に案内を出し、設定で止められます。感想や日付は送りません。本は、検索してもジャパンサーチに見つからず、略称かもしれないとき（案内は出しません。同じ設定で止められます） |
 | Wikidata・[TMDB](https://www.themoviedb.org/)・[TVmaze](https://www.tvmaze.com/)・[Wikimedia Commons](https://commons.wikimedia.org/) | 作品の番号、画像の名前 | 作品のポスターの表示をオンにしたときだけ。友達の作品の分は、別にオンにしたときだけ |
 | Nostr のリレー（`nos.lol`、`yabu.me`、`relay.damus.io`） | 暗号化した読書カード | 読書カードの自動交換をオンにしたときだけ |
 

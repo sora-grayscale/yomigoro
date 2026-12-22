@@ -205,6 +205,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
 
   // what the books shown were searched by, when not the words typed
   String? _fullName;
+  String? _fullText;
   bool _missingVolume = false;
   Map<String, String> _sources = const {};
   bool _ndlUnavailable = false;
@@ -762,6 +763,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       _preview = const [];
       _sources = const {};
       _fullName = null;
+      _fullText = null;
       _missingVolume = false;
       pending = _bookSearch.search(
         text: searchTerm,
@@ -776,6 +778,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
           setState(() {
             _sources = matches.sources;
             _fullName = matches.fullName;
+            _fullText = matches.fullText;
             _missingVolume = matches.missingVolume;
             _preview = matches.items
                 .where((e) => e.base > 0 || _sources.containsKey(e.result.isbn))
@@ -828,6 +831,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     setState(() {
       _sources = search.sources;
       _fullName = search.fullName;
+      _fullText = search.fullText;
       _missingVolume = search.missingVolume;
       _ndlUnavailable = search.ndl == null;
       _ndlSearch = search.ndl;
@@ -897,6 +901,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     _ndlGeneration++;
     _sources = const {};
     _fullName = null;
+    _fullText = null;
     _missingVolume = false;
     _ndlUnavailable = false;
     _preview = const [];
@@ -1390,7 +1395,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
                   !canChooseBatch)
                 _buildNumberOfResults(),
               // while waiting it's right above the books
-              if (_ndlResults.isNotEmpty) _searchedOtherwise(),
+              if (_ndlResults.isNotEmpty) _searchedOtherwise(waiting: false),
               if (!searchActivated)
                 Expanded(child: Builder(builder: _searchHint))
               else
@@ -1476,7 +1481,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
                       },
                     ),
             ),
-            if (hasBooks) _searchedOtherwise(),
+            if (hasBooks) _searchedOtherwise(waiting: true),
             for (final result in _preview) _matchCard(result),
           ],
         ),
@@ -1652,21 +1657,35 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   }
 
   // tells when the books aren't of the very words typed
-  Widget _searchedOtherwise() {
+  Widget _searchedOtherwise({required bool waiting}) {
+    final full = _fullName, text = _fullText;
     final notes = [
-      if (_fullName != null) LocaleKeys.search_full_name.tr(args: [_fullName!]),
-      if (_missingVolume) LocaleKeys.search_missing_volume.tr(),
+      if (full != null) LocaleKeys.search_full_name.tr(args: [full]),
+      if (_missingVolume)
+        // not said to be missing while a catalog hasn't told
+        waiting || _ndlUnavailable
+            ? LocaleKeys.search_volume_not_yet.tr()
+            : LocaleKeys.search_missing_volume.tr(),
     ];
     if (notes.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Semantics(
-          liveRegion: true,
-          child: Text(notes.join('\n'),
-              style: Theme.of(context).textTheme.bodyMedium),
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(notes.join('\n'),
+                style: Theme.of(context).textTheme.bodyMedium),
+          ),
+          // the national bibliography was asked only for the words typed
+          if (text != null && !waiting)
+            TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: () => _searchWords(text),
+              child: Text(LocaleKeys.search_full_more.tr(args: [text])),
+            ),
+        ],
       ),
     );
   }

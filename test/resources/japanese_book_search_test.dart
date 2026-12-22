@@ -410,4 +410,57 @@ void main() {
     expect(none.fullName, isNull);
     expect(none.items.first.result.title, 'フリレン旅行記');
   });
+
+  test('a word is not sent on when Japan Search was not reached', () async {
+    final hosts = <String>{};
+    final client = MockClient((req) async {
+      hosts.add(req.url.host);
+      return http.Response('', 503);
+    });
+    expect(await searchWith(client, 'フリレン 2'), isNull);
+    expect(hosts, contains('jpsearch.go.jp'));
+    expect(hosts, isNot(contains('ja.wikipedia.org')));
+  });
+
+  test('a book of the very words comes before the full title', () async {
+    final late = Completer<http.Response>();
+    final named = Completer<void>();
+    final client = MockClient((req) async {
+      switch (req.url.host) {
+        case 'ja.wikipedia.org':
+          return json({
+            'query': {
+              'redirects': [
+                {'from': 'フリレン', 'to': _title}
+              ]
+            }
+          });
+        case 'jpsearch.go.jp':
+          return req.url.queryParameters['keyword']!.startsWith(_title)
+              ? japan()
+              : json({'list': []});
+        case 'ndlsearch.ndl.go.jp':
+          return late.future;
+      }
+      return http.Response('', 503);
+    });
+    final result = JapaneseBookSearch(NDLSearchService(client: client),
+            JapaneseQuickSearch(client: client),
+            names: TitleNames(client: client))
+        .search(
+            text: 'フリレン',
+            mode: NDLSearchMode.general,
+            token: NDLSearchToken(),
+            onStatus: (_) {},
+            onPreview: (p) {
+              if (p.fullName != null && !named.isCompleted) named.complete();
+            });
+    await named.future.timeout(const Duration(seconds: 5));
+    late.complete(http.Response.bytes(
+        utf8.encode(utf8.decode(ndl().bodyBytes).replaceAll(_title, 'フリレン')),
+        200));
+    final books = (await result)!;
+    expect(books.items.first.result.title, 'フリレン');
+    expect(books.fullName, isNull);
+  });
 }

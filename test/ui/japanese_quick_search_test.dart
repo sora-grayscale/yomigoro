@@ -200,7 +200,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    expect(find.textContaining('この巻は見つかりませんでした'), findsOneWidget);
+    expect(find.textContaining('この巻はまだ見つかっていません'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(minutes: 3));

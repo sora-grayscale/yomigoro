@@ -793,6 +793,8 @@ abstract class LocaleKeys {
   static const share_now_failed = 'share_now_failed';
   static const share_due = 'share_due';
   static const search_full_name = 'search_full_name';
+  static const search_volume_not_yet = 'search_volume_not_yet';
+  static const search_full_more = 'search_full_more';
   static const search_missing_volume = 'search_missing_volume';
   static const diary_wikidata_none = 'diary_wikidata_none';
   static const diary_wikidata_none_kana = 'diary_wikidata_none_kana';
