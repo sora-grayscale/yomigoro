@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart' show HydratedBloc;
+import 'package:openreads/core/constants/enums/enums.dart';
+import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/core/nostr/keys.dart';
 import 'package:openreads/core/nostr/prekeys.dart';
@@ -14,6 +16,7 @@ import 'package:openreads/logic/diary/diary_store.dart';
 import 'package:openreads/logic/ja/card_sync_engine.dart';
 import 'package:openreads/logic/ja/card_sync_state.dart';
 import 'package:openreads/core/helpers/sealed_card.dart';
+import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
 
 import '../../ui/harness.dart' show MemoryStorage;
@@ -76,11 +79,13 @@ void main() {
   late _Engine engine;
   late CardSyncCubit sync;
   late FriendsCubit friends;
+  var shelf = <Book>[];
   const wanted = ShareScope(wantedWorks: true);
 
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
     HydratedBloc.storage = MemoryStorage();
+    shelf = [];
     engine = _Engine();
     sync = CardSyncCubit(engine: engine)..setEnabled(true);
     friends = FriendsCubit()
@@ -100,9 +105,7 @@ void main() {
   });
 
   Future<void> run() => sync.sync(
-      friends: friends,
-      books: Future.value(const []),
-      minInterval: Duration.zero);
+      friends: friends, books: () async => shelf, minInterval: Duration.zero);
 
   // first, as the diary stays read for the tests after it
   test('while the diary is not read, cards are got but none is sent', () async {
@@ -141,6 +144,38 @@ void main() {
       expect(engine.sent.single.works, isEmpty);
     });
 
+    test('a book made private during a run is not sent', () async {
+      Book book(String? tags) => Book(
+          title: '本',
+          author: '人',
+          status: BookStatus.read,
+          tags: tags,
+          readings: const [],
+          dateAdded: DateTime(2026),
+          dateModified: DateTime(2026));
+      shelf = [book(null)];
+      engine.meanwhile = () {
+        shelf = [book(privateTag)];
+        sync.booksChanged();
+      };
+      await run();
+      expect(engine.sent.single.books, isEmpty);
+    });
+
+    test('a run is over once, with all its attempts', () async {
+      final over = <String?>[];
+      var before = false;
+      final listening = sync.stream.listen((state) {
+        if (before && !state.running) over.add(state.cardHash);
+        before = state.running;
+      });
+      engine.meanwhile = () => friends.setScope(const ShareScope());
+      await run();
+      await Future<void>.delayed(Duration.zero);
+      await listening.cancel();
+      expect(over, [cardContentHash(engine.sent.single)]);
+    });
+
     test('a friend removed during a run gets nothing', () async {
       engine.meanwhile = () => friends.emit(const FriendsState(scope: wanted));
       await run();
@@ -151,19 +186,20 @@ void main() {
 
   test('a card changed soon after the last one is due when its time comes', () {
     final now = DateTime.utc(2026, 12, 22, 12);
-    final state = CardSyncState(cardHash: 'new', sent: {
+    final state = CardSyncState(cardHash: 'new', lastRun: now, sent: {
       'a|one': SentCard('old', 'p', now.subtract(const Duration(hours: 1))),
       'b|one': SentCard('new', 'p', now),
       'gone|one': SentCard('old', 'p', now.subtract(const Duration(hours: 2))),
       '|one': SentCard('p', 'p', now.subtract(const Duration(hours: 2))),
     });
-    expect(state.sendAgainAt(['a', 'b'], changedCardInterval, now),
+    expect(state.sendAgainAt(['a', 'b'], changedCardInterval),
         now.add(const Duration(hours: 2)));
-    expect(state.sendAgainAt(['b'], changedCardInterval, now), isNull);
+    expect(state.sendAgainAt(['b'], changedCardInterval), isNull);
     // one past its time failed: not tried on and on
     expect(
-        state.sendAgainAt(
-            ['a'], changedCardInterval, now.add(const Duration(hours: 5))),
+        state
+            .copyWith(lastRun: now.add(const Duration(hours: 5)))
+            .sendAgainAt(['a'], changedCardInterval),
         isNull);
   });
 }

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/friends_screen/share_settings_screen.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
@@ -458,6 +459,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  AbstractSettingsTile _buildShareSettings(BuildContext context) {
+    return SettingsTile(
+      title: Text(
+        LocaleKeys.share_settings.tr(),
+        style: const TextStyle(fontSize: 16),
+      ),
+      leading: const Icon(Icons.tune_rounded),
+      onPressed: (_) => openShareSettings(context),
+    );
+  }
+
   AbstractSettingsTile _buildFriendPostersSetting() {
     return CustomSettingsTile(
       child: ListenableBuilder(
@@ -834,6 +846,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           _buildDiaryLookupSetting(),
                           _buildDiaryCoversSetting(),
                           _buildFriendPostersSetting(),
+                          _buildShareSettings(context),
                           _buildTmdbKeySetting(context),
                           _buildCoverCredits(context),
                         ],

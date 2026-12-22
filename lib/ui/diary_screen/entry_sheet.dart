@@ -682,7 +682,10 @@ class _EntrySheetState extends State<EntrySheet> {
       if (newWork != null && Diary.entriesOf(workId).isEmpty) {
         await Diary.deleteWork(workId);
       }
-      if (filled != null) await Diary.save(work: before);
+      // unless it was changed since, e.g. hidden from friends
+      if (filled != null && Diary.work(workId)?['updated'] == now) {
+        await Diary.save(work: before);
+      }
     });
   }
 

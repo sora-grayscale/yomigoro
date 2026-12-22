@@ -93,9 +93,11 @@ class CardSyncState {
   }
 
   /// When a card changed since can be sent to one of [friendKeys] again,
-  /// [wait] after the last one; null when none waits for that
-  DateTime? sendAgainAt(
-      Iterable<String> friendKeys, Duration wait, DateTime now) {
+  /// [wait] after the last one; null when none waited for that in the last
+  /// run, as one that failed isn't tried on and on
+  DateTime? sendAgainAt(Iterable<String> friendKeys, Duration wait) {
+    final run = lastRun;
+    if (run == null) return null;
     final friends = friendKeys.toSet();
     DateTime? first;
     for (final entry in sent.entries) {
@@ -104,7 +106,7 @@ class CardSyncState {
         continue;
       }
       final at = entry.value.at.add(wait);
-      if (at.isAfter(now) && (first == null || at.isBefore(first))) first = at;
+      if (at.isAfter(run) && (first == null || at.isBefore(first))) first = at;
     }
     return first;
   }

@@ -42,6 +42,8 @@ class Diary {
   /// Done once the diary was read, so that an empty one isn't taken for it
   static Future<void> get loaded => _loaded.future;
 
+  static bool get isLoaded => _loaded.isCompleted;
+
   static final _random = Random.secure();
 
   /// A random UUID (version 4)

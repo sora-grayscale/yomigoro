@@ -37,6 +37,12 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
     return result;
   }
 
+  int _shelf = 0;
+
+  /// A run under way sends no card of the books before, e.g. one made
+  /// private since
+  void booksChanged() => _shelf++;
+
   void setEnabled(bool enabled) {
     if (enabled == state.enabled) return;
     emit(state.copyWith(enabled: enabled));
@@ -69,7 +75,7 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
   /// longer ago than [minInterval]
   Future<void> sync({
     required FriendsCubit friends,
-    required Future<List<Book>> books,
+    required Future<List<Book>> Function() books,
     Duration minInterval = interval,
   }) async {
     final last = state.lastRun;
@@ -94,12 +100,14 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
   }
 
   /// True when nothing more was sent as what is shared was changed
-  Future<bool> _run(FriendsCubit friends, Future<List<Book>> books) async {
+  Future<bool> _run(
+      FriendsCubit friends, Future<List<Book>> Function() books) async {
     final now = DateTime.now();
     if (!state.enabled) return false;
     try {
       final identity = await Identity.load();
-      final shelf = await books;
+      final shelfThen = _shelf;
+      final shelf = await books();
       // a card without the works, while the diary isn't read yet, would
       // take them back from friends for hours: then cards are only got
       var read = true;
@@ -111,7 +119,8 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
       final diary = Diary.current.value;
       bool changed() {
         final now = friends.state;
-        return now.scope != friendsState.scope ||
+        return _shelf != shelfThen ||
+            now.scope != friendsState.scope ||
             (now.scope.works && !identical(Diary.current.value, diary)) ||
             !now.friendKeys.toSet().containsAll(friendsState.friendKeys);
       }
@@ -154,13 +163,11 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
       // turned off meanwhile: the records are cleared after this
       emit(result.copyWith(
         enabled: state.enabled,
-        running: false,
         lastError: read ? null : 'local: the diary was not read',
       ));
       return state.enabled && read && changed();
     } catch (error) {
       emit(state.copyWith(
-        running: false,
         lastRun: now,
         lastError: 'local: $error',
       ));

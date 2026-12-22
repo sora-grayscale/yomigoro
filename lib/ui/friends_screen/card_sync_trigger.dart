@@ -24,7 +24,7 @@ class CardSyncTrigger extends StatefulWidget {
 Future<void> syncCardsNow(BuildContext context) =>
     context.read<CardSyncCubit>().sync(
           friends: context.read<FriendsCubit>(),
-          books: bookCubit.allBooks.first,
+          books: () => bookCubit.allBooks.first,
           minInterval: const Duration(seconds: 30),
         );
 
@@ -38,7 +38,7 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
     if (!mounted) return;
     context.read<CardSyncCubit>().sync(
           friends: context.read<FriendsCubit>(),
-          books: bookCubit.allBooks.first,
+          books: () => bookCubit.allBooks.first,
           minInterval: minInterval,
         );
   }
@@ -51,9 +51,15 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
       if (!mounted) return;
       context.read<CardSyncCubit>().prune();
       _sync();
+      // one that waited when the app was closed
+      _whenDue(context.read<CardSyncCubit>().state);
     });
     // the first list is the books there were
-    _books = bookCubit.allBooks.skip(1).listen((_) => _syncLater());
+    _books = bookCubit.allBooks.skip(1).listen((_) {
+      if (!mounted) return;
+      context.read<CardSyncCubit>().booksChanged();
+      _syncLater();
+    });
     Diary.current.addListener(_onDiary);
   }
 
@@ -73,12 +79,13 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
   void _whenDue(CardSyncState state) {
     _again?.cancel();
     if (!state.enabled) return;
-    final now = DateTime.now();
-    final at = state.sendAgainAt(context.read<FriendsCubit>().state.friendKeys,
-        changedCardInterval, now);
+    final at = state.sendAgainAt(
+        context.read<FriendsCubit>().state.friendKeys, changedCardInterval);
     if (at == null) return;
+    final wait = at.difference(DateTime.now());
     _again = Timer(
-      at.difference(now) + const Duration(minutes: 1),
+      // its time may have come during the run, or while the app was closed
+      (wait.isNegative ? Duration.zero : wait) + const Duration(minutes: 1),
       () => _sync(const Duration(minutes: 1)),
     );
   }
@@ -109,7 +116,9 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
         ),
         // what is taken back is taken back soon
         BlocListener<FriendsCubit, FriendsState>(
-          listenWhen: (previous, current) => previous.scope != current.scope,
+          listenWhen: (previous, current) =>
+              previous.scope != current.scope ||
+              previous.myName != current.myName,
           listener: (_, __) => _syncLater(),
         ),
         BlocListener<CardSyncCubit, CardSyncState>(

@@ -63,8 +63,18 @@ bool diaryHidden(DiaryRow work) {
 /// Those seen come first, the newest first, then the rest of the queue in
 /// its order: an order by anything not shared would tell of it.
 List<SharedWork> diaryShare(DiaryFile diary, String today,
+        {required bool seen, required bool wanted}) =>
+    [
+      for (final work
+          in diaryShareable(diary, today, seen: seen, wanted: wanted).entries)
+        if (!diaryHidden(work.key)) work.value,
+    ];
+
+/// The rows of [diaryShare] with what is told of them, those kept from
+/// friends too, to choose which are
+Map<DiaryRow, SharedWork> diaryShareable(DiaryFile diary, String today,
     {required bool seen, required bool wanted}) {
-  if (!seen && !wanted) return const [];
+  if (!seen && !wanted) return const {};
   final byId = {for (final work in diary.works) work['id']: work};
   final queued =
       wanted ? diaryWanted(diary.works, diary.entries) : const <String>[];
@@ -92,17 +102,17 @@ List<SharedWork> diaryShare(DiaryFile diary, String today,
     for (final id in queued)
       if (newest[id] == null) id,
   ];
-  final list = <SharedWork>[];
+  final list = Map<DiaryRow, SharedWork>.identity();
   for (final id in order) {
     final work = byId[id];
-    if (work == null || diaryHidden(work) || diaryKind(work) == diaryOther) {
+    if (work == null || diaryKind(work) == diaryOther) {
       continue;
     }
     final viewing = newest[id];
     final ids = work['external_ids'];
     final year = work['year'];
     final date = viewing?['date'];
-    list.add(SharedWork(
+    list[work] = SharedWork(
       title: (work['title'] as String).trim(),
       kind: diaryKind(work),
       year: year is num ? year.toInt() : null,
@@ -111,7 +121,7 @@ List<SharedWork> diaryShare(DiaryFile diary, String today,
       date: date is String && date.isNotEmpty ? date : null,
       rating: rated[id] == null ? null : diaryRating(rated[id]!),
       wanted: queue.contains(id),
-    ));
+    );
   }
   return list;
 }

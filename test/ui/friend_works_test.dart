@@ -14,6 +14,7 @@ import 'package:openreads/main.dart' show snackbarKey;
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/friends_screen/friend_works.dart';
 import 'package:openreads/ui/friends_screen/share_card_dialog.dart';
+import 'package:openreads/ui/friends_screen/share_settings_screen.dart';
 import 'package:path/path.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -127,37 +128,27 @@ void main() {
       ...Diary.current.value.works,
       _w('${_id.substring(0, 35)}2', '隠した', {'private': true}),
     ], const []);
-    await pumpAt(
-        tester,
-        ShareCardDialog(
-            cubit: cubit,
-            books: const [],
-            diary: Diary.current.value,
-            automatic: true),
-        width: width,
-        scale: scale,
-        height: 700);
-    // off at first
-    expect(cubit.state.scope.works, isFalse);
+    await pumpAt(tester,
+        ShareSettingsScreen(cubit: cubit, books: const [], automatic: true),
+        width: width, scale: scale, height: 2600);
+    // off at first, and what is hidden is not counted
     expect(
         tester
             .widgetList<SwitchListTile>(find.byType(SwitchListTile))
             .any((e) => e.value),
         isFalse);
-    expect(find.text('「友達に見せない」作品：1', skipOffstage: false), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '私');
-    await tester.pumpAndSettle();
-    final wanted = find.text('観たい作品（1作品）', skipOffstage: false);
-    await tester.ensureVisible(wanted);
-    await tester.pumpAndSettle();
-    await tester.tap(wanted);
-    await tester.pumpAndSettle();
-    // nothing is kept till it is said
-    expect(cubit.state.scope.works, isFalse);
-    await tester.tap(find.text('保存だけする'));
+    expect(find.text('作品ごとに選ぶ'), findsNothing);
+    await tester.tap(find.widgetWithText(SwitchListTile, '観たい作品'));
     await tester.pumpAndSettle();
     expect(cubit.state.scope.wantedWorks, isTrue);
     expect(cubit.state.scope.seenWorks, isFalse);
+    expect(find.text('すべて見せています'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '私');
+    expect(cubit.state.myName, '私');
+    // a card is never of no one
+    await tester.enterText(find.byType(TextField), ' ');
+    expect(cubit.state.myName, '私');
+    expect(tester.takeException(), isNull);
     expect(Diary.shared.value, isTrue);
     // kept, and off for one that never chose
     expect(
@@ -172,27 +163,24 @@ void main() {
         isFalse);
   });
 
-  testWidgets('the works to be sent are listed before', (tester) async {
+  forEachSize('sending tells what goes', (tester, width, scale) async {
     final cubit = FriendsCubit()
       ..setMyName('私')
-      ..setScope(const ShareScope(wantedWorks: true));
+      ..setScope(const ShareScope());
     addTearDown(cubit.close);
-    await pumpAt(
-        tester,
-        ShareCardDialog(
-            cubit: cubit,
-            books: const [],
-            diary: Diary.current.value,
-            automatic: false),
-        width: 360,
-        scale: 1,
-        height: 900);
-    await tester.ensureVisible(find.text('送る作品を確かめる'));
+    await pumpAt(tester, ShareCardDialog(cubit: cubit, books: const []),
+        width: width, scale: scale, height: 700);
+    expect(find.text('0冊', skipOffstage: false), findsOneWidget);
+    expect(find.text('共有しない', skipOffstage: false), findsOneWidget);
+    cubit.setScope(const ShareScope(wantedWorks: true));
+    // the works changed in the settings show at once
+    Diary.current.value = DiaryFile([
+      for (var i = 1; i < 4; i++)
+        _w('${_id.substring(0, 35)}$i', '作品$i',
+            {'wanted': '2026-12-02T00:00:00Z', if (i == 1) 'private': true}),
+    ], const []);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('送る作品を確かめる'));
-    await tester.pumpAndSettle();
-    expect(find.text('怪物'), findsOneWidget);
-    expect(find.textContaining('友達に見せない'), findsOneWidget);
+    expect(find.text('2作品', skipOffstage: false), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -255,6 +243,50 @@ void main() {
       expect(find.text('一緒に観たい'), findsOneWidget);
       await tester.tap(find.byType(SnackBarAction));
       await settle(() => Diary.current.value.works.isEmpty);
+    });
+
+    testWidgets('a work turned off is kept from friends, and on again',
+        (tester) async {
+      Future<void> settle(bool Function() done) async {
+        for (var i = 0; i < 100 && !done(); i++) {
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 10)));
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+        expect(done(), isTrue);
+      }
+
+      snackbarKey = GlobalKey<ScaffoldMessengerState>();
+      final now = Diary.now();
+      await tester.runAsync(() async {
+        for (var i = 1; i <= 13; i++) {
+          await Diary.save(
+              work: _w(
+                  '00000000-0000-4000-8000-0000000001${'$i'.padLeft(2, '0')}',
+                  '作品$i',
+                  {'wanted': now}));
+        }
+      });
+      addTearDown(() => tester.runAsync(() async {
+            for (final work in [...Diary.current.value.works]) {
+              await Diary.deleteWork(work['id'] as String);
+            }
+          }));
+      await pumpAt(
+          tester, const ShareWorksScreen(scope: ShareScope(wantedWorks: true)),
+          width: 360, scale: 1, height: 1400, messenger: snackbarKey);
+      await tester.enterText(find.byType(TextField), '作品13');
+      await tester.pumpAndSettle();
+      final tile = find.byType(SwitchListTile);
+      expect(tile, findsOneWidget);
+      Object? hidden() => Diary.current.value.works
+          .singleWhere((work) => work['title'] == '作品13')['private'];
+      await tester.tap(tile);
+      await settle(() => hidden() == true);
+      expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+      await tester.tap(tile);
+      await settle(() => hidden() == null);
     });
   });
 }

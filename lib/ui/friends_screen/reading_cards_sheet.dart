@@ -6,6 +6,7 @@ import 'package:openreads/logic/cubit/card_sync_cubit.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
 import 'package:openreads/logic/ja/card_sync_state.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
+import 'package:openreads/ui/friends_screen/share_settings_screen.dart';
 
 /// Sending and importing reading cards and the automatic exchange, used
 /// now and then, so in a sheet from the app bar of 友達
@@ -43,6 +44,14 @@ Future<void> showReadingCardsSheet(BuildContext context, {Rect? origin}) =>
                     onTap: () {
                       Navigator.pop(sheetContext);
                       importFriendCard(context);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.tune_rounded),
+                    title: Text(LocaleKeys.share_settings.tr()),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      openShareSettings(context);
                     },
                   ),
                   const Divider(indent: 16, endIndent: 16),
