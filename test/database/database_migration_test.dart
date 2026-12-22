@@ -76,6 +76,7 @@ void main() {
         'title_reading',
         'series_name',
         'current_page',
+        'language',
       ]),
     );
 
@@ -105,6 +106,7 @@ void main() {
         status: BookStatus.forLater,
         olWorkId: 'OL1W',
         olEditionId: 'OL2M',
+        language: 'jpn',
         originalPublicationYear: 1934,
         publicationYear: 1989,
         readings: [],
@@ -118,6 +120,7 @@ void main() {
     );
     expect(book.olWorkId, 'OL1W');
     expect(book.olEditionId, 'OL2M');
+    expect(book.language, 'jpn');
     expect(book.originalPublicationYear, 1934);
     expect(book.publicationYear, 1989);
 

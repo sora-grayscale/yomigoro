@@ -306,6 +306,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
               : null,
       olWorkId: Book.parseOLWorkId(work),
       olEditionId: Book.parseOLEditionId(result.key),
+      language: result.languageCode,
       publicationYear: int.tryParse(result.year ?? ''),
       bookFormat: result.physicalFormat ?? defaultBookFormat,
       readings: List<Reading>.empty(growable: true),
@@ -1248,7 +1249,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       if (mounted) setState(() => _libraryISBNs = isbnKeysOf(books));
     });
     if (widget.scan) {
-      _startScanner();
+      // the screen has to be there before another is opened on it
+      WidgetsBinding.instance.addPostFrameCallback((_) => _startScanner());
     }
 
     final isbn = widget.isbn;

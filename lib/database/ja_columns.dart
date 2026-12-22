@@ -12,6 +12,8 @@ const jaBookColumns = {
   'series_volume': 'REAL',
   'current_page': 'INTEGER',
   'pinned': 'INTEGER DEFAULT 0',
+  // of Openreads too, which added it to its version 10 without a new number
+  'language': 'TEXT',
 };
 
 /// Tables that only Openreads JA has, made when the database is opened
