@@ -776,6 +776,12 @@ abstract class LocaleKeys {
   static const friend_posters_setting_note = 'friend_posters_setting_note';
   static const diary_hidden = 'diary_hidden';
   static const diary_hidden_note = 'diary_hidden_note';
+  static const share_works_look = 'share_works_look';
+  static const share_works_hide_how = 'share_works_hide_how';
+  static const share_works_cut = 'share_works_cut';
+  static const share_works_unread = 'share_works_unread';
+  static const auto_exchange_works = 'auto_exchange_works';
+  static const friend_watching = 'friend_watching';
   static const diary_wikidata_none = 'diary_wikidata_none';
   static const diary_wikidata_none_kana = 'diary_wikidata_none_kana';
   static const diary_wikidata_no_more = 'diary_wikidata_no_more';

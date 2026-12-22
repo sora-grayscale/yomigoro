@@ -97,6 +97,23 @@ void main() {
         width: 412, scale: 1, height: 1600);
     expect(find.text('友達の作品もポスターで表示しますか？'), findsOneWidget);
     expect(item(), isNull);
+    // mine has no item: what the card says is not taken for it
+    await pumpAt(
+        tester,
+        FriendPoster(
+            work: const SharedWork(
+                title: '怪物', kind: 'movie', year: 2023, wikidata: 'Q9'),
+            width: 100,
+            mine: _w(_id, '怪物')),
+        width: 412,
+        scale: 1);
+    expect(
+        tester
+            .widget<DiaryCoverImage>(find.byType(DiaryCoverImage))
+            .work['external_ids'],
+        isNull);
+    await pumpAt(tester, const FriendWorks(name: _name, works: _works),
+        width: 412, scale: 1, height: 1600);
     await tester.tap(find.text('表示しない'));
     await tester.pumpAndSettle();
     expect(find.text('友達の作品もポスターで表示しますか？'), findsNothing);
@@ -153,6 +170,45 @@ void main() {
             .scope
             .works,
         isFalse);
+  });
+
+  testWidgets('the works to be sent are listed before', (tester) async {
+    final cubit = FriendsCubit()
+      ..setMyName('私')
+      ..setScope(const ShareScope(wantedWorks: true));
+    addTearDown(cubit.close);
+    await pumpAt(
+        tester,
+        ShareCardDialog(
+            cubit: cubit,
+            books: const [],
+            diary: Diary.current.value,
+            automatic: false),
+        width: 360,
+        scale: 1,
+        height: 900);
+    await tester.ensureVisible(find.text('送る作品を確かめる'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('送る作品を確かめる'));
+    await tester.pumpAndSettle();
+    expect(find.text('怪物'), findsOneWidget);
+    expect(find.textContaining('友達に見せない'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('a big card is looked through at once', () {
+    final diary = DiaryFile([
+      for (var i = 0; i < 5000; i++) _w('$i', '作品$i'),
+    ], const []);
+    final watch = Stopwatch()..start();
+    final mine = MyWorks(diary);
+    for (var i = 0; i < 2000; i++) {
+      expect(mine.like(SharedWork(title: 'ほか$i', kind: 'movie', year: 2023)),
+          isNull);
+    }
+    expect(mine.like(const SharedWork(title: '作品7', kind: 'movie', year: 2023)),
+        isNotNull);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
   });
 
   group('with a database', () {

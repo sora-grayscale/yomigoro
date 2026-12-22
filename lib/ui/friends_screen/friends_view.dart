@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
+import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/model/reading_card.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
@@ -21,7 +22,7 @@ class FriendsView extends StatefulWidget {
     required this.events,
     required this.recommendations,
     this.together = const [],
-    this.isMine = _none,
+    this.mine = _none,
     required this.covers,
     this.waitingForKey = const {},
     this.nudge,
@@ -37,7 +38,7 @@ class FriendsView extends StatefulWidget {
     this.onOpenWork,
   });
 
-  static bool _none(SharedWork work) => false;
+  static DiaryRow? _none(SharedWork work) => null;
 
   final List<Friend> friends;
   final Map<String, ReadingCard> cards;
@@ -48,7 +49,7 @@ class FriendsView extends StatefulWidget {
   final List<WantedTogether> together;
 
   /// Whether a friend's work is in my diary too
-  final bool Function(SharedWork work) isMine;
+  final DiaryRow? Function(SharedWork work) mine;
   final LibraryCovers covers;
 
   /// Friends whose key to receive cards isn't found
@@ -137,11 +138,10 @@ class _FriendsViewState extends State<FriendsView> {
             ),
           for (final event in events)
             _EventTile(
-              key: ValueKey(
-                  '${event.friendId}/${event.kind}/${event.title}/${event.date}'),
+              key: ObjectKey(event.work ?? event.book),
               event: event,
               covers: widget.covers,
-              mine: event.work != null && widget.isMine(event.work!),
+              mine: event.work == null ? null : widget.mine(event.work!),
               onTap: () => event.work == null
                   ? widget.onOpenFriend(event.friendId)
                   : widget.onOpenWork?.call(event.name, event.work!),
@@ -386,7 +386,7 @@ class _EventTile extends StatelessWidget {
 
   final FriendEvent event;
   final LibraryCovers covers;
-  final bool mine;
+  final DiaryRow? mine;
   final VoidCallback onTap;
 
   @override
@@ -394,12 +394,12 @@ class _EventTile extends StatelessWidget {
     final theme = Theme.of(context);
     final book = event.book;
     final work = event.work;
-    final action = {
-      FriendEventKind.finished: LocaleKeys.friend_finished,
-      FriendEventKind.started: LocaleKeys.friend_started,
-      FriendEventKind.watched: LocaleKeys.friend_watched,
-    }[event.kind]!
-        .tr(args: [event.name]);
+    final action = work != null
+        ? friendWatched(event.name, work)
+        : (event.kind == FriendEventKind.finished
+                ? LocaleKeys.friend_finished
+                : LocaleKeys.friend_started)
+            .tr(args: [event.name]);
     final line = book != null
         ? book.author
         : [

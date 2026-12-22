@@ -5472,7 +5472,7 @@
       ]
     },
     {
-      "name": "wanted alone says nothing of what was seen",
+      "name": "wanted alone says nothing of what was seen, not by the order either",
       "today": "2026-12-22",
       "seen": false,
       "wanted": true,
@@ -5651,15 +5651,15 @@
       ],
       "expect": [
         {
+          "title": "観たい映画",
+          "kind": "movie",
+          "wanted": true
+        },
+        {
           "title": "怪物",
           "kind": "movie",
           "year": 2023,
           "wikidata": "Q115",
-          "wanted": true
-        },
-        {
-          "title": "観たい映画",
-          "kind": "movie",
           "wanted": true
         }
       ]

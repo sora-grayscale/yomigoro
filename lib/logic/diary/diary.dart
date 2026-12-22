@@ -28,7 +28,8 @@ class Diary {
   static Future<void> load() async {
     final load = ++_loads;
     final file = await _db.read();
-    if (load == _loads) current.value = file;
+    if (load != _loads) return;
+    current.value = file;
     if (!_loaded.isCompleted) _loaded.complete();
   }
 

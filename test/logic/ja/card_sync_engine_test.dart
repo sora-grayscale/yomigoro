@@ -314,6 +314,16 @@ void main() {
     expect(b.state.friendPrekeys[a.publicKey], isNotNull);
   });
 
+  test('changed while it was sealed, it is not sent', () async {
+    await a.sync();
+    var asked = 0;
+    // before sending, for the friend, then before the event
+    await b.sync(cancelled: () => ++asked > 2);
+    expect(asked, 3);
+    expect(wraps(one), 0);
+    expect(wraps(two), 0);
+  });
+
   test('turning off tells friends and deletes the prekeys', () async {
     await a.sync();
     await b.sync();

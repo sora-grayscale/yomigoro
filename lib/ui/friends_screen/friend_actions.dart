@@ -41,8 +41,18 @@ Future<void> shareMyCard(BuildContext context, {Rect? origin}) async {
   final cubit = context.read<FriendsCubit>();
   final books = await bookCubit.allBooks.first;
   // the counts of what is shared are of the diary read
-  await Diary.loaded.timeout(const Duration(seconds: 5), onTimeout: () {});
+  var read = true;
+  await Diary.loaded
+      .timeout(const Duration(seconds: 5), onTimeout: () => read = false);
   if (!context.mounted) return;
+  if (!read && cubit.state.scope.works) {
+    // a card without them would take them back from friends
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(LocaleKeys.share_works_unread.tr())));
+    return;
+  }
+  // what is shown is what is sent
+  final diary = Diary.current.value;
   final automatic = context.read<CardSyncCubit>().state.enabled;
 
   // whether to seal it for the friends with a key
@@ -51,7 +61,7 @@ Future<void> shareMyCard(BuildContext context, {Rect? origin}) async {
     builder: (_) => ShareCardDialog(
       cubit: cubit,
       books: books,
-      diary: Diary.current.value,
+      diary: diary,
       automatic: automatic,
     ),
   );
@@ -61,7 +71,7 @@ Future<void> shareMyCard(BuildContext context, {Rect? origin}) async {
   final now = DateTime.now();
   final card = buildCard(
     books,
-    diary: Diary.current.value,
+    diary: diary,
     scope: state.scope,
     id: state.myId,
     name: state.myName,

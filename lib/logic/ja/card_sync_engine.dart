@@ -436,6 +436,8 @@ class CardSyncEngine {
         try {
           // the parts after a refused one aren't sent
           for (final event in events) {
+            // what is shared was changed while it was sealed or sent
+            if (isCancelled()) return;
             await connected[url]!.publish(event);
           }
           sent['$friend|$url'] = SentCard(cardHash, friendPrekey, now);

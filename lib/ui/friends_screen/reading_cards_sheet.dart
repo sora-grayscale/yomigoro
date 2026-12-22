@@ -73,11 +73,16 @@ class AutoExchangeSection extends StatelessWidget {
       cubit.setEnabled(false);
       return;
     }
+    // chosen for a file sent once, perhaps
+    final works = context.read<FriendsCubit>().state.scope.works;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         content: SingleChildScrollView(
-          child: Text(LocaleKeys.auto_exchange_consent.tr()),
+          child: Text([
+            LocaleKeys.auto_exchange_consent.tr(),
+            if (works) LocaleKeys.auto_exchange_works.tr(),
+          ].join('\n\n')),
         ),
         actions: [
           TextButton(

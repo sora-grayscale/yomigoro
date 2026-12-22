@@ -59,13 +59,16 @@ bool diaryHidden(DiaryRow work) {
 /// chosen of it. Works kept from friends and those of other kinds, whose
 /// titles can be personal, aren't in it, nor are works only noted, or
 /// viewings of days ahead, which are plans.
+///
+/// Those seen come first, the newest first, then the rest of the queue in
+/// its order: an order by anything not shared would tell of it.
 List<SharedWork> diaryShare(DiaryFile diary, String today,
     {required bool seen, required bool wanted}) {
   if (!seen && !wanted) return const [];
   final byId = {for (final work in diary.works) work['id']: work};
-  final queue = wanted
-      ? diaryWanted(diary.works, diary.entries).toSet()
-      : const <String>{};
+  final queued =
+      wanted ? diaryWanted(diary.works, diary.entries) : const <String>[];
+  final queue = queued.toSet();
   final newest = <Object?, DiaryRow>{}, rated = <Object?, DiaryRow>{};
   if (seen) {
     for (final entry in diary.entries) {
@@ -84,15 +87,18 @@ List<SharedWork> diaryShare(DiaryFile diary, String today,
       }
     }
   }
+  final order = [
+    for (final entry in diaryTimeline(newest.values)) entry['work_id'],
+    for (final id in queued)
+      if (newest[id] == null) id,
+  ];
   final list = <SharedWork>[];
-  for (final id in diaryWorkOrder(diary.works, diary.entries)) {
-    final work = byId[id]!;
-    final viewing = newest[id];
-    if (diaryHidden(work) ||
-        diaryKind(work) == diaryOther ||
-        (viewing == null && !queue.contains(id))) {
+  for (final id in order) {
+    final work = byId[id];
+    if (work == null || diaryHidden(work) || diaryKind(work) == diaryOther) {
       continue;
     }
+    final viewing = newest[id];
     final ids = work['external_ids'];
     final year = work['year'];
     final date = viewing?['date'];

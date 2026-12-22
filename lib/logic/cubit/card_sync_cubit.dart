@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
@@ -21,6 +22,10 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
 
   /// Relays aren't asked more often on their own
   static const interval = Duration(minutes: 15);
+
+  /// How long a run waits for the diary to be read
+  @visibleForTesting
+  static Duration diaryWait = const Duration(seconds: 30);
 
   // runs, turning off and pruning one at a time: they save prekeys
   Future<void> _queue = Future.value();
@@ -77,29 +82,43 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
     _busy = true;
     emit(state.copyWith(running: true));
     try {
-      await _serialized(() => _run(friends, books));
+      // again when what is shared was changed during it, a few times
+      var again = true;
+      for (var i = 0; i < 3 && again; i++) {
+        await _serialized(() async => again = await _run(friends, books));
+      }
     } finally {
       _busy = false;
       if (state.running) emit(state.copyWith(running: false));
     }
   }
 
-  Future<void> _run(FriendsCubit friends, Future<List<Book>> books) async {
+  /// True when nothing more was sent as what is shared was changed
+  Future<bool> _run(FriendsCubit friends, Future<List<Book>> books) async {
     final now = DateTime.now();
-    if (!state.enabled) return;
+    if (!state.enabled) return false;
     try {
       final identity = await Identity.load();
       final shelf = await books;
       // a card without the works, while the diary isn't read yet, would
-      // take them back from friends for hours
+      // take them back from friends for hours: then cards are only got
+      var read = true;
       if (friends.state.scope.works) {
-        await Diary.loaded.timeout(const Duration(seconds: 30));
+        await Diary.loaded.timeout(diaryWait, onTimeout: () => read = false);
       }
       // what is shared may have been changed meanwhile
       final friendsState = friends.state;
+      final diary = Diary.current.value;
+      bool changed() {
+        final now = friends.state;
+        return now.scope != friendsState.scope ||
+            (now.scope.works && !identical(Diary.current.value, diary)) ||
+            !now.friendKeys.toSet().containsAll(friendsState.friendKeys);
+      }
+
       final built = buildCard(
         shelf,
-        diary: Diary.current.value,
+        diary: diary,
         scope: friendsState.scope,
         id: friendsState.myId,
         name: friendsState.myName,
@@ -110,7 +129,7 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
           ? state.cardChangedAt!
           : now;
       // kept before the run, the time stays the same if it fails
-      emit(state.copyWith(cardHash: hash, cardChangedAt: changedAt));
+      if (read) emit(state.copyWith(cardHash: hash, cardChangedAt: changedAt));
 
       final result = await _engine.run(
         state,
@@ -119,7 +138,7 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
         card: built.at(changedAt),
         cardHash: hash,
         friendKeys: friendsState.friendKeys,
-        cancelled: () => !state.enabled,
+        cancelled: () => !state.enabled || !read || changed(),
         onCards: (cards) async {
           for (final opened in cards) {
             final problem = checkCardImport(
@@ -133,13 +152,19 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
         },
       );
       // turned off meanwhile: the records are cleared after this
-      emit(result.copyWith(enabled: state.enabled, running: false));
+      emit(result.copyWith(
+        enabled: state.enabled,
+        running: false,
+        lastError: read ? null : 'local: the diary was not read',
+      ));
+      return state.enabled && read && changed();
     } catch (error) {
       emit(state.copyWith(
         running: false,
         lastRun: now,
         lastError: 'local: $error',
       ));
+      return false;
     }
   }
 

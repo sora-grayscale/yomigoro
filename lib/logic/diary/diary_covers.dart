@@ -145,6 +145,14 @@ class DiaryCovers {
     round.value++;
   }
 
+  /// In a row whose item only a friend's card tells: looked for while
+  /// [friends] allows it
+  static const ofFriend = 'of_friend';
+
+  static bool _allowed(DiaryRow work) =>
+      enabled.value == true &&
+      (work[ofFriend] != true || friends.value == true);
+
   static String? _item(DiaryRow work) {
     final ids = work['external_ids'];
     final item = ids is Map ? ids['wikidata'] : null;
@@ -155,12 +163,12 @@ class DiaryCovers {
 
   /// The cover of [work] if it was read already, to show at once
   static DiaryCover? known(DiaryRow work) =>
-      enabled.value == true ? _known[_item(work)] : null;
+      _allowed(work) ? _known[_item(work)] : null;
 
   /// The cover of [work], from the cache or found now; null when there is
   /// none, covers are off, or it couldn't be found out now
   static Future<DiaryCover?> of(DiaryRow work) async {
-    if (enabled.value != true) return null;
+    if (!_allowed(work)) return null;
     final item = _item(work);
     if (item == null) return null;
     if (_known.containsKey(item)) {
@@ -216,7 +224,7 @@ class DiaryCovers {
       }
 
       final ids = work['external_ids'] as Map;
-      bool stale() => enabled.value != true || generation != _generation;
+      bool stale() => !_allowed(work) || generation != _generation;
       final found = await _inTurn(() async {
         // turned off, or a key given, while waiting for its turn
         if (stale()) return null;

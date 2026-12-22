@@ -31,24 +31,44 @@ class FriendPoster extends StatelessWidget {
     super.key,
     required this.work,
     required this.width,
-    this.mine = false,
+    this.mine,
   });
 
   final SharedWork work;
   final double width;
 
-  /// Whether the work is in my diary
-  final bool mine;
+  /// The work in my diary. Its item is the one looked for then: what a card
+  /// says is never taken for mine, as the title and year may be all alike.
+  final DiaryRow? mine;
+
+  DiaryRow _posterRow(bool allowed) {
+    final ids = mine?['external_ids'];
+    if (ids is Map && diaryItem(ids['wikidata']) != null) {
+      return {..._row(work, item: false), 'external_ids': ids};
+    }
+    return {
+      ..._row(work, item: allowed),
+      if (allowed) DiaryCovers.ofFriend: true,
+    };
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool?>(
         valueListenable: DiaryCovers.friends,
         builder: (context, allowed, _) => DiaryCoverImage(
-          work: _row(work, item: mine || allowed == true),
+          work: _posterRow(allowed == true),
           width: width,
         ),
       );
 }
+
+/// "春さんが観ました", or of a series, which is told from its first episode
+/// on, that they are watching it
+String friendWatched(String name, SharedWork work) =>
+    (diaryEpisodic({'kind': work.kind})
+            ? LocaleKeys.friend_watching
+            : LocaleKeys.friend_watched)
+        .tr(args: [name]);
 
 /// Asks once whether posters of friends' works are looked for too, when
 /// those of mine are
@@ -146,7 +166,7 @@ class FriendWorks extends StatelessWidget {
                       for (final work in part.value)
                         FriendWorkTile(
                           work: work,
-                          mine: mine.like(work) != null,
+                          mine: mine.like(work),
                           // of one seen and wanted again, told where it is
                           seen: identical(part.value, seen),
                           onTap: () => showFriendWork(context, name, work),
@@ -175,7 +195,7 @@ class FriendWorkTile extends StatelessWidget {
   });
 
   final SharedWork work;
-  final bool mine;
+  final DiaryRow? mine;
   final bool seen;
   final VoidCallback onTap;
 
@@ -231,7 +251,11 @@ Future<void> showFriendWork(BuildContext page, String name, SharedWork work) =>
           final alike = own != null
               ? null
               : diary.works.cast<DiaryRow?>().firstWhere(
-                  (row) => diaryFold(row!['title']) == diaryFold(work.title),
+                  (row) =>
+                      (row!['year'] == null || work.year == null) &&
+                      diaryFold(row['title']) == diaryFold(work.title) &&
+                      (work.wikidata == null ||
+                          sharedWorkOf(row).wikidata == null),
                   orElse: () => null);
 
           String line(String who, int? rating, String? date) => [
@@ -249,7 +273,7 @@ Future<void> showFriendWork(BuildContext page, String name, SharedWork work) =>
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    FriendPoster(work: work, width: 96, mine: own != null),
+                    FriendPoster(work: work, width: 96, mine: own),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Column(
@@ -266,8 +290,8 @@ Future<void> showFriendWork(BuildContext page, String name, SharedWork work) =>
                           const SizedBox(height: 12),
                           if (work.viewed)
                             Text(
-                              line(LocaleKeys.friend_watched.tr(args: [name]),
-                                  work.rating, work.date),
+                              line(friendWatched(name, work), work.rating,
+                                  work.date),
                               style: style.caption,
                             ),
                           if (work.wanted)

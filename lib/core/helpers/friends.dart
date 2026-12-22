@@ -1,6 +1,7 @@
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/helpers/series_parser.dart';
+import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/ndl_search_result.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
@@ -46,6 +47,19 @@ class ShareScope {
         seenWorks: seenWorks ?? this.seenWorks,
         wantedWorks: wantedWorks ?? this.wantedWorks,
       );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShareScope &&
+      other.toRead == toRead &&
+      other.unfinished == unfinished &&
+      other.wanted == wanted &&
+      other.seenWorks == seenWorks &&
+      other.wantedWorks == wantedWorks;
+
+  @override
+  int get hashCode =>
+      Object.hash(toRead, unfinished, wanted, seenWorks, wantedWorks);
 
   bool includes(Book book) {
     if (book.deleted || hasTag(book, privateTag)) return false;
@@ -426,19 +440,33 @@ List<FriendBook> friendsWithBook(Book book, Iterable<FriendCard> friends) {
 /// The works of my diary, to look for those of friends in
 class MyWorks {
   MyWorks(DiaryFile diary)
-      : _works = {
-          for (final work in diary.works) work: sharedWorkOf(work),
-        },
-        _wanted = diaryWanted(diary.works, diary.entries).toSet();
+      : _wanted = diaryWanted(diary.works, diary.entries).toSet() {
+    for (final row in diary.works) {
+      final work = sharedWorkOf(row);
+      final mine = MapEntry(row, work);
+      if (work.wikidata != null) {
+        (_byItem[work.wikidata!] ??= []).add(mine);
+      }
+      if (work.year != null) (_byTitle[_title(work)] ??= []).add(mine);
+    }
+  }
 
-  final Map<DiaryRow, SharedWork> _works;
+  // looked up rather than gone through: cards may have thousands
+  final _byItem = <String, List<MapEntry<DiaryRow, SharedWork>>>{};
+  final _byTitle = <String, List<MapEntry<DiaryRow, SharedWork>>>{};
+  static String _title(SharedWork work) =>
+      '${work.year} ${diaryFold(work.title)}';
+
   final Set<String> _wanted;
   final _found = <SharedWork, DiaryRow?>{};
 
   /// The one surely the same as [theirs], null when there is none
   DiaryRow? like(SharedWork theirs) => _found.putIfAbsent(theirs, () {
         DiaryRow? found;
-        for (final mine in _works.entries) {
+        for (final mine in [
+          ...?_byItem[theirs.wikidata],
+          if (theirs.year != null) ...?_byTitle[_title(theirs)],
+        ]) {
           if (!sameSharedWork(mine.value, theirs)) continue;
           // of two alike the one in the queue
           if (_wanted.contains(mine.key['id'])) return mine.key;

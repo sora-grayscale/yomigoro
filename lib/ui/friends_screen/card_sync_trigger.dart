@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/logic/cubit/card_sync_cubit.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
 import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/ja/card_sync_engine.dart';
 import 'package:openreads/logic/ja/card_sync_state.dart';
 import 'package:openreads/main.dart';
 
@@ -31,6 +32,7 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
     with WidgetsBindingObserver {
   StreamSubscription<void>? _books;
   Timer? _debounce;
+  Timer? _again;
 
   void _sync([Duration minInterval = CardSyncCubit.interval]) {
     if (!mounted) return;
@@ -67,12 +69,27 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
     );
   }
 
+  /// A card changed soon after the last one waits for its time: then again
+  void _whenDue(CardSyncState state) {
+    _again?.cancel();
+    if (!state.enabled) return;
+    final now = DateTime.now();
+    final at = state.sendAgainAt(context.read<FriendsCubit>().state.friendKeys,
+        changedCardInterval, now);
+    if (at == null) return;
+    _again = Timer(
+      at.difference(now) + const Duration(minutes: 1),
+      () => _sync(const Duration(minutes: 1)),
+    );
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     Diary.current.removeListener(_onDiary);
     _books?.cancel();
     _debounce?.cancel();
+    _again?.cancel();
     super.dispose();
   }
 
@@ -89,6 +106,16 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
           listenWhen: (previous, current) =>
               previous.friendKeys.length < current.friendKeys.length,
           listener: (_, __) => _sync(const Duration(seconds: 30)),
+        ),
+        // what is taken back is taken back soon
+        BlocListener<FriendsCubit, FriendsState>(
+          listenWhen: (previous, current) => previous.scope != current.scope,
+          listener: (_, __) => _syncLater(),
+        ),
+        BlocListener<CardSyncCubit, CardSyncState>(
+          listenWhen: (previous, current) =>
+              previous.running && !current.running,
+          listener: (_, state) => _whenDue(state),
         ),
         BlocListener<CardSyncCubit, CardSyncState>(
           listenWhen: (previous, current) =>

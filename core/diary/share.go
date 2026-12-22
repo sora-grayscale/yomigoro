@@ -1,6 +1,9 @@
 package diary
 
-import "regexp"
+import (
+	"regexp"
+	"sort"
+)
 
 // Shared is all that friends are told of a work. It is built anew from the
 // diary, never copied from a row, so that nothing else can come along: not
@@ -40,14 +43,19 @@ func Hidden(w Row) bool {
 // was chosen of it. Works kept from friends and those of other kinds, whose
 // titles can be personal, aren't in it, nor are works only noted, or viewings
 // of days ahead, which are plans.
+//
+// Those seen come first, the newest first, then the rest of the queue in its
+// order: an order by anything not shared would tell of it.
 func Share(works, entries []Row, today string, seen, wanted bool) []Shared {
 	byID := map[string]Row{}
 	for _, w := range works {
 		byID[text(w, "id")] = w
 	}
 	queue := map[string]bool{}
+	var queued []string
 	if wanted {
-		for _, id := range Wanted(works, entries) {
+		queued = Wanted(works, entries)
+		for _, id := range queued {
 			queue[id] = true
 		}
 	}
@@ -67,11 +75,23 @@ func Share(works, entries []Row, today string, seen, wanted bool) []Shared {
 			}
 		}
 	}
+	order := []string{}
+	for id := range newest {
+		order = append(order, id)
+	}
+	sort.Slice(order, func(i, j int) bool {
+		return Newer(newest[order[i]], newest[order[j]])
+	})
+	for _, id := range queued {
+		if newest[id] == nil {
+			order = append(order, id)
+		}
+	}
 	list := []Shared{}
-	for _, id := range WorkOrder(works, entries) {
+	for _, id := range order {
 		w := byID[id]
 		viewing := newest[id]
-		if Hidden(w) || Kind(w) == KindOther || (viewing == nil && !queue[id]) {
+		if w == nil || Hidden(w) || Kind(w) == KindOther {
 			continue
 		}
 		s := Shared{

@@ -159,6 +159,34 @@ void main() {
     expect(finder.asked, hasLength(3));
   });
 
+  test('of friends only while that is allowed, those waiting too', () async {
+    Map<String, Object?> theirs(String item) =>
+        {..._work(item), DiaryCovers.ofFriend: true};
+    addTearDown(() => DiaryCovers.friends.value = null);
+    finder.answer = _cover(coverTvmaze);
+    for (final choice in [null, false]) {
+      DiaryCovers.friends.value = choice;
+      expect(await DiaryCovers.of(theirs('Q1')), isNull);
+    }
+    expect(finder.asked, isEmpty);
+    DiaryCovers.friends.value = true;
+    finder.hold = Completer<void>();
+    final all = [
+      for (var i = 1; i <= 6; i++) DiaryCovers.of(theirs('Q$i')),
+      DiaryCovers.of(_work('Q7')),
+    ];
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(finder.asked, hasLength(3));
+    await DiaryCovers.setFriends(false);
+    finder.hold!.complete();
+    final covers = await Future.wait(all);
+    // mine still is
+    expect(finder.asked, hasLength(4));
+    expect(finder.asked.last, 'Q7');
+    expect(covers.last, isNotNull);
+    expect(DiaryCovers.known(theirs('Q7')), isNull);
+  });
+
   test('an answer without the key given meanwhile does not count', () async {
     finder.hold = Completer();
     final before = DiaryCovers.of(_work());

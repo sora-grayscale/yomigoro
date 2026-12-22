@@ -7,6 +7,8 @@ import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/model/reading_card.dart';
+import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 
 /// My name and what to share, before my card is sent
@@ -47,6 +49,63 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
     super.dispose();
   }
 
+  int _count({bool seen = false, bool wanted = false}) =>
+      diaryShare(widget.diary, Diary.today(), seen: seen, wanted: wanted)
+          .length;
+  late final _seen = _count(seen: true);
+  late final _wanted = _count(wanted: true);
+  late final _hidden = widget.diary.works.where(diaryHidden).length;
+
+  // the card as it would go, and the works there would be without a limit
+  late ReadingCard _card = _build();
+  late int _chosen = _count(seen: _scope.seenWorks, wanted: _scope.wantedWorks);
+
+  ReadingCard _build() => buildCard(
+        widget.books,
+        diary: widget.diary,
+        scope: _scope,
+        id: widget.cubit.state.myId,
+        name: widget.cubit.state.myName,
+        now: DateTime.now(),
+      );
+
+  /// The works on the card, as friends are told of them
+  void _showWorks(List<SharedWork> works) => showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (context) => ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * .75),
+          child: ListView.builder(
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 24),
+            itemCount: works.length + 1,
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  child: Text(LocaleKeys.share_works_hide_how.tr(),
+                      style: DiaryText(context).meta),
+                );
+              }
+              final work = works[index - 1];
+              return ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                title: Text(work.title),
+                subtitle: Text([
+                  if (work.year != null) '${work.year}',
+                  if (work.date != null) diaryDateText(context, work.date!),
+                  if (work.rating != null) diaryRatingText(work.rating!),
+                  if (work.wanted) LocaleKeys.diary_want.tr(),
+                ].join(' · ')),
+              );
+            },
+          ),
+        ),
+      );
+
   void _keep() {
     widget.cubit.setMyName(_name.text);
     widget.cubit.setScope(_scope);
@@ -62,7 +121,11 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
       contentPadding: EdgeInsets.zero,
       title: Text(label),
       value: value,
-      onChanged: (value) => setState(() => _scope = change(value)),
+      onChanged: (value) => setState(() {
+        _scope = change(value);
+        _card = _build();
+        _chosen = _count(seen: _scope.seenWorks, wanted: _scope.wantedWorks);
+      }),
     );
   }
 
@@ -71,10 +134,8 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
     final count = widget.books.where(_scope.includes).length;
     final scope = _scope;
     final style = DiaryText(context);
-    int works({required bool seen, required bool wanted}) =>
-        diaryShare(widget.diary, Diary.today(), seen: seen, wanted: wanted)
-            .length;
-    final hidden = widget.diary.works.where(diaryHidden).length;
+    final card = _card;
+    final cut = scope.works && card.works.length < _chosen;
 
     return AlertDialog(
       // room for the three buttons in a line on a phone
@@ -128,14 +189,14 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
               ),
               _switch(
                 LocaleKeys.share_seen_works.tr(args: [
-                  '${works(seen: true, wanted: false)}',
+                  '$_seen',
                 ]),
                 scope.seenWorks,
                 (value) => scope.copyWith(seenWorks: value),
               ),
               _switch(
                 LocaleKeys.share_wanted_works.tr(args: [
-                  '${works(seen: false, wanted: true)}',
+                  '$_wanted',
                 ]),
                 scope.wantedWorks,
                 (value) => scope.copyWith(wantedWorks: value),
@@ -145,11 +206,24 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
                 LocaleKeys.share_works_note.tr(),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              if (hidden > 0) ...[
+              if (cut) ...[
                 const SizedBox(height: 4),
-                Text(LocaleKeys.share_works_hidden.tr(args: ['$hidden']),
+                Text(
+                    LocaleKeys.share_works_cut
+                        .tr(args: ['${card.works.length}']),
                     style: style.caption),
               ],
+              if (_hidden > 0) ...[
+                const SizedBox(height: 4),
+                Text(LocaleKeys.share_works_hidden.tr(args: ['$_hidden']),
+                    style: style.caption),
+              ],
+              if (card.works.isNotEmpty)
+                TextButton(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  onPressed: () => _showWorks(card.works),
+                  child: Text(LocaleKeys.share_works_look.tr()),
+                ),
             ],
             const SizedBox(height: 12),
             if (_keys > 0)

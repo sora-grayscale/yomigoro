@@ -68,7 +68,7 @@ class FriendsScreen extends StatelessWidget {
       events: friendEvents(friends, DateTime.now()),
       recommendations: recommendationsFor(friends, books, hidden: state.hidden),
       together: wantedTogether(diary, friends),
-      isMine: (work) => mine.like(work) != null,
+      mine: mine.like,
       covers: LibraryCovers(books),
       waitingForKey: waitingForKey(state, sync),
       nudge: _nudge(state, books),

@@ -92,6 +92,23 @@ class CardSyncState {
     );
   }
 
+  /// When a card changed since can be sent to one of [friendKeys] again,
+  /// [wait] after the last one; null when none waits for that
+  DateTime? sendAgainAt(
+      Iterable<String> friendKeys, Duration wait, DateTime now) {
+    final friends = friendKeys.toSet();
+    DateTime? first;
+    for (final entry in sent.entries) {
+      if (entry.value.cardHash == cardHash ||
+          !friends.contains(entry.key.split('|').first)) {
+        continue;
+      }
+      final at = entry.value.at.add(wait);
+      if (at.isAfter(now) && (first == null || at.isBefore(first))) first = at;
+    }
+    return first;
+  }
+
   /// A new start, e.g. after my key changed
   /// The time of my card stays, sending it again isn't a newer one.
   CardSyncState cleared() => CardSyncState(

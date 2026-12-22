@@ -9,6 +9,7 @@ import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_lookup.dart';
 import 'package:openreads/logic/diary/diary_next.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/resources/wikidata_search.dart';
@@ -78,7 +79,9 @@ Future<void> wantDiaryWork(DiaryRow work) async {
   }
   _saidWanted(
       work,
-      () => added && Diary.entriesOf(id).isEmpty
+      () => added &&
+              Diary.work(id)?['updated'] == now &&
+              Diary.entriesOf(id).isEmpty
           ? Diary.deleteWork(id)
           : _unwant(work));
 }
@@ -556,7 +559,14 @@ class _EntrySheetState extends State<EntrySheet> {
       _set(newWork, 'original_title', _original.text);
       work = newWork;
     }
-    if (newWork != null && _hidden) newWork['private'] = true;
+    if (_hidden) {
+      if (newWork != null) {
+        newWork['private'] = true;
+      } else if (!diaryHidden(filled ?? work)) {
+        // one there already was chosen after all: it's kept from friends too
+        filled = {...filled ?? work, 'private': true, 'updated': now};
+      }
+    }
     return _Resolved(work, newWork: newWork, filled: filled, before: before);
   }
 
@@ -572,9 +582,13 @@ class _EntrySheetState extends State<EntrySheet> {
     }
     final work = resolved.filled ?? resolved.work;
     final already = _wanted(work);
-    if (!already) {
+    if (!already || (_hidden && resolved.filled != null)) {
       try {
-        await Diary.save(work: {...work, 'wanted': now, 'updated': now});
+        await Diary.save(work: {
+          ...work,
+          if (!already) 'wanted': now,
+          'updated': now,
+        });
       } catch (error) {
         if (mounted) {
           setState(() {

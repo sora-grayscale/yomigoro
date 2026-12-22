@@ -1127,6 +1127,39 @@ void main() {
           {'movie', 'anime'});
     });
 
+    testWidgets('one there chosen after all is kept from friends too',
+        (tester) async {
+      await open(tester);
+      Diary.shared.value = true;
+      addTearDown(() => Diary.shared.value = false);
+      await pumpHome(tester);
+      await record(tester, '怪物');
+      await settle(tester, () => Diary.current.value.works.isNotEmpty);
+      expect(Diary.current.value.works.single['private'], isNull);
+
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      final more = find.byType(ExpansionTile, skipOffstage: false);
+      await tester.ensureVisible(more);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      final hide = find.byType(DiaryHiddenSwitch, skipOffstage: false);
+      await tester.ensureVisible(hide);
+      await tester.pumpAndSettle();
+      await tester.tap(hide);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, '題名'), '怪物');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '保存'));
+      await tester.pumpAndSettle();
+      await tester.tap(find
+          .descendant(
+              of: find.byType(AlertDialog), matching: find.byType(ListTile))
+          .first);
+      await settle(tester, () => Diary.current.value.entries.length == 2);
+      expect(Diary.current.value.works.single['private'], isTrue);
+    });
+
     group('editing a work', () {
       Future<void> edit(WidgetTester tester, DiaryRow work) async {
         await open(tester);
