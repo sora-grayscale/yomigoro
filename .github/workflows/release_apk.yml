@@ -72,9 +72,11 @@ jobs:
         env:
           BUILD_NAME: ${{ steps.version.outputs.name }}
           BUILD_NUMBER: ${{ steps.version.outputs.build }}
+          # posters from TMDB; without the secret the app does without them
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
         run: |
-          flutter build apk --release --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER"
-          flutter build apk --release --split-per-abi --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER"
+          flutter build apk --release --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER" --dart-define="TMDB_KEY=$TMDB_KEY"
+          flutter build apk --release --split-per-abi --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER" --dart-define="TMDB_KEY=$TMDB_KEY"
 
       - name: Rename and check the APKs
         working-directory: build/app/outputs/flutter-apk

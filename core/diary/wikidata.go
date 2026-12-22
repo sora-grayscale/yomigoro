@@ -471,6 +471,19 @@ func RankWikidata(typed string, items []Row, hints []string) []string {
 		list = append(list, ranked{id, tier, sitelinks(item), wikidataYear(item), i,
 			isSeason(item), Fold(label(item, "labels", "ja"))})
 	}
+	// a season named only as its series is left out below, and what it
+	// matched counts for the series
+	best := map[string]int{}
+	for _, r := range list {
+		if tier, ok := best[r.title]; r.season && r.title != "" && (!ok || r.tier < tier) {
+			best[r.title] = r.tier
+		}
+	}
+	for i, r := range list {
+		if tier, ok := best[r.title]; ok && !r.season && tier < r.tier {
+			list[i].tier = tier
+		}
+	}
 	sort.SliceStable(list, func(i, j int) bool {
 		a, b := list[i], list[j]
 		if a.tier != b.tier {

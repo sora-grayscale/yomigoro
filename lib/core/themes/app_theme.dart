@@ -85,6 +85,20 @@ class AppTheme {
               );
         }),
       ),
+      // the fidelity scheme's text on containers is too faint to read
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: WidgetStateProperty.resolveWith((states) =>
+              states.contains(WidgetState.selected)
+                  ? scheme.onSurface
+                  : scheme.onSurfaceVariant),
+        ),
+      ),
+      chipTheme: const ChipThemeData(shape: StadiumBorder()),
       tabBarTheme: const TabBarThemeData(dividerColor: Colors.transparent),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,

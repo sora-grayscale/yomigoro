@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openreads/database/ja_columns.dart';
 import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/logic/diary/diary_lookup.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_store.dart';
@@ -267,6 +268,29 @@ void main() {
     expect(above(tester, 'Wikidataにつながりません'), before);
   });
 
+  forEachSize('the wall of covers', (tester, width, scale) async {
+    await pumpAt(tester, const DiaryScreen(), width: width, scale: scale);
+    await tester.tap(find.text('作品'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SliverGrid), findsWidgets);
+    expect(find.byTooltip('一覧で並べる'), findsOneWidget);
+    await tester.tap(find.text('記録'));
+    await tester.pumpAndSettle();
+  });
+
+  forEachSize('asking whether to show posters', (tester, width, scale) async {
+    SharedPreferences.setMockInitialValues({});
+    DiaryCovers.enabled.value = null;
+    DiaryCovers.loaded.value = true;
+    addTearDown(() => DiaryCovers.enabled.value = false);
+    await pumpAt(tester, const DiaryScreen(), width: width, scale: scale);
+    expect(find.text('作品のポスターを表示しますか？'), findsOneWidget);
+    await tester.tap(find.text('表示しない'));
+    await tester.pumpAndSettle();
+    expect(find.text('作品のポスターを表示しますか？'), findsNothing);
+    expect(DiaryCovers.enabled.value, isFalse);
+  });
+
   testWidgets('before typing, a work is a tap away', (tester) async {
     await pumpAt(tester, const EntrySheet(type: diaryViewing),
         width: 412, scale: 1.0);
@@ -279,6 +303,10 @@ void main() {
   });
 
   group('kinds', () {
+    // the list says more of each work than the wall of covers
+    setUp(() => DiaryScreen.showGrid.value = false);
+    tearDown(() => DiaryScreen.showGrid.value = true);
+
     const anime = 'a1b2c3d4-0000-4000-8000-000000000004';
     final mixed = DiaryFile([
       ..._diary.works,
@@ -922,7 +950,8 @@ void main() {
         await pumpHome(tester);
         await tester.tap(find.byType(FloatingActionButton));
         await tester.pumpAndSettle();
-        expect(find.text('題名を打つと、題名だけをWikidataとWikipediaに送って作品を探します。'), findsOneWidget);
+        expect(find.text('題名を打つと、題名だけをWikidataとWikipediaに送って作品を探します。'),
+            findsOneWidget);
         expect(asked, isEmpty);
         await tester.tap(find.widgetWithText(TextButton, '調べない'));
         await tester.pumpAndSettle();

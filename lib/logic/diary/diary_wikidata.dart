@@ -307,7 +307,8 @@ class _Ranked {
       this.title);
 
   final String id;
-  final int tier, links, year, order;
+  int tier;
+  final int links, year, order;
   final bool season;
   final String title;
 }
@@ -407,6 +408,18 @@ List<String> rankWikidata(String typed, List<DiaryRow> items,
     }
     list.add(_Ranked(id, tier, _sitelinks(item), wikidataYear(item), i,
         _isSeason(item), diaryFold(_label(item['labels'], 'ja'))));
+  }
+  // a season named only as its series is left out below, and what it
+  // matched counts for the series
+  for (final season in list) {
+    if (!season.season || season.title.isEmpty) continue;
+    for (final series in list) {
+      if (!series.season &&
+          series.title == season.title &&
+          season.tier < series.tier) {
+        series.tier = season.tier;
+      }
+    }
   }
   list.sort((a, b) {
     if (a.tier != b.tier) return a.tier - b.tier;

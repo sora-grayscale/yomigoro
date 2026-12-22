@@ -1,13 +1,18 @@
+import 'dart:math';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
+import 'package:openreads/logic/diary/diary_covers.dart';
+import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:openreads/ui/diary_screen/work_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The 鑑賞 tab: entries newest first, or the works
 class DiaryScreen extends StatefulWidget {
@@ -15,6 +20,29 @@ class DiaryScreen extends StatefulWidget {
 
   // kept while the tab is closed and opened again
   static bool _showWorks = false;
+
+  /// Whether works are a wall of covers or a list, kept in the settings
+  static final showGrid = ValueNotifier<bool>(true);
+  static const _gridKey = 'diary_works_grid';
+
+  static Future<void> _loadGrid() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      showGrid.value = prefs.getBool(_gridKey) ?? showGrid.value;
+    } catch (_) {
+      // the wall
+    }
+  }
+
+  static Future<void> _setGrid(bool grid) async {
+    showGrid.value = grid;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_gridKey, grid);
+    } catch (_) {
+      // so till the app closes
+    }
+  }
 
   @override
   State<DiaryScreen> createState() => _DiaryScreenState();
@@ -26,7 +54,20 @@ class _DiaryScreenState extends State<DiaryScreen> {
   String? _kind;
 
   @override
+  void initState() {
+    super.initState();
+    DiaryCovers.load();
+    DiaryScreen._loadGrid();
+    DiaryScreen.showGrid.addListener(_rebuild);
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    DiaryScreen.showGrid.removeListener(_rebuild);
     _filter.dispose();
     super.dispose();
   }
@@ -54,15 +95,14 @@ class _DiaryScreenState extends State<DiaryScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: SegmentedButton<bool>(
+                    showSelectedIcon: false,
                     segments: [
                       ButtonSegment(
                         value: false,
-                        icon: const Icon(Icons.timeline_rounded),
                         label: Text(LocaleKeys.diary_entries.tr()),
                       ),
                       ButtonSegment(
                         value: true,
-                        icon: const Icon(Icons.movie_outlined),
                         label: Text(LocaleKeys.diary_works.tr()),
                       ),
                     ],
@@ -72,6 +112,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                     ),
                   ),
                 ),
+                const DiaryCoverQuestion(),
                 Expanded(
                   child: DiaryScreen._showWorks
                       ? _buildWorks(diary)
@@ -187,8 +228,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
     for (final entry in diary.entries) {
       entriesOf.putIfAbsent(entry['work_id'], () => []).add(entry);
     }
-    final rows = <Widget>[];
-    var unseenHeading = false;
+    final grid = DiaryScreen.showGrid.value;
+    final seen = <Widget>[], unseen = <Widget>[];
     for (final id in diaryWorkOrder(diary.works, diary.entries)) {
       final work = byId[id]!;
       if (kind != null && diaryKind(work) != kind) continue;
@@ -198,32 +239,57 @@ class _DiaryScreenState extends State<DiaryScreen> {
         continue;
       }
       final summary = DiarySummary.of(entriesOf[id] ?? const []);
-      if (summary.unseen && !unseenHeading) {
-        unseenHeading = true;
-        rows.add(_Heading(LocaleKeys.diary_unseen.tr()));
-      }
-      rows.add(_WorkRow(
-        work: work,
-        summary: summary,
-        // which kind it is goes without saying when only that is shown
-        showKind: kinds.length > 1 && kind == null,
-        onTap: () => _openWork(id),
-      ));
+      (summary.unseen ? unseen : seen).add(grid
+          ? _WorkTile(
+              key: ValueKey(id),
+              work: work,
+              summary: summary,
+              onTap: () => _openWork(id),
+            )
+          : _WorkRow(
+              key: ValueKey(id),
+              work: work,
+              summary: summary,
+              // which kind it is goes without saying when only that is shown
+              showKind: kinds.length > 1 && kind == null,
+              onTap: () => _openWork(id),
+            ));
     }
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: TextField(
-            controller: _filter,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search_rounded),
-              hintText: LocaleKeys.diary_filter_works.tr(),
-              border: const OutlineInputBorder(),
-              isDense: true,
-            ),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _filter,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    hintText: LocaleKeys.diary_filter_works.tr(),
+                    filled: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      borderSide: BorderSide.none,
+                    ),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: grid
+                    ? LocaleKeys.diary_view_list.tr()
+                    : LocaleKeys.diary_view_grid.tr(),
+                icon: Icon(grid
+                    ? Icons.view_agenda_outlined
+                    : Icons.grid_view_rounded),
+                onPressed: () => DiaryScreen._setGrid(!grid),
+              ),
+            ],
           ),
         ),
         if (kinds.length > 1)
@@ -237,13 +303,48 @@ class _DiaryScreenState extends State<DiaryScreen> {
             ),
           ),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.only(top: 8, bottom: 96),
-            itemCount: rows.length,
-            itemBuilder: (_, index) => rows[index],
+          child: LayoutBuilder(
+            builder: (context, box) => CustomScrollView(
+              slivers: [
+                const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                _worksSliver(seen, grid, box.maxWidth),
+                if (unseen.isNotEmpty) ...[
+                  SliverToBoxAdapter(
+                      child: _Heading(LocaleKeys.diary_unseen.tr())),
+                  _worksSliver(unseen, grid, box.maxWidth),
+                ],
+                const SliverToBoxAdapter(child: SizedBox(height: 96)),
+              ],
+            ),
           ),
         ),
       ],
+    );
+  }
+
+  /// Three covers across a phone, more on a wider screen
+  Widget _worksSliver(List<Widget> works, bool grid, double width) {
+    final delegate = SliverChildBuilderDelegate(
+      (_, index) => works[index],
+      childCount: works.length,
+    );
+    if (!grid) return SliverList(delegate: delegate);
+    const gap = 8.0;
+    // two when the words under them are large
+    final least = MediaQuery.textScalerOf(context).scale(1) > 1.5 ? 2 : 3;
+    final across = max(least, (width - 32 + gap) ~/ (132 + gap));
+    final cover = (width - 32 - gap * (across - 1)) / across;
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      sliver: SliverGrid(
+        delegate: delegate,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: across,
+          crossAxisSpacing: gap,
+          mainAxisSpacing: 16,
+          mainAxisExtent: cover * 1.5 + _WorkTile.captionHeight(context),
+        ),
+      ),
     );
   }
 }
@@ -408,6 +509,23 @@ class _EntryItem extends StatelessWidget {
                 ],
               ),
             ),
+            if (item.work != null) ...[
+              const SizedBox(width: 16),
+              // beside the words, not over them: they are read first
+              GestureDetector(
+                onTap: onOpenWork,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: DiaryCoverImage(
+                    work: item.work!,
+                    // the words need the room when they are large
+                    width: MediaQuery.textScalerOf(context).scale(1) > 1.5
+                        ? 40
+                        : 56,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -457,6 +575,7 @@ class _FoldedNote extends StatelessWidget {
 /// rating and how often it was seen
 class _WorkRow extends StatelessWidget {
   const _WorkRow({
+    super.key,
     required this.work,
     required this.summary,
     required this.showKind,
@@ -492,10 +611,11 @@ class _WorkRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+        padding: const EdgeInsets.fromLTRB(16, 8, 20, 8),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            DiaryCoverImage(work: work, width: 44),
+            const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -515,6 +635,67 @@ class _WorkRow extends StatelessWidget {
                 ],
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A cover on the wall of works, its title and rating under it
+class _WorkTile extends StatelessWidget {
+  const _WorkTile({
+    super.key,
+    required this.work,
+    required this.summary,
+    required this.onTap,
+  });
+
+  final DiaryRow work;
+  final DiarySummary summary;
+  final VoidCallback onTap;
+
+  /// Of the two lines under a cover, at the size of text chosen
+  static double captionHeight(BuildContext context) =>
+      8 + MediaQuery.textScalerOf(context).scale(36);
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DiaryText(context);
+    final line = [
+      if (summary.rating != null) diaryRatingText(summary.rating!),
+      // episodes aren't seeing it again
+      if (diaryEpisodic(work) && summary.times > 0)
+        LocaleKeys.diary_count.tr(args: ['${summary.times}'])
+      else if (summary.times > 1)
+        LocaleKeys.diary_times.tr(args: ['${summary.times}']),
+    ].join('  ');
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(diaryCoverRadius),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LayoutBuilder(
+              builder: (_, box) => Hero(
+                tag: 'cover ${work['id']}',
+                child: DiaryCoverImage(work: work, width: box.maxWidth),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              work['title'] as String,
+              style: style.caption,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (line.isNotEmpty)
+              Text(line,
+                  style: style.accent,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
           ],
         ),
       ),

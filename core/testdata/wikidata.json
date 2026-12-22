@@ -5619,6 +5619,38 @@
     }
    },
    "sitelinks": 40
+  },
+  "Q900000108": {
+   "aliases": {
+    "ja": [
+     {
+      "language": "ja",
+      "value": "けんもの"
+     }
+    ]
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q100269041"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q900000108",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "剣の物語"
+    }
+   },
+   "sitelinks": 40
   }
  },
  "names": {
@@ -6197,6 +6229,18 @@
    ],
    "expect": [
     "Q900000102"
+   ]
+  },
+  {
+   "name": "what a season left out matched counts for the series",
+   "typed": "けんもの",
+   "found": [
+    "Q900000101",
+    "Q900000108",
+    "Q900000104"
+   ],
+   "expect": [
+    "Q900000101"
    ]
   }
  ],

@@ -4,8 +4,31 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
 
-/// How the diary looks: the words written are what's seen first, the rest
-/// is one quiet line. No posters, no cards.
+/// How the diary looks: covers to find works by, the words written to read,
+/// and the rest in one quiet line. No cards.
+
+/// The text of a chip, in full colour when it is chosen; the theme's is
+/// too faint there
+TextStyle? diaryChipText(BuildContext context, bool chosen) =>
+    chosen ? TextStyle(color: Theme.of(context).colorScheme.onSurface) : null;
+
+/// A field to write in: a quiet box, with a line under it while written in
+InputDecoration diaryField(BuildContext context, {String? label}) {
+  final colors = Theme.of(context).colorScheme;
+  // an underline keeps the label inside the box
+  InputBorder border(BorderSide side) => UnderlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: side,
+      );
+  return InputDecoration(
+    labelText: label,
+    filled: true,
+    fillColor: colors.surfaceContainerHigh,
+    border: border(BorderSide.none),
+    enabledBorder: border(BorderSide.none),
+    focusedBorder: border(BorderSide(color: colors.primary, width: 1.5)),
+  );
+}
 
 /// A rating as one star and a number: ★4.5, ★4
 String diaryRatingText(int rating) {
@@ -98,6 +121,7 @@ class DiaryKindChips extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget chip(String? kind, String label) => ChoiceChip(
           label: Text(label),
+          labelStyle: diaryChipText(context, chosen == kind),
           visualDensity: VisualDensity.compact,
           selected: chosen == kind,
           onSelected: (_) => onChosen(kind),
@@ -174,6 +198,10 @@ class DiaryText {
   TextStyle? get accent =>
       _theme.textTheme.labelMedium?.copyWith(color: colors.primary);
 
-  TextStyle? get heading => _theme.textTheme.titleSmall
-      ?.copyWith(color: colors.primary, fontWeight: FontWeight.w600);
+  /// Under a cover
+  TextStyle? get caption => _theme.textTheme.labelMedium
+      ?.copyWith(color: colors.onSurface, fontWeight: FontWeight.w600);
+
+  TextStyle? get heading => _theme.textTheme.titleLarge
+      ?.copyWith(color: colors.onSurface, fontWeight: FontWeight.w700);
 }
