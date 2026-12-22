@@ -7,6 +7,19 @@ import 'package:openreads/ui/book_screen/book_screen.dart';
 import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 
+/// Opens the book of the shelf with [id]: the statistics can have a copy
+/// with only its finished readings, and it is edited there
+Future<void> openShelfBook(BuildContext context, int id, String heroTag) async {
+  final book = await bookCubit.repository.getBook(id);
+  if (book == null || !context.mounted) return;
+  context.read<CurrentBookCubit>().setBook(book);
+
+  Navigator.push(
+    context,
+    MaterialPageRoute(builder: (context) => BookScreen(heroTag: heroTag)),
+  );
+}
+
 /// A book that stands out: the longest, read in the fewest days
 class BookRecord {
   BookRecord(this.book);
@@ -26,19 +39,6 @@ class BookRecords extends StatelessWidget {
   /// Tells the covers of a year from those of the others
   final String heroTag;
 
-  Future<void> _open(BuildContext context, Book shown, String tag) async {
-    // the statistics can have a copy of the book with only its finished
-    // readings: the book itself is opened, as it's edited there
-    final book = await bookCubit.repository.getBook(shown.id!);
-    if (book == null || !context.mounted) return;
-    context.read<CurrentBookCubit>().setBook(book);
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => BookScreen(heroTag: tag)),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final style = DiaryText(context);
@@ -56,7 +56,7 @@ class BookRecords extends StatelessWidget {
         final tag = '$heroTag-$i-${record.book.id}';
         final open = record.book.id == null
             ? null
-            : () => _open(context, record.book, tag);
+            : () => openShelfBook(context, record.book.id!, tag);
         return SizedBox(
           width: width,
           child: Semantics(

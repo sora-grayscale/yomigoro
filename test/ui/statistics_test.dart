@@ -8,7 +8,7 @@ import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading.dart';
 import 'package:openreads/model/reading_log_entry.dart';
-import 'package:openreads/ui/statistics_screen/widgets/reading_calendar_card.dart';
+import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
 import 'package:openreads/ui/statistics_screen/widgets/statistics.dart';
 import 'package:openreads/ui/statistics_screen/widgets/widgets.dart';
 
@@ -88,7 +88,8 @@ Future<void> _pump(
     tester,
     BlocProvider.value(
       value: challenge,
-      child: Statistics(state: state, setChallenge: (_, __, ___) {}),
+      child: Statistics(
+          state: state, books: _books, setChallenge: (_, __, ___) {}),
     ),
     width: width,
     scale: scale,
@@ -130,7 +131,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(tab);
     await tester.pumpAndSettle();
-    expect(find.byType(ReadingCalendarCard), findsNothing);
+    expect(tester.widget<CoversCalendar>(find.byType(CoversCalendar)).year,
+        _now.year - 1);
     expect(tester.takeException(), isNull);
   });
 

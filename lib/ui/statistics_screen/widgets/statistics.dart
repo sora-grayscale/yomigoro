@@ -5,7 +5,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
-import 'package:openreads/ui/statistics_screen/widgets/reading_calendar_card.dart';
+import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
@@ -24,6 +25,9 @@ import 'package:openreads/ui/year_summary_screen/year_summary_screen.dart';
 
 class Statistics extends StatelessWidget {
   final StatsLoaded state;
+
+  /// The books of the shelf, for the calendar
+  final List<Book> books;
   final Function(
     int books,
     int pages,
@@ -33,6 +37,7 @@ class Statistics extends StatelessWidget {
   const Statistics({
     super.key,
     required this.state,
+    required this.books,
     required this.setChallenge,
   });
 
@@ -151,9 +156,10 @@ class Statistics extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // the one place to see all that was read and seen
+            CoversCalendar(books: books, year: year),
             _buildFigures(state, year),
             _buildReadingGoal(context, state, year),
-            if (year == null) const ReadingCalendarCard(),
             _buildRecords(state, year),
             _buildFinishedBooksByMonth(context, state, year),
             _buildFinishedPagesByMonth(context, state, year),

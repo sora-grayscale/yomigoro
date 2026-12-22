@@ -11,6 +11,7 @@ import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 
 import 'package:openreads/ui/diary_screen/diary_style.dart';
+import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
 import 'package:openreads/ui/statistics_screen/widgets/statistics.dart';
 
 class StatisticsScreen extends StatefulWidget {
@@ -22,6 +23,18 @@ class StatisticsScreen extends StatefulWidget {
 
 class _StatisticsScreenState extends State<StatisticsScreen> {
   late FocusNode _focusNode;
+  final _stats = StatsBloc();
+  List<Book>? _books;
+
+  /// The numbers of the shelf as it is now, e.g. after a book opened from
+  /// here was finished
+  StatsBloc _statsOf(List<Book> books) {
+    if (!identical(books, _books)) {
+      _books = books;
+      _stats.add(StatsLoad(books));
+    }
+    return _stats;
+  }
 
   void _setChallenge(int books, int pages, int year) {
     BlocProvider.of<ChallengeBloc>(context).add(
@@ -40,6 +53,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   }
 
   @override
+  void dispose() {
+    _stats.close();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return BlocBuilder<ThemeBloc, ThemeState>(
       builder: (context, state) {
@@ -50,9 +70,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 stream: bookCubit.allBooks,
                 builder: (context, snapshot) {
                   if (snapshot.hasData) {
-                    return BlocProvider(
-                      create: (context) =>
-                          StatsBloc()..add(StatsLoad(snapshot.data!)),
+                    return BlocProvider.value(
+                      value: _statsOf(snapshot.data!),
                       child: SelectableRegion(
                         selectionControls: materialTextSelectionControls,
                         focusNode: _focusNode,
@@ -61,17 +80,24 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                             if (state is StatsLoaded) {
                               return Statistics(
                                 state: state,
+                                books: snapshot.data!,
                                 setChallenge: _setChallenge,
                               );
                             } else if (state is StatsError) {
-                              return Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(50),
-                                  child: Text(
-                                    state.msg,
-                                    textAlign: TextAlign.center,
-                                    style: DiaryText(context).feeling,
-                                  ),
+                              // no book finished, but others read or
+                              // works seen
+                              return SingleChildScrollView(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    CoversCalendar(books: snapshot.data!),
+                                    const SizedBox(height: 28),
+                                    Text(state.msg,
+                                        style: DiaryText(context).meta),
+                                  ],
                                 ),
                               );
                             } else {
