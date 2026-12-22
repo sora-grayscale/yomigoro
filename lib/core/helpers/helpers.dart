@@ -112,38 +112,47 @@ Future<CroppedFile?> cropImage(BuildContext context, Uint8List cover,
   );
   await tmpCoverFile.writeAsBytes(cover);
 
-  return await ImageCropper().cropImage(
-    maxWidth: 1024,
-    maxHeight: 1024,
-    sourcePath: tmpCoverFile.path,
-    compressQuality: 90,
-    aspectRatio: shape,
-    uiSettings: [
-      AndroidUiSettings(
-        toolbarTitle: LocaleKeys.edit_cover.tr(),
-        toolbarColor: Colors.black,
-        statusBarLight: false,
-        toolbarWidgetColor: Colors.white,
-        backgroundColor: colorScheme.surface,
-        cropGridColor: Colors.black87,
-        activeControlsWidgetColor: colorScheme.primary,
-        cropFrameColor: Colors.black87,
-        lockAspectRatio: shape != null,
-        hideBottomControls: false,
-      ),
-      IOSUiSettings(
-        title: LocaleKeys.edit_cover.tr(),
-        cancelButtonTitle: LocaleKeys.cancel.tr(),
-        doneButtonTitle: LocaleKeys.save.tr(),
-        rotateButtonsHidden: false,
-        rotateClockwiseButtonHidden: true,
-        aspectRatioPickerButtonHidden: shape != null,
-        aspectRatioLockEnabled: shape != null,
-        resetAspectRatioEnabled: shape == null,
-        aspectRatioLockDimensionSwapEnabled: false,
-      ),
-    ],
-  );
+  try {
+    return await ImageCropper().cropImage(
+      maxWidth: 1024,
+      maxHeight: 1024,
+      sourcePath: tmpCoverFile.path,
+      compressQuality: 90,
+      aspectRatio: shape,
+      uiSettings: [
+        AndroidUiSettings(
+          toolbarTitle: LocaleKeys.edit_cover.tr(),
+          toolbarColor: Colors.black,
+          statusBarLight: false,
+          toolbarWidgetColor: Colors.white,
+          backgroundColor: colorScheme.surface,
+          cropGridColor: Colors.black87,
+          activeControlsWidgetColor: colorScheme.primary,
+          cropFrameColor: Colors.black87,
+          lockAspectRatio: shape != null,
+          hideBottomControls: false,
+        ),
+        IOSUiSettings(
+          title: LocaleKeys.edit_cover.tr(),
+          cancelButtonTitle: LocaleKeys.cancel.tr(),
+          doneButtonTitle: LocaleKeys.save.tr(),
+          rotateButtonsHidden: false,
+          rotateClockwiseButtonHidden: true,
+          aspectRatioPickerButtonHidden: shape != null,
+          aspectRatioLockEnabled: shape != null,
+          resetAspectRatioEnabled: shape == null,
+          aspectRatioLockDimensionSwapEnabled: false,
+        ),
+      ],
+    );
+  } finally {
+    // the whole photo, with where it was taken
+    try {
+      await tmpCoverFile.delete();
+    } catch (_) {
+      // the system empties the cache
+    }
+  }
 }
 
 // the cover keeps its own shape during the flight and only near the list

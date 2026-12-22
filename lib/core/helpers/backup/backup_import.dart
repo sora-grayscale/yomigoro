@@ -59,8 +59,8 @@ class BackupImport {
       throw Exception(LocaleKeys.backup_not_valid.tr());
     }
 
-    // before the works that have them: their names are their own, so
-    // nothing of the diary there is now is written over
+    // before the works that have them: their names are new, so nothing of
+    // the diary there is now is written over
     for (final cover in diaryCovers.entries) {
       await OwnCovers.write(cover.key, cover.value);
     }

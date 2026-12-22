@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,6 +7,7 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
+import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/own_covers.dart';
@@ -19,14 +22,30 @@ Future<Uint8List?> Function(BuildContext context, ImageSource source)
     pickCoverPicture = _pick;
 
 Future<Uint8List?> _pick(BuildContext context, ImageSource source) async {
-  final photo = await ImagePicker().pickImage(source: source);
+  final photo =
+      await ImagePicker().pickImage(source: source, requestFullMetadata: false);
   if (photo == null) return null;
-  final bytes = await photo.readAsBytes();
+  final bytes = await _take(photo.path);
   if (!context.mounted) return null;
   // covers are shown 2 by 3: what is cut out is what is seen
   final cut = await cropImage(context, bytes,
       shape: const CropAspectRatio(ratioX: 2, ratioY: 3));
-  return cut?.readAsBytes();
+  return cut == null ? null : _take(cut.path);
+}
+
+/// Reads a copy made for the app, and leaves no photo behind. On a computer
+/// the file is the user's own.
+Future<Uint8List> _take(String path) async {
+  final file = File(path);
+  final bytes = await file.readAsBytes();
+  if (Platform.isAndroid || Platform.isIOS) {
+    try {
+      await file.delete();
+    } catch (_) {
+      // the system empties the cache
+    }
+  }
+  return bytes;
 }
 
 enum _Choice { camera, photos, remove }
@@ -120,7 +139,7 @@ Future<void> chooseDiaryCover(BuildContext context, DiaryRow work) async {
 Future<void> _choose(String id, String name) async {
   final String? before;
   try {
-    before = await OwnCovers.choose(id, name);
+    before = await Diary.setCover(id, name);
   } catch (error) {
     showDiarySnackBar(diaryErrorText(error));
     return;
@@ -132,7 +151,8 @@ Future<void> _choose(String id, String name) async {
       name.isEmpty
           ? LocaleKeys.diary_cover_removed.tr()
           : LocaleKeys.diary_cover_changed.tr(),
-      undo: () => OwnCovers.choose(id, old));
+      // not over one chosen since
+      undo: () => Diary.setCover(id, old, expected: name));
 }
 
 /// Opens the cover of [work] large, or asks for one when it has none

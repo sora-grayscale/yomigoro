@@ -95,6 +95,14 @@ class Diary {
     await load();
   }
 
+  /// Changes only the cover of a work, see [DiaryStore.setCover]
+  static Future<String?> setCover(String id, String cover,
+      {String? expected}) async {
+    final before = await _db.setCover(id, cover, now(), expected: expected);
+    await load();
+    return before;
+  }
+
   /// Deletes an entry, returns it to be put back with [save]
   static Future<DiaryRow?> deleteEntry(String id) async {
     DiaryRow? deleted;

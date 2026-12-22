@@ -59,17 +59,6 @@ class OwnCovers {
     await part.rename(file.path);
   }
 
-  /// Gives the work [id] the picture [name], or none for ''. Only the cover
-  /// of the work as it is now is changed. Returns the one it had.
-  static Future<String?> choose(String id, String name) async {
-    final work = Diary.work(id);
-    if (work == null) return null;
-    final row = {...work, 'updated': Diary.now()}..remove('cover');
-    if (name.isNotEmpty) row['cover'] = name;
-    await Diary.save(work: row);
-    return diaryOwnCover(work);
-  }
-
   /// Deletes pictures no work has any more. Only once the diary was read:
   /// one not read yet has no works at all.
   static Future<void> sweep() async {
@@ -94,6 +83,15 @@ class OwnCovers {
 
   @visibleForTesting
   static int get longest => _longest;
+}
+
+/// Whether a picture of a backup is one that can be shown
+bool isOwnCover(Uint8List picture) {
+  try {
+    return img.JpegDecoder().isValidFile(picture);
+  } catch (_) {
+    return false;
+  }
 }
 
 /// [picture] as a JPEG to keep: upright, not larger than needed, and with

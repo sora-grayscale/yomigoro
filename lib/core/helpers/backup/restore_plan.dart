@@ -114,24 +114,33 @@ class RestorePlan {
     }
     // a broken diary stops the restore, like a broken file of notes
     if (diary != null) plan.diary = DiaryFile.parse(diary);
-    if (readDiaryCover != null) {
-      for (final work in plan.diary?.works ?? const <DiaryRow>[]) {
-        final name = diaryOwnCover(work);
-        if (name.isEmpty) continue;
-        // without its picture a work has the cover it would have had
-        final bytes = readDiaryCover(name);
-        if (bytes == null || bytes.isEmpty) {
-          plan.missingCovers++;
-        } else {
-          plan.diaryCovers[name] = bytes;
-        }
-      }
+    final file = plan.diary;
+    if (readDiaryCover != null && file != null) {
+      plan.diary = DiaryFile([
+        for (final work in file.works) plan._withCover(work, readDiaryCover)
+      ], file.entries);
     }
     // a backup of only a diary is fine, of nothing isn't
     if (ids.isEmpty && (plan.diary?.works.isEmpty ?? true)) {
       throw const FormatException('Empty backup');
     }
     return plan;
+  }
+
+  /// The work with its picture under a new name, so that none of the phone
+  /// is written over; without one, it has the cover found for it
+  DiaryRow _withCover(
+      DiaryRow work, Uint8List? Function(String name) readDiaryCover) {
+    final name = diaryOwnCover(work);
+    if (name.isEmpty) return work;
+    final bytes = readDiaryCover(name);
+    if (bytes == null || !isOwnCover(bytes)) {
+      missingCovers++;
+      return {...work}..remove('cover');
+    }
+    final fresh = Diary.newId();
+    diaryCovers[fresh] = bytes;
+    return {...work, 'cover': fresh};
   }
 
   Future<bool> confirm(BuildContext context) async {

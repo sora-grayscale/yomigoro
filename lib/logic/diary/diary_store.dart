@@ -140,6 +140,30 @@ class DiaryStore {
     });
   }
 
+  /// Changes the cover of a work as it is saved now, and nothing else of
+  /// it: '' for none. Only from [expected] if given. Returns the cover it
+  /// had, null when nothing was changed.
+  Future<String?> setCover(String id, String cover, String updated,
+      {String? expected}) async {
+    final db = await _db;
+    return db.transaction((txn) async {
+      final rows =
+          await txn.query('diary_work', where: 'id = ?', whereArgs: [id]);
+      if (rows.isEmpty) return null;
+      final work = workFromTable(rows.single);
+      final before = diaryOwnCover(work);
+      if (expected != null && before != expected) return null;
+      work
+        ..remove('cover')
+        ..['updated'] = updated;
+      if (cover.isNotEmpty) work['cover'] = cover;
+      validateDiary([work], const []);
+      await txn.insert('diary_work', workToTable(work),
+          conflictAlgorithm: ConflictAlgorithm.replace);
+      return before;
+    });
+  }
+
   // works and entries share their IDs: one used by both would make the
   // diary, and so every backup, invalid
   static Future<void> _checkIdIsFree(

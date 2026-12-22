@@ -78,6 +78,7 @@ void main() {
   test('a backup is read with the covers there are', () {
     const there = '0b8f3c52-6a1d-4e57-9c3b-2f4d5e6a7b8c';
     const gone = '1b8f3c52-6a1d-4e57-9c3b-2f4d5e6a7b8c';
+    const broken = '2b8f3c52-6a1d-4e57-9c3b-2f4d5e6a7b8c';
     DiaryRow work(int n, String cover) => {
           'id': '00000000-0000-4000-8000-00000000000$n',
           'kind': 'movie',
@@ -88,16 +89,24 @@ void main() {
         };
     final backup = Directory('${folder.path}/backup/diary_covers')
       ..createSync(recursive: true);
-    File('${backup.path}/$there.jpg').writeAsBytesSync([1, 2]);
+    File('${backup.path}/$there.jpg').writeAsBytesSync(jpeg);
+    File('${backup.path}/$broken.jpg').writeAsBytesSync([1, 2]);
     File('${backup.parent.path}/books.backup').writeAsStringSync('');
     File('${backup.parent.path}/$diaryFileName').writeAsStringSync(DiaryFile([
       work(1, there),
       work(2, gone),
       work(3, '../books'),
+      work(4, broken),
     ], const []).toText());
     final plan = RestorePlan.read(backup.parent);
-    expect(plan.diaryCovers.keys, [there]);
-    expect(plan.missingCovers, 1);
-    expect(plan.diary!.works, hasLength(3));
+    final works = plan.diary!.works;
+    // under a new name, so no picture of the phone is written over
+    expect(plan.diaryCovers.keys.single, isNot(there));
+    expect(works[0]['cover'], plan.diaryCovers.keys.single);
+    expect(plan.diaryCovers.values.single, jpeg);
+    expect(plan.missingCovers, 2);
+    expect(works, hasLength(4));
+    expect(works[1].containsKey('cover'), isFalse);
+    expect(works[3].containsKey('cover'), isFalse);
   });
 }
