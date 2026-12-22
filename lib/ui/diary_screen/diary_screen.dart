@@ -216,7 +216,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
           )
         else
           ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: height / 2),
+            // its answers are seen with the largest text
+            constraints: BoxConstraints(maxHeight: height * 0.85),
             child: const SingleChildScrollView(child: DiaryCoverQuestion()),
           ),
         Expanded(
