@@ -64,10 +64,10 @@ class HidingAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// A bottom bar that folds to nothing while [hidden], so the body gets
-/// its height.
-class HidingBottomBar extends StatelessWidget {
-  const HidingBottomBar({super.key, required this.hidden, required this.child});
+/// A bar that folds to nothing while [hidden], so what's beside it gets
+/// its height: the bottom navigation, the shelf's tabs.
+class FoldingBar extends StatelessWidget {
+  const FoldingBar({super.key, required this.hidden, required this.child});
 
   final ValueListenable<bool> hidden;
   final Widget child;
@@ -91,6 +91,20 @@ class HidingBottomBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Whether the bars are hidden, for a page of the home screen to fold its
+/// own bars (the shelf's tabs) with them
+class BarsScope extends InheritedNotifier<BarsHidden> {
+  const BarsScope({
+    super.key,
+    required BarsHidden hidden,
+    required super.child,
+  }) : super(notifier: hidden);
+
+  /// Null outside the home screen, e.g. in a test of the page alone
+  static ValueListenable<bool>? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<BarsScope>()?.notifier;
 }
 
 Duration _duration(BuildContext context) =>

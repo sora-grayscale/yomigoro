@@ -452,9 +452,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 floatingActionButton: _buildFAB(context, themeState, list),
                 body: NotificationListener<ScrollNotification>(
                   onNotification: _barsHidden.onScroll,
-                  child: _buildScaffoldBody(),
+                  child: BarsScope(
+                    hidden: _barsHidden,
+                    child: _buildScaffoldBody(),
+                  ),
                 ),
-                bottomNavigationBar: HidingBottomBar(
+                bottomNavigationBar: FoldingBar(
                   hidden: _barsHidden,
                   child: HomeNavigationBar(
                     currentIndex: currentPageIndex,
