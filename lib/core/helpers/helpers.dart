@@ -100,7 +100,9 @@ DateTime? getLatestStartDate(Book book) {
       .reduce((value, element) => value!.isAfter(element!) ? value : element);
 }
 
-Future<CroppedFile?> cropImage(BuildContext context, Uint8List cover) async {
+/// [shape] keeps the part cut out in it, else it can be of any
+Future<CroppedFile?> cropImage(BuildContext context, Uint8List cover,
+    {CropAspectRatio? shape}) async {
   final colorScheme = Theme.of(context).colorScheme;
 
   //write temporary file as ImageCropper requires a file
@@ -115,6 +117,7 @@ Future<CroppedFile?> cropImage(BuildContext context, Uint8List cover) async {
     maxHeight: 1024,
     sourcePath: tmpCoverFile.path,
     compressQuality: 90,
+    aspectRatio: shape,
     uiSettings: [
       AndroidUiSettings(
         toolbarTitle: LocaleKeys.edit_cover.tr(),
@@ -125,7 +128,7 @@ Future<CroppedFile?> cropImage(BuildContext context, Uint8List cover) async {
         cropGridColor: Colors.black87,
         activeControlsWidgetColor: colorScheme.primary,
         cropFrameColor: Colors.black87,
-        lockAspectRatio: false,
+        lockAspectRatio: shape != null,
         hideBottomControls: false,
       ),
       IOSUiSettings(
@@ -134,7 +137,9 @@ Future<CroppedFile?> cropImage(BuildContext context, Uint8List cover) async {
         doneButtonTitle: LocaleKeys.save.tr(),
         rotateButtonsHidden: false,
         rotateClockwiseButtonHidden: true,
-        aspectRatioPickerButtonHidden: false,
+        aspectRatioPickerButtonHidden: shape != null,
+        aspectRatioLockEnabled: shape != null,
+        resetAspectRatioEnabled: shape == null,
         aspectRatioLockDimensionSwapEnabled: false,
       ),
     ],

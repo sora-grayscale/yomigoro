@@ -8,6 +8,7 @@ import 'package:openreads/core/helpers/backup/book_records.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/own_covers.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/book_memo.dart';
 import 'package:openreads/model/reading_log_entry.dart';
@@ -23,6 +24,9 @@ class RestorePlan {
   /// The viewing diary, null for a backup without one: the diary of the app
   /// is kept then, e.g. for a backup from before it or from Openreads
   DiaryFile? diary;
+
+  /// The pictures chosen as covers of works, by name
+  final diaryCovers = <String, Uint8List>{};
   int missingCovers = 0;
 
   static RestorePlan read(Directory directory) {
@@ -41,6 +45,10 @@ class RestorePlan {
         final cover = file('$id.jpg');
         return cover.existsSync() ? cover.readAsBytesSync() : null;
       },
+      readDiaryCover: (name) {
+        final cover = file('${OwnCovers.folder}/$name.jpg');
+        return cover.existsSync() ? cover.readAsBytesSync() : null;
+      },
     );
   }
 
@@ -51,6 +59,7 @@ class RestorePlan {
     required String? bookMemos,
     String? diary,
     required Uint8List? Function(int id) readCover,
+    Uint8List? Function(String name)? readDiaryCover,
   }) {
     final plan = RestorePlan._();
     final ids = <int>{};
@@ -105,6 +114,19 @@ class RestorePlan {
     }
     // a broken diary stops the restore, like a broken file of notes
     if (diary != null) plan.diary = DiaryFile.parse(diary);
+    if (readDiaryCover != null) {
+      for (final work in plan.diary?.works ?? const <DiaryRow>[]) {
+        final name = diaryOwnCover(work);
+        if (name.isEmpty) continue;
+        // without its picture a work has the cover it would have had
+        final bytes = readDiaryCover(name);
+        if (bytes == null || bytes.isEmpty) {
+          plan.missingCovers++;
+        } else {
+          plan.diaryCovers[name] = bytes;
+        }
+      }
+    }
     // a backup of only a diary is fine, of nothing isn't
     if (ids.isEmpty && (plan.diary?.works.isEmpty ?? true)) {
       throw const FormatException('Empty backup');

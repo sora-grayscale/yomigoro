@@ -53,6 +53,16 @@ bool diaryEpisodic(DiaryRow work) {
   return kind == diaryDrama || kind == diaryAnime;
 }
 
+final _coverName = RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$');
+
+/// The name of the picture the user chose as the cover of a work, '' if
+/// there is none. A name of another form is taken for none: it would be a
+/// path to a file that isn't a cover.
+String diaryOwnCover(DiaryRow work) {
+  final name = work['cover'];
+  return name is String && _coverName.hasMatch(name) ? name : '';
+}
+
 /// Entry types this version knows. Other types are kept, and are neither
 /// viewings nor notes.
 const diaryViewing = 'viewing';

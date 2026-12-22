@@ -18,6 +18,7 @@ import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/core/helpers/backup/book_records.dart';
 import 'package:openreads/core/helpers/backup/restore_plan.dart';
+import 'package:openreads/logic/diary/own_covers.dart';
 import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
 import 'package:share_plus/share_plus.dart';
@@ -157,6 +158,14 @@ class BackupExport {
         covers[coverFile.path.split('/').last] = await coverFile.readAsBytes();
       }
 
+      // the covers chosen for works; one whose file is gone is left out
+      for (final work in diary.works) {
+        final file = OwnCovers.of(work);
+        if (file == null) continue;
+        covers['${OwnCovers.folder}/${file.path.split('/').last}'] =
+            await file.readAsBytes();
+      }
+
       // compressing hundreds of covers takes a while, not on the UI thread
       final encodedArchive = await compute(
         _encodeBackup,
@@ -235,9 +244,8 @@ class _BackupContents {
 }
 
 // a backup of version 5: books.backup, challenges.backup,
-// reading_log.backup, book_memos.backup, diary.backup, <id>.jpg covers and
-// info.txt in
-// a zip
+// reading_log.backup, book_memos.backup, diary.backup, <id>.jpg covers,
+// diary_covers/<name>.jpg covers chosen for works and info.txt in a zip
 List<int> _encodeBackup(_BackupContents contents) {
   final plan = RestorePlan.parse(
     records: contents.books,

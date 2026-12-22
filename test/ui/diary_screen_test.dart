@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -8,7 +10,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openreads/database/ja_columns.dart';
 import 'package:openreads/logic/diary/diary.dart';
+import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
 import 'package:openreads/logic/diary/diary_covers.dart';
+import 'package:openreads/logic/diary/own_covers.dart';
+import 'package:openreads/ui/diary_screen/diary_cover_choice.dart';
 import 'package:openreads/logic/diary/diary_lookup.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_store.dart';
@@ -655,6 +661,73 @@ void main() {
       expect(diary.entries.single['text'], 'トイレの光がきれいだった');
       expect(diary.entries.single['date'], Diary.today());
       expect(find.textContaining('トイレの光'), findsOneWidget);
+    });
+
+    testWidgets('a cover of one\'s own is chosen, undone and taken away',
+        (tester) async {
+      await open(tester);
+      final folder = Directory.systemTemp.createTempSync('own-cover-ui');
+      OwnCovers.directory = folder;
+      final pick = pickCoverPicture;
+      addTearDown(() {
+        OwnCovers.directory = null;
+        pickCoverPicture = pick;
+        folder.deleteSync(recursive: true);
+      });
+      final picture = img.encodeJpg(img.Image(width: 20, height: 30));
+      final asked = <ImageSource>[];
+      pickCoverPicture = (_, source) async {
+        asked.add(source);
+        return picture;
+      };
+      final id = Diary.newId(), now = Diary.now();
+      unawaited(Diary.save(work: {
+        'id': id,
+        'kind': 'movie',
+        'title': 'ぼくの映画',
+        'created': now,
+        'updated': now,
+      }));
+      await settle(tester, () => Diary.current.value.works.isNotEmpty);
+      await pumpAt(tester, WorkScreen(workId: id),
+          width: 360, scale: 1.0, messenger: snackbarKey);
+      Object? cover() => Diary.work(id)?['cover'];
+
+      // without a cover, a tap asks for one at once
+      await tester.tap(find.byTooltip('表紙を表示・変更'));
+      await tester.pumpAndSettle();
+      expect(find.text('この表紙を外す'), findsNothing);
+      await tester.tap(find.text('写真から選ぶ'));
+      await settle(tester, () => cover() != null);
+      final chosen = cover();
+      expect(asked, [ImageSource.gallery]);
+      expect(File('${folder.path}/$chosen.jpg').existsSync(), isTrue);
+      expect(find.byIcon(Icons.add_a_photo_outlined), findsNothing);
+      expect(find.text('表紙を変えました'), findsOneWidget);
+
+      // with one, it's opened large, and changed from there
+      await tester.tap(find.byTooltip('表紙を表示・変更'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('提供元'), findsNothing);
+      await tester.tap(find.text('表紙を変える'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('この表紙を外す'));
+      await settle(tester, () => cover() == null);
+      expect(find.byIcon(Icons.add_a_photo_outlined), findsOneWidget);
+
+      await tester.tap(find.text('元に戻す'));
+      await settle(tester, () => cover() == chosen);
+
+      // a file that isn't a picture leaves it as it was
+      pickCoverPicture = (_, __) async => Uint8List.fromList([1, 2, 3]);
+      await tester.tap(find.byType(PopupMenuButton<void>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('表紙を変える'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('写真を撮る'));
+      await settle(tester,
+          () => find.textContaining('表紙にできませんでした').evaluate().isNotEmpty);
+      expect(cover(), chosen);
     });
 
     group('going on with a series', () {

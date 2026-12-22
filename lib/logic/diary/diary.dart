@@ -44,6 +44,11 @@ class Diary {
 
   static bool get isLoaded => _loaded.isCompleted;
 
+  @visibleForTesting
+  static void markLoaded() {
+    if (!_loaded.isCompleted) _loaded.complete();
+  }
+
   static final _random = Random.secure();
 
   /// A random UUID (version 4)

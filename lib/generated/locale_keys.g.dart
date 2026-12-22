@@ -792,6 +792,14 @@ abstract class LocaleKeys {
   static const share_now_done = 'share_now_done';
   static const share_now_failed = 'share_now_failed';
   static const share_due = 'share_due';
+  static const diary_cover_change = 'diary_cover_change';
+  static const diary_cover_camera = 'diary_cover_camera';
+  static const diary_cover_photos = 'diary_cover_photos';
+  static const diary_cover_remove = 'diary_cover_remove';
+  static const diary_cover_remove_note = 'diary_cover_remove_note';
+  static const diary_cover_changed = 'diary_cover_changed';
+  static const diary_cover_removed = 'diary_cover_removed';
+  static const diary_cover_failed = 'diary_cover_failed';
   static const diary_wikidata_none = 'diary_wikidata_none';
   static const diary_wikidata_none_kana = 'diary_wikidata_none_kana';
   static const diary_wikidata_no_more = 'diary_wikidata_no_more';

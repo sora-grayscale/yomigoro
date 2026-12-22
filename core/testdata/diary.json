@@ -5962,5 +5962,62 @@
       },
       "expect": true
     }
+  ],
+  "own_covers": [
+    {
+      "name": "none",
+      "work": {
+        "title": "x"
+      },
+      "cover": ""
+    },
+    {
+      "name": "a picture",
+      "work": {
+        "title": "x",
+        "cover": "0b8f3c52-6a1d-4e57-9c3b-2f4d5e6a7b8c"
+      },
+      "cover": "0b8f3c52-6a1d-4e57-9c3b-2f4d5e6a7b8c"
+    },
+    {
+      "name": "a path",
+      "work": {
+        "title": "x",
+        "cover": "../1"
+      },
+      "cover": ""
+    },
+    {
+      "name": "a name in a path",
+      "work": {
+        "title": "x",
+        "cover": "../0b8f3c52-6a1d-4e57-9c3b-2f4d5e6a7b8c"
+      },
+      "cover": ""
+    },
+    {
+      "name": "a line after it",
+      "work": {
+        "title": "x",
+        "cover": "0b8f3c52-6a1d-4e57-9c3b-2f4d5e6a7b8c\n"
+      },
+      "cover": ""
+    },
+    {
+      "name": "capitals",
+      "work": {
+        "title": "x",
+        "cover": "0B8F3C52-6A1D-4E57-9C3B-2F4D5E6A7B8C"
+      },
+      "cover": ""
+    },
+    {
+      "name": "not text",
+      "work": {
+        "title": "x",
+        "cover": 1
+      },
+      "cover": ""
+    }
   ]
 }
