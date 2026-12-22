@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -52,6 +53,14 @@ class BooksGrid extends StatefulWidget {
 
   // e.g. the number of books when a series is shown as one book
   final int? filteredBooksCount;
+
+  /// Books across: no more than two with large text and titles under the
+  /// covers, or only a character or two of them would be seen
+  static int across(BuildContext context, int size,
+          {required bool titlesUnder}) =>
+      titlesUnder && MediaQuery.textScalerOf(context).scale(1) > 1.5
+          ? min(size, 2)
+          : size;
 
   @override
   State<BooksGrid> createState() => _BooksGridState();
@@ -135,11 +144,13 @@ class _BooksGridState extends State<BooksGrid>
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 90),
       sliver: SliverLayoutBuilder(builder: (context, box) {
-        final width =
-            (box.crossAxisExtent - 4 * (widget.gridSize - 1)) / widget.gridSize;
+        final across = BooksGrid.across(context, widget.gridSize,
+            titlesUnder: widget.gridType == DisplayType.detailedGrid &&
+                !widget.titleOverCover);
+        final width = (box.crossAxisExtent - 4 * (across - 1)) / across;
         return SliverGrid.builder(
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: widget.gridSize,
+            crossAxisCount: across,
             mainAxisExtent: widget.gridType == DisplayType.detailedGrid
                 ? BookCardGridDetailed.extent(context, width,
                     titleOverCover: widget.titleOverCover)
@@ -278,6 +289,9 @@ class _BooksGridState extends State<BooksGrid>
                     group != null
                         ? '${group.books.length}'
                         : '${(progress! * 100).round()}%',
+                    // no larger than the room made for it over the title
+                    textScaler: MediaQuery.textScalerOf(context)
+                        .clamp(maxScaleFactor: 1.3),
                     style: TextStyle(
                       fontSize: 13,
                       color: colorScheme.onPrimary,
@@ -322,16 +336,23 @@ class _BooksGridState extends State<BooksGrid>
       builder: (context, state) {
         final book = widget.books[index];
         // the pin, the format, the progress or the number of volumes
+        final format = state.bookFormatOnList &&
+            (book.bookFormat == BookFormat.ebook ||
+                book.bookFormat == BookFormat.audiobook);
         final marked = book.pinned ||
+            format ||
             widget.seriesGroups?[book.id] != null ||
             (book.status == BookStatus.inProgress &&
-                readingProgress(book) != null) ||
-            (state.bookFormatOnList &&
-                (book.bookFormat == BookFormat.ebook ||
-                    book.bookFormat == BookFormat.audiobook));
+                readingProgress(book) != null);
+        // the format is under the pin
+        final marks = book.pinned && format
+            ? 2
+            : marked
+                ? 1
+                : 0;
         if (state.type == DisplayType.detailedGrid) {
           return BookCardGridDetailed(
-            marked: marked,
+            marks: marks,
             book: widget.books[index],
             heroTag: heroTag,
             addBottomPadding: (widget.books.length == index + 1),
@@ -344,7 +365,7 @@ class _BooksGridState extends State<BooksGrid>
           );
         } else {
           return BookCardGrid(
-            marked: marked,
+            marks: marks,
             book: widget.books[index],
             heroTag: heroTag,
             addBottomPadding: (widget.books.length == index + 1),
