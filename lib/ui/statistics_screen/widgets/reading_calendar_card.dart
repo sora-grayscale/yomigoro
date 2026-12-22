@@ -51,19 +51,15 @@ class _ReadingCalendarCardState extends State<ReadingCalendarCard> {
 
         return StatSection(
           title: LocaleKeys.reading_calendar.tr(),
-          trailing: longest == 0
-              ? null
-              : Expanded(
-                  child: Text(
-                    '${LocaleKeys.reading_streak.tr(args: ['$streak'])} · '
-                    '${LocaleKeys.longest_streak.tr(args: ['$longest'])}',
-                    style: style.meta,
-                    textAlign: TextAlign.end,
-                  ),
-                ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (longest > 0)
+                Text(
+                  '${LocaleKeys.reading_streak.tr(args: ['$streak'])} · '
+                  '${LocaleKeys.longest_streak.tr(args: ['$longest'])}',
+                  style: style.meta,
+                ),
               Row(
                 children: [
                   IconButton(

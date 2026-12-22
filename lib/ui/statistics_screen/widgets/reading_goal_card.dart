@@ -149,18 +149,21 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
       return _buildCompactButton();
     }
 
+    // AnimatedSize throws when its duration is zero
+    final content = context.reduceMotion
+        ? _buildContent()
+        : AnimatedSize(
+            duration: AppMotion.medium,
+            curve: AppMotion.standard,
+            alignment: Alignment.topCenter,
+            child: _buildContent(),
+          );
+    // a goal is changed with its button
+    if (_isEditing || _hasGoal) return content;
     return InkWell(
-      onTap: _isEditing ? null : _startEditing,
+      onTap: _startEditing,
       borderRadius: BorderRadius.circular(12),
-      // AnimatedSize throws when its duration is zero
-      child: context.reduceMotion
-          ? _buildContent()
-          : AnimatedSize(
-              duration: AppMotion.medium,
-              curve: AppMotion.standard,
-              alignment: Alignment.topCenter,
-              child: _buildContent(),
-            ),
+      child: content,
     );
   }
 
@@ -205,15 +208,10 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
   }
 
   Widget _buildCompactButton() {
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: TextButton.icon(
-        onPressed: _startEditing,
-        icon: const Icon(Icons.flag_outlined, size: 18),
-        label: Text(
-          '${LocaleKeys.reading_goal.tr()} ${widget.year}',
-        ),
-      ),
+    return TextButton.icon(
+      onPressed: _startEditing,
+      icon: const Icon(Icons.flag_outlined, size: 18),
+      label: Text('${LocaleKeys.reading_goal.tr()} ${widget.year}'),
     );
   }
 

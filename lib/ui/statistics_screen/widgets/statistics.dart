@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -150,13 +151,13 @@ class Statistics extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _buildFigures(state, year),
             _buildReadingGoal(context, state, year),
             if (year == null) const ReadingCalendarCard(),
-            _buildFigures(state, year),
             _buildRecords(state, year),
             _buildFinishedBooksByMonth(context, state, year),
             _buildFinishedPagesByMonth(context, state, year),
-            if (year == null) _buildShelf(context),
+            if (year == null) ..._buildShelf(context),
             ..._buildTopCounts(context, state, year),
           ],
         ),
@@ -335,7 +336,7 @@ class Statistics extends StatelessWidget {
 
   // the books by what is done with them, and those to read and read as
   // piles
-  Widget _buildShelf(BuildContext context) {
+  List<Widget> _buildShelf(BuildContext context) {
     // wanted books aren't owned yet
     final toRead =
         state.forLaterBooks.where((e) => !hasTag(e, wantTag)).toList();
@@ -354,38 +355,41 @@ class Statistics extends StatelessWidget {
             ? LocaleKeys.pile_months.tr(args: ['${(days / 30).round()}'])
             : LocaleKeys.pile_years.tr(args: ['${(days / 365).round()}']);
 
-    return StatSection(
-      title: LocaleKeys.all_books_by_status.tr(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          StatFigures(
-            [
-              // not the books read again, they're counted as in progress
+    return [
+      StatSection(
+        title: LocaleKeys.all_books_by_status.tr(),
+        child: StatFigures(
+          [
+            // not the books read again, they're counted as in progress
+            StatFigure(
+              LocaleKeys.books_finished.tr(),
+              _number(state.finishedBooks
+                  .where((e) => e.status == BookStatus.read)
+                  .length),
+            ),
+            StatFigure(
+              LocaleKeys.books_in_progress.tr(),
+              _number(state.inProgressBooks.length),
+            ),
+            StatFigure(
+              LocaleKeys.books_for_later.tr(),
+              _number(toRead.length),
+            ),
+            if (state.unfinishedBooks.isNotEmpty)
               StatFigure(
-                LocaleKeys.books_finished.tr(),
-                _number(state.finishedBooks
-                    .where((e) => e.status == BookStatus.read)
-                    .length),
+                LocaleKeys.books_unfinished.tr(),
+                _number(state.unfinishedBooks.length),
               ),
-              StatFigure(
-                LocaleKeys.books_in_progress.tr(),
-                _number(state.inProgressBooks.length),
-              ),
-              StatFigure(
-                LocaleKeys.books_for_later.tr(),
-                _number(toRead.length),
-              ),
-              if (state.unfinishedBooks.isNotEmpty)
-                StatFigure(
-                  LocaleKeys.books_unfinished.tr(),
-                  _number(state.unfinishedBooks.length),
-                ),
-            ],
-            most: 4,
-          ),
-          if (toRead.isNotEmpty || state.finishedBooks.isNotEmpty) ...[
-            const SizedBox(height: 20),
+          ],
+          most: 4,
+        ),
+      ),
+      // with the books read again, which are counted as in progress above
+      StatSection(
+        title: LocaleKeys.book_piles.tr(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Row(
               children: [
                 Expanded(
@@ -417,9 +421,9 @@ class Statistics extends StatelessWidget {
               ),
             ],
           ],
-        ],
+        ),
       ),
-    );
+    ];
   }
 
   // a bar as high as the pile, next to the other pile
@@ -480,6 +484,7 @@ class Statistics extends StatelessWidget {
       context,
       year,
       LocaleKeys.finished_books_by_month.tr(),
+      beside: state.finishedPagesByMonthAllTypes,
       paperbacks: state.finishedBooksByMonthPaperbackBooks,
       hardcovers: state.finishedBooksByMonthHardcoverBooks,
       ebooks: state.finishedBooksByMonthEbooks,
@@ -497,6 +502,7 @@ class Statistics extends StatelessWidget {
       context,
       year,
       LocaleKeys.finished_pages_by_month.tr(),
+      beside: state.finishedBooksByMonthAllTypes,
       paperbacks: state.finishedPagesByMonthPaperbackBooks,
       hardcovers: state.finishedPagesByMonthHardcoverBooks,
       ebooks: state.finishedPagesByMonthEbooks,
@@ -509,6 +515,7 @@ class Statistics extends StatelessWidget {
     BuildContext context,
     int? year,
     String title, {
+    required List<BookReadStat> beside,
     required List<BookReadStat> paperbacks,
     required List<BookReadStat> hardcovers,
     required List<BookReadStat> ebooks,
@@ -531,6 +538,7 @@ class Statistics extends StatelessWidget {
         ebooks: electronic,
         audiobooks: audio,
         valueText: valueText,
+        beside: _months(beside, year).reduce(max),
         onMonthTap: (month) => _openMonth(context, year, month),
       ),
     );
@@ -563,7 +571,11 @@ class Statistics extends StatelessWidget {
         if (rating != null)
           StatFigure(LocaleKeys.average_rating.tr(), '★$rating'),
         if (averagePages != null)
-          StatFigure(LocaleKeys.average_pages.tr(), averagePages),
+          StatFigure(
+            LocaleKeys.average_pages.tr(),
+            averagePages,
+            unit: LocaleKeys.pages_lowercase.tr(),
+          ),
         if (time != null)
           StatFigure(LocaleKeys.average_reading_time.tr(), time),
       ]),
@@ -585,12 +597,16 @@ class Statistics extends StatelessWidget {
       final book = stat?.book;
       if (stat == null || book == null) return;
       final number = pages ? int.tryParse(stat.value) : null;
-      records.add(BookRecord(
+      // a book is there once, with all it is the most of
+      var record = records.cast<BookRecord?>().firstWhere(
+          (e) => e!.book.id != null && e.book.id == book.id,
+          orElse: () => null);
+      if (record == null) records.add(record = BookRecord(book));
+      record.marks.add(MapEntry(
         label,
         number == null
             ? stat.value
             : LocaleKeys.pages_short.tr(args: [_number(number)]),
-        book,
       ));
     }
 

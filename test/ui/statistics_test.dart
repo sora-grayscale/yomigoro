@@ -154,6 +154,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a book that is the most twice is there once', (tester) async {
+    final state = await _load(tester, _books);
+    await _pump(tester, state);
+    final records =
+        tester.widget<BookRecords>(find.byType(BookRecords)).records;
+    expect(records.map((e) => e.book.title),
+        ['世界の終りとハードボイルド・ワンダーランド', '雪国', '百年の孤独']);
+    expect(records[1].marks.map((e) => e.key), ['最も短い本', '最も速く読んだ本']);
+  });
+
   Future<void> pumpChart(
     WidgetTester tester, {
     required List<int> paper,
@@ -191,7 +201,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('the formats are named only when there are two', (tester) async {
+  testWidgets('the formats are named unless all are paper', (tester) async {
     final paper = [3, ...List.filled(11, 0)];
     await pumpChart(tester, paper: paper);
     expect(find.textContaining('紙の本'), findsNothing);
@@ -200,6 +210,9 @@ void main() {
     expect(find.textContaining('紙の本 3冊'), findsOneWidget);
     expect(find.textContaining('電子書籍 2冊'), findsOneWidget);
     expect(find.textContaining('オーディオブック'), findsNothing);
+    await pumpChart(tester,
+        paper: List.filled(12, 0), ebooks: [0, 2, ...List.filled(10, 0)]);
+    expect(find.textContaining('電子書籍 2冊'), findsOneWidget);
   });
 
   test('the lines of a chart are at round, whole numbers', () {

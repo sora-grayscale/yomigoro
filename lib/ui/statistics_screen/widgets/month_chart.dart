@@ -18,6 +18,9 @@ int chartStep(int most) {
   }
 }
 
+/// The highest line of a chart up to [most]
+int chartTop(int most) => (most / chartStep(most)).ceil() * chartStep(most);
+
 /// The books or pages finished in each month, by the format of the books.
 /// A month with any opens the books of it.
 class MonthChart extends StatelessWidget {
@@ -27,6 +30,7 @@ class MonthChart extends StatelessWidget {
     required this.ebooks,
     required this.audiobooks,
     required this.valueText,
+    this.beside = 1,
     this.onMonthTap,
   });
 
@@ -37,6 +41,10 @@ class MonthChart extends StatelessWidget {
 
   /// A value with its unit: 12冊
   final String Function(String number) valueText;
+
+  /// The most of another chart above or under this one, for the months of
+  /// both to be in line
+  final int beside;
 
   /// With the month, 1 to 12
   final ValueChanged<int>? onMonthTap;
@@ -73,8 +81,8 @@ class MonthChart extends StatelessWidget {
     if (most == 0) return const SizedBox.shrink();
 
     final step = chartStep(most);
-    final lines = (most / step).ceil();
-    final top = lines * step;
+    final top = chartTop(most);
+    final lines = top ~/ step;
     final scaler = MediaQuery.textScalerOf(context);
     Size sizeOf(String text, TextStyle? style) {
       final painter = TextPainter(
@@ -90,7 +98,9 @@ class MonthChart extends StatelessWidget {
 
     final labelStyle = style.meta;
     final valueStyle = style.caption;
-    final axis = sizeOf(numbers.format(top), labelStyle);
+    final axis = [top, chartTop(max(1, beside))]
+        .map((e) => sizeOf(numbers.format(e), labelStyle))
+        .reduce((a, b) => a.width > b.width ? a : b);
     // room over the highest line for the number of the highest month
     final head = sizeOf(numbers.format(most), valueStyle).height + 4;
     final highest = totals.indexOf(most);
@@ -198,10 +208,17 @@ class MonthChart extends StatelessWidget {
                   if (i % every == 0)
                     Positioned(
                       // as wide as the months it stands for, centred
-                      left: slot * i + slot / 2 - widest / 2,
+                      left: max(0, slot * i + slot / 2 - widest / 2),
                       width: widest,
                       bottom: 0,
-                      child: IgnorePointer(
+                      // wider than the month itself: a tap on the name is
+                      // for it, not for the one beside it
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        excludeFromSemantics: true,
+                        onTap: totals[i] == 0 || onMonthTap == null
+                            ? () {}
+                            : () => onMonthTap!(i + 1),
                         child: ExcludeSemantics(
                           child: Text(
                             months[i],
@@ -237,8 +254,8 @@ class MonthChart extends StatelessWidget {
             ),
           );
         }),
-        // the colours need names only when there are two or more
-        if (sums.where((e) => e > 0).length > 1) ...[
+        // only paper books need no name
+        if (sums[1] > 0 || sums[2] > 0) ...[
           const SizedBox(height: 10),
           Wrap(
             spacing: 16,

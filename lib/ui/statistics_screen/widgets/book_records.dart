@@ -9,11 +9,12 @@ import 'package:openreads/ui/diary_screen/diary_style.dart';
 
 /// A book that stands out: the longest, read in the fewest days
 class BookRecord {
-  const BookRecord(this.label, this.value, this.book);
+  BookRecord(this.book);
 
-  final String label;
-  final String value;
   final Book book;
+
+  /// What it is the most of, with how much: 最も長い本, 1,248ページ
+  final marks = <MapEntry<String, String>>[];
 }
 
 /// The covers of the books that stand out, side by side
@@ -48,7 +49,7 @@ class BookRecords extends StatelessWidget {
       final columns = constraints.maxWidth >= needed * 4 + gap * 3 ? 4 : 2;
       final width = ((constraints.maxWidth - gap * (columns - 1)) / columns)
           .floorToDouble()
-          .clamp(0.0, 132.0);
+          .clamp(0.0, columns == 4 ? 132.0 : 180.0);
 
       Widget record(int i) {
         final record = records[i];
@@ -61,8 +62,10 @@ class BookRecords extends StatelessWidget {
           child: Semantics(
             container: true,
             button: open != null,
-            label: '${record.label}、${BookCover.label(record.book)}、'
-                '${record.value}',
+            label: [
+              BookCover.label(record.book),
+              for (final mark in record.marks) ...[mark.key, mark.value],
+            ].where((e) => e.isNotEmpty).join('、'),
             onTap: open,
             excludeSemantics: true,
             child: InkWell(
@@ -76,9 +79,22 @@ class BookRecords extends StatelessWidget {
                     child: BookCover(book: record.book, heroTag: tag),
                   ),
                   const SizedBox(height: 6),
-                  if (record.value.isNotEmpty)
-                    Text(record.value, style: style.caption),
-                  Text(record.label, style: style.meta),
+                  Text(
+                    record.book.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style.caption,
+                  ),
+                  for (final mark in record.marks) ...[
+                    const SizedBox(height: 4),
+                    Text(mark.key, style: style.meta),
+                    if (mark.value.isNotEmpty)
+                      Text(
+                        mark.value,
+                        style:
+                            style.meta?.copyWith(color: style.colors.onSurface),
+                      ),
+                  ],
                 ],
               ),
             ),
