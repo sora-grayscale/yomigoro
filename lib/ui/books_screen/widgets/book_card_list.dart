@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:diacritic/diacritic.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +19,7 @@ import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/ui/book_screen/widgets/page_dialog.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
 import 'package:openreads/ui/similiar_books_screen/similiar_books_screen.dart';
 
 class BookCardList extends StatelessWidget {
@@ -328,23 +328,27 @@ class BookCardList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final coverFile = book.getCoverFile();
-
     return Padding(
       padding: EdgeInsets.fromLTRB(5, 0, 5, addBottomPadding ? 90 : 5),
       child: Card.filled(
-        color: cardColor,
+        color: cardColor ?? Colors.transparent,
         child: InkWell(
           onTap: onPressed,
           onLongPress: onLongPressed,
           borderRadius: BorderRadius.circular(12),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildCover(coverFile),
-                SizedBox(width: (coverFile != null) ? 15 : 0),
+                SizedBox(
+                  width: 85,
+                  height: 85 * 1.5,
+                  child: ExcludeSemantics(
+                    child: BookCover(book: book, heroTag: heroTag),
+                  ),
+                ),
+                const SizedBox(width: 15),
                 _buildDetails(context),
               ],
             ),
@@ -430,15 +434,20 @@ class BookCardList extends StatelessWidget {
               : const SizedBox(),
           if (showProgress) _buildProgress(context),
           const SizedBox(height: 5),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              book.status == BookStatus.read
-                  ? _buildRating(context)
-                  : const SizedBox(),
-              _buildSortAttribute(),
-            ],
+          // under each other where large text has no room
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                book.status == BookStatus.read
+                    ? _buildRating(context)
+                    : const SizedBox(),
+                _buildSortAttribute(),
+              ],
+            ),
           ),
           _buildTags(context),
         ],
@@ -460,48 +469,6 @@ class BookCardList extends StatelessWidget {
         color: Theme.of(context).colorScheme.primary,
       );
     });
-  }
-
-  SizedBox _buildCover(File? coverFile) {
-    const coverWidth = 85.0;
-    const coverHeight = coverWidth * 1.5;
-
-    return SizedBox(
-      width: (coverFile != null) ? coverWidth : 0,
-      height: coverFile == null ? 0 : coverHeight,
-      child: (coverFile != null)
-          ? Hero(
-              tag: heroTag,
-              transitionOnUserGestures: true,
-              flightShuttleBuilder: buildCoverHeroFlight,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: Image.file(
-                  coverFile,
-                  width: coverWidth,
-                  height: coverHeight,
-                  fit: BoxFit.cover,
-                  frameBuilder: (
-                    BuildContext context,
-                    Widget child,
-                    int? frame,
-                    bool wasSynchronouslyLoaded,
-                  ) {
-                    if (wasSynchronouslyLoaded) {
-                      return child;
-                    }
-                    return AnimatedOpacity(
-                      opacity: frame == null ? 0 : 1,
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeOut,
-                      child: child,
-                    );
-                  },
-                ),
-              ),
-            )
-          : const SizedBox(),
-    );
   }
 
   Widget _buildRating(BuildContext context) {

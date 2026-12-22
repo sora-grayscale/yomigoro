@@ -119,15 +119,17 @@ class DisplayPreview extends StatelessWidget {
   /// Fit a whole row, even with two large covers. Keep the controls in
   /// place while dragging the column count slider.
   Widget _gridPreview(BuildContext context, Widget preview) {
-    final below =
-        state.type == DisplayType.detailedGrid && !state.showTitleOverCover;
     final header = state.showNumberOfBooks
         ? 22 + MediaQuery.textScalerOf(context).scale(13) * 1.5
         : 28.0;
     return LayoutBuilder(builder: (context, box) {
       final width = box.maxWidth;
       final cell = (width - 16 - 4 * (state.gridSize - 1)) / state.gridSize;
-      final height = header + cell * (below ? 1.7 : 1.5);
+      final height = header +
+          (state.type == DisplayType.detailedGrid
+              ? BookCardGridDetailed.extent(context, cell,
+                  titleOverCover: state.showTitleOverCover)
+              : cell * 1.5);
       return FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.topCenter,

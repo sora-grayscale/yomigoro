@@ -10,6 +10,7 @@ import 'package:openreads/logic/cubit/selected_books_cubit.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
 import 'package:openreads/ui/book_screen/book_screen.dart';
 import 'package:openreads/ui/book_screen/widgets/page_dialog.dart';
 
@@ -81,10 +82,6 @@ class CurrentReadCard extends StatelessWidget {
         : total == null
             ? LocaleKeys.page_at.tr(args: ['$current'])
             : LocaleKeys.page_of.tr(args: ['$current', '$total']);
-    final file = book.getCoverFile();
-    final fallback = ColoredBox(
-        color: colors.onPrimary.withValues(alpha: .12),
-        child: Icon(Icons.auto_stories_rounded, color: colors.onPrimary));
     Future<void> edit() async {
       final page = await askPage(context,
           title: LocaleKeys.page_now.tr(), current: current, total: total);
@@ -103,7 +100,7 @@ class CurrentReadCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
       child: Material(
         color: colors.primary,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onOpen,
@@ -113,15 +110,7 @@ class CurrentReadCard extends StatelessWidget {
               SizedBox(
                   width: 48,
                   height: 72,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: file == null
-                        ? fallback
-                        : Image.file(file,
-                            fit: BoxFit.cover,
-                            cacheWidth: 160,
-                            errorBuilder: (_, __, ___) => fallback),
-                  )),
+                  child: ExcludeSemantics(child: BookCover(book: book))),
               const SizedBox(width: 12),
               Expanded(
                   child: Column(

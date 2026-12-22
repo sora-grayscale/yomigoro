@@ -3,9 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
+import 'package:openreads/logic/cubit/selected_books_cubit.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading.dart';
 import 'package:openreads/ui/books_screen/widgets/widgets.dart';
+import 'package:openreads/ui/diary_screen/diary_cover.dart';
 
 import 'harness.dart';
 
@@ -87,6 +89,40 @@ void main() {
       );
     });
   }
+
+  forEachSize('a book without a picture has a whole cover in the grid',
+      (tester, width, scale) async {
+    await pumpAt(
+      tester,
+      BlocProvider(
+        create: (_) => SelectedBooksCubit(),
+        child: Builder(builder: (context) {
+          context.read<DisplayCubit>().setDisplayType(DisplayType.detailedGrid);
+          context.read<DisplayCubit>().setShowTitleOverCover(false);
+          return BooksGrid(
+            books: [_book(author: '著者')],
+            listNumber: 0,
+            allBooksCount: 1,
+            gridType: DisplayType.detailedGrid,
+            gridSize: 3,
+            titleOverCover: false,
+          );
+        }),
+      ),
+      width: width,
+      scale: scale,
+    );
+    final size = tester.getSize(find.byType(TitleCover));
+    expect(size.height / size.width, closeTo(1.5, 0.02));
+  });
+
+  testWidgets('a cover alone says its title and author', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpAt(tester, cards['grid']!(_book(author: '著者 名前')),
+        width: 360, scale: 1.0);
+    expect(find.bySemanticsLabel(RegExp('^とても長い題名.*著者 名前\$')), findsOneWidget);
+    handle.dispose();
+  });
 
   for (final theme in themes.entries) {
     testWidgets('list card in the ${theme.key} theme', (tester) async {

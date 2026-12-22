@@ -1,16 +1,14 @@
-import 'dart:io';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
-import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/rating_type_bloc/rating_type_bloc.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
 
 class BookCardListCompact extends StatelessWidget {
   const BookCardListCompact({
@@ -34,15 +32,13 @@ class BookCardListCompact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final coverFile = book.getCoverFile();
-
     return Padding(
       padding: EdgeInsets.fromLTRB(5, 0, 5, addBottomPadding ? 90 : 5),
       child: Card.filled(
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
         ),
-        color: cardColor,
+        color: cardColor ?? Colors.transparent,
         child: InkWell(
           onTap: onPressed,
           onLongPress: onLongPressed,
@@ -52,8 +48,14 @@ class BookCardListCompact extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildCover(coverFile),
-                SizedBox(width: (coverFile != null) ? 15 : 0),
+                SizedBox(
+                  width: 60,
+                  height: 60 * 1.5,
+                  child: ExcludeSemantics(
+                    child: BookCover(book: book, heroTag: heroTag),
+                  ),
+                ),
+                const SizedBox(width: 15),
                 _buildDetails(context),
               ],
             ),
@@ -193,48 +195,6 @@ class BookCardListCompact extends StatelessWidget {
         color: Theme.of(context).colorScheme.primary,
       );
     });
-  }
-
-  SizedBox _buildCover(File? coverFile) {
-    const coverWidth = 60.0;
-    const coverHeight = coverWidth * 1.5;
-
-    return SizedBox(
-      width: (coverFile != null) ? coverWidth : 0,
-      height: coverFile == null ? 0 : coverHeight,
-      child: (coverFile != null)
-          ? Hero(
-              tag: heroTag,
-              transitionOnUserGestures: true,
-              flightShuttleBuilder: buildCoverHeroFlight,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: Image.file(
-                  coverFile,
-                  width: coverWidth,
-                  height: coverHeight,
-                  fit: BoxFit.cover,
-                  frameBuilder: (
-                    BuildContext context,
-                    Widget child,
-                    int? frame,
-                    bool wasSynchronouslyLoaded,
-                  ) {
-                    if (wasSynchronouslyLoaded) {
-                      return child;
-                    }
-                    return AnimatedOpacity(
-                      opacity: frame == null ? 0 : 1,
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeOut,
-                      child: child,
-                    );
-                  },
-                ),
-              ),
-            )
-          : const SizedBox(),
-    );
   }
 
   Widget _buildRating(BuildContext context) {

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
 import 'package:openreads/ui/books_screen/widgets/grid_book_label.dart';
-import 'package:openreads/ui/books_screen/widgets/grid_cover.dart';
+import 'package:openreads/ui/diary_screen/diary_cover.dart';
+import 'package:openreads/ui/diary_screen/diary_style.dart';
 
 class BookCardGridDetailed extends StatelessWidget {
   const BookCardGridDetailed({
@@ -21,25 +23,33 @@ class BookCardGridDetailed extends StatelessWidget {
   final Function() onPressed;
   final Function()? onLongPressed;
 
+  /// How high a cell [width] wide is: a cover of 2 by 3, and under it the
+  /// title and author, whatever the size of the text
+  static double extent(BuildContext context, double width,
+      {required bool titleOverCover}) {
+    final cover = (width - 6) * 1.5 + 6;
+    if (titleOverCover) return cover;
+    final style = DiaryText(context);
+    double line(TextStyle? style) => (TextPainter(
+          text: TextSpan(text: 'あ', style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout())
+            .height;
+    return (cover + 4 + line(style.caption) + line(style.meta)).ceilToDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
     final overlay =
         context.select((DisplayCubit c) => c.state.showTitleOverCover);
-    final file = book.getCoverFile();
     final colors = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(8);
+    final style = DiaryText(context);
+    final radius = BorderRadius.circular(diaryCoverRadius);
     final cover = ClipRRect(
       borderRadius: radius,
       child: Stack(fit: StackFit.expand, children: [
-        if (file != null)
-          GridCover(heroTag: heroTag, file: file)
-        else
-          ColoredBox(
-              color: colors.primaryContainer.withAlpha(48),
-              child: Align(
-                  alignment: const Alignment(0, -0.45),
-                  child: Icon(Icons.auto_stories_rounded,
-                      color: colors.primary.withAlpha(110)))),
+        BookCover(book: book, heroTag: heroTag),
         if (overlay)
           Padding(
               padding: const EdgeInsets.fromLTRB(4, 28, 4, 4),
@@ -50,7 +60,7 @@ class BookCardGridDetailed extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                     decoration: BoxDecoration(
                         color: colors.surfaceContainerHigh.withAlpha(242),
-                        borderRadius: BorderRadius.circular(8)),
+                        borderRadius: radius),
                     child: GridBookLabel(book: book, compact: true),
                   ))),
       ]),
@@ -71,13 +81,11 @@ class BookCardGridDetailed extends StatelessWidget {
                     Text(book.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.bold)),
+                        style: style.caption),
                     Text(book.author,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 11, color: colors.onSurfaceVariant)),
+                        style: style.meta),
                   ],
                 )),
     );

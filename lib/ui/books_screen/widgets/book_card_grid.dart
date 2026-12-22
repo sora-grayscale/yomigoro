@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/model/book.dart';
-import 'package:openreads/ui/books_screen/widgets/grid_book_label.dart';
-import 'package:openreads/ui/books_screen/widgets/grid_cover.dart';
+import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
+import 'package:openreads/ui/diary_screen/diary_cover.dart';
 
 class BookCardGrid extends StatelessWidget {
   const BookCardGrid({
@@ -22,44 +21,21 @@ class BookCardGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final coverFile = book.getCoverFile();
-
-    return Card.filled(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-      ),
+    // nothing beside the cover says what it is
+    return Semantics(
+      container: true,
+      button: true,
+      label: [
+        book.title,
+        if (book.subtitle?.isNotEmpty == true) book.subtitle!,
+        if (book.author.isNotEmpty) book.author,
+      ].join('、'),
       child: InkWell(
         onTap: onPressed,
         onLongPress: onLongPressed,
-        borderRadius: BorderRadius.circular(8),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: coverFile != null
-              ? GridCover(
-                  heroTag: heroTag,
-                  file: coverFile,
-                )
-              : _buildCardWithoutCover(
-                  book: book,
-                  context: context,
-                ),
-        ),
+        borderRadius: BorderRadius.circular(diaryCoverRadius),
+        child: BookCover(book: book, heroTag: heroTag),
       ),
-    );
-  }
-
-  Widget _buildCardWithoutCover({
-    required Book book,
-    required BuildContext context,
-  }) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(6, 28, 6, 6),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.secondaryContainer.withAlpha(120),
-        borderRadius: BorderRadius.circular(cornerRadius),
-      ),
-      alignment: Alignment.bottomLeft,
-      child: GridBookLabel(book: book),
     );
   }
 }
