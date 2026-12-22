@@ -267,7 +267,17 @@ void main() {
         'b|one': SentCard('old', 'k', now),
       });
       expect(state.delivered('new', ['a', 'off']), isTrue);
+      // changed back to it: what was sent before does not count
+      expect(
+          state
+              .copyWith(cardChangedAt: now.add(const Duration(minutes: 1)))
+              .delivered('new', ['a']),
+          isFalse);
       // blocked relays were passed over without an error
+      expect(
+          CardSyncState(writeBlockedUntil: {'one': now})
+              .delivered('new', ['a']),
+          isFalse);
       expect(state.delivered('new', ['a', 'b']), isFalse);
     });
 

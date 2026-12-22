@@ -414,7 +414,9 @@ class CardSyncEngine {
       if (last == null || last.prekey != friendPrekey) return true;
       final since = now.difference(last.at);
       if (since >= resendAfter) return true;
-      return last.cardHash != cardHash &&
+      return (last.cardHash != cardHash ||
+              // changed back to what was sent before another
+              last.at.isBefore(card.updatedAt)) &&
           (atOnce || since >= changedCardInterval);
     }
 

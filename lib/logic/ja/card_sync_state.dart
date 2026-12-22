@@ -118,15 +118,18 @@ class CardSyncState {
       );
 
   /// Whether each friend who can get my card was sent the one of [hash], by
-  /// any relay. While none can yet, it is when nothing went wrong.
+  /// any relay, since it last changed: one changed back was sent before too.
+  /// While none can yet, it is when nothing went wrong.
   bool delivered(String hash, Iterable<String> friendKeys) {
     final able = friendKeys
         .where((e) => friendPrekeys[e]?.publicKey.isNotEmpty == true)
         .toList();
-    if (able.isEmpty) return lastError == null;
+    if (able.isEmpty) return lastError == null && writeBlockedUntil.isEmpty;
     final got = {
       for (final entry in sent.entries)
-        if (entry.value.cardHash == hash) entry.key.split('|').first,
+        if (entry.value.cardHash == hash &&
+            (cardChangedAt == null || !entry.value.at.isBefore(cardChangedAt!)))
+          entry.key.split('|').first,
     };
     return able.every(got.contains);
   }

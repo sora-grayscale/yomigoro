@@ -204,7 +204,11 @@ class _ShareNowButtonState extends State<ShareNowButton> {
     final cubit = context.read<CardSyncCubit>();
     widget.before?.call();
     await syncCardsNow(context);
-    if (mounted) setState(() => _well = cubit.state.lastError == null);
+    if (mounted) {
+      // a change still due was not sent, though nothing went wrong now
+      setState(() => _well =
+          cubit.state.lastError == null && cubit.state.changedAt == null);
+    }
   }
 
   @override

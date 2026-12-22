@@ -331,6 +331,24 @@ void main() {
     expect(wraps(one), 2);
   });
 
+  test('a card changed back goes to every relay again', () async {
+    await a.sync();
+    await b.sync();
+    expect(wraps(two), 1);
+    // another card got to one relay only
+    final other = b.state.sent.map((key, value) => MapEntry(
+        key,
+        key == '${a.publicKey}|${one.url}'
+            ? SentCard('other', value.prekey, value.at)
+            : value));
+    b.state = b.state.copyWith(sent: other);
+    now = now.add(const Duration(minutes: 10));
+    b.changedAt = now;
+    await b.sync();
+    expect(wraps(one), 2);
+    expect(wraps(two), 2);
+  });
+
   test('changed while it was sealed, it is not sent', () async {
     await a.sync();
     var asked = 0;
