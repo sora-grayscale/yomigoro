@@ -431,7 +431,10 @@ class _Month extends StatelessWidget {
         final read = finished[date] ?? const <Book>[];
         final tag = 'day $place $date';
         return _Day(
-          tag: tag,
+          // of the one in front: another may be by the time of coming back
+          tag: seen.isNotEmpty
+              ? '$tag ${seen.first['id']}'
+              : '$tag book ${read.isEmpty ? '' : read.first.id}',
           date: date,
           today: today,
           width: width,
@@ -727,19 +730,6 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
             if (item.entry != null && item.entry!['date'] == date) item,
         ];
 
-        // the work whose cover the day has by now: something may have been
-        // logged on it from here
-        Object? frontWork() {
-          final now = Diary.current.value;
-          final works = {for (final work in now.works) work['id']};
-          for (final id
-              in diaryMonth(now.entries, date.substring(0, 7))[date] ??
-                  const <String>[]) {
-            if (works.contains(id)) return id;
-          }
-          return null;
-        }
-
         Widget book(Book? book, int? pages, bool done) => _BookRow(
               book: book,
               pages: pages,
@@ -748,14 +738,7 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
                   ? null
                   : () {
                       Navigator.pop(sheetContext);
-                      openShelfBook(
-                          context,
-                          book!.id!,
-                          frontWork() == null &&
-                                  finished.isNotEmpty &&
-                                  finished.first.id == book.id
-                              ? tag
-                              : 'none');
+                      openShelfBook(context, book!.id!, '$tag book ${book.id}');
                     },
             );
 
@@ -778,8 +761,7 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
                   onOpenWork: () {
                     Navigator.pop(sheetContext);
                     final id = item.entry!['work_id'];
-                    openDiaryWork(context, id,
-                        from: frontWork() == id ? tag : null);
+                    openDiaryWork(context, id, from: '$tag $id');
                   },
                 ),
               for (final each in finished)

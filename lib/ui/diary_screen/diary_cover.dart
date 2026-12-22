@@ -420,6 +420,8 @@ Future<void> showDiaryCover(BuildContext context, DiaryRow work,
   // a page and not a dialog, as covers are carried only between pages
   await Navigator.of(context).push<void>(PageRouteBuilder(
     opaque: false,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: Colors.black.withValues(alpha: 0.88),
     transitionDuration: still ? Duration.zero : AppMotion.medium,
     reverseTransitionDuration: still ? Duration.zero : AppMotion.short,
@@ -428,49 +430,60 @@ Future<void> showDiaryCover(BuildContext context, DiaryRow work,
     pageBuilder: (context, _, __) {
       final screen = MediaQuery.sizeOf(context);
       final width = min(screen.width - 48, (screen.height - 200) / 1.5);
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => Navigator.pop(context),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                image: true,
-                label: '${work['title']}',
-                child: InteractiveViewer(
-                  child: DiaryCoverHero(
-                    tag: from,
-                    child: DiaryCoverImage(work: work, width: width),
-                  ),
+      return Semantics(
+        scopesRoute: true,
+        explicitChildNodes: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.pop(context),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Semantics(
+                      image: true,
+                      label: '${work['title']}',
+                      child: InteractiveViewer(
+                        child: DiaryCoverHero(
+                          tag: from,
+                          child: DiaryCoverImage(work: work, width: width),
+                        ),
+                      ),
+                    ),
+                    if (cover != null && cover.source != coverOwn)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: TextButton.icon(
+                          style: TextButton.styleFrom(
+                              foregroundColor: Colors.white),
+                          icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                          label: Text(LocaleKeys.diary_cover_from
+                              .tr(args: [diaryCoverSourceName(cover.source)])),
+                          onPressed: () => launchUrl(Uri.parse(cover.page),
+                              mode: LaunchMode.externalApplication),
+                        ),
+                      ),
+                    if (onChange != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: TextButton.icon(
+                          style: TextButton.styleFrom(
+                              foregroundColor: Colors.white),
+                          icon:
+                              const Icon(Icons.add_a_photo_outlined, size: 18),
+                          label: Text(LocaleKeys.diary_cover_change.tr()),
+                          onPressed: () {
+                            Navigator.pop(context);
+                            onChange();
+                          },
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              if (cover != null && cover.source != coverOwn)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: TextButton.icon(
-                    style: TextButton.styleFrom(foregroundColor: Colors.white),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                    label: Text(LocaleKeys.diary_cover_from
-                        .tr(args: [diaryCoverSourceName(cover.source)])),
-                    onPressed: () => launchUrl(Uri.parse(cover.page),
-                        mode: LaunchMode.externalApplication),
-                  ),
-                ),
-              if (onChange != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: TextButton.icon(
-                    style: TextButton.styleFrom(foregroundColor: Colors.white),
-                    icon: const Icon(Icons.add_a_photo_outlined, size: 18),
-                    label: Text(LocaleKeys.diary_cover_change.tr()),
-                    onPressed: () {
-                      Navigator.pop(context);
-                      onChange();
-                    },
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
       );

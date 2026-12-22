@@ -151,6 +151,21 @@ void main() {
     expect((await midway(tester)).width, greaterThan(0));
     await tester.pumpAndSettle();
     expect(find.byType(WorkScreen), findsOneWidget);
+
+    // another film has the day by now, and isn't what comes back
+    final diary = Diary.current.value;
+    const other = 'a1b2c3d4-0000-4000-8000-000000000002';
+    Diary.current.value = DiaryFile([
+      ...diary.works,
+      {...diary.works.first, 'id': other, 'title': '別の映画'},
+    ], [
+      {...diary.entries.first, 'work_id': other},
+      ...diary.entries.skip(1),
+    ]);
+    await tester.pump();
+    Navigator.of(tester.element(find.byType(WorkScreen))).pop();
+    expect(await midway(tester), Rect.zero);
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
