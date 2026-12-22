@@ -14,9 +14,9 @@ import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_items.dart';
+import 'package:openreads/ui/diary_screen/diary_motion.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
-import 'package:openreads/ui/diary_screen/work_screen.dart';
 import 'package:openreads/ui/statistics_screen/widgets/book_records.dart';
 
 /// A month of all that was read and seen: the covers of the works seen and
@@ -296,6 +296,7 @@ class _CoversCalendarState extends State<CoversCalendar>
             child: _Month(
               key: ValueKey(_month),
               page: this.context,
+              place: '${widget.year ?? 'all'}',
               month: _month,
               today: today,
               streak: longest == 0
@@ -325,13 +326,6 @@ class _CoversCalendarState extends State<CoversCalendar>
   }
 }
 
-void _openWork(BuildContext context, Object? id) {
-  if (id is! String) return;
-  Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => WorkScreen(workId: id)),
-  );
-}
-
 /// The cover of a work or a book on a day, as wide as asked for
 typedef _Cover = Widget Function(double width);
 
@@ -351,6 +345,7 @@ class _Month extends StatelessWidget {
   const _Month({
     super.key,
     required this.page,
+    required this.place,
     required this.month,
     required this.today,
     required this.streak,
@@ -362,6 +357,9 @@ class _Month extends StatelessWidget {
 
   /// Stays when the month is another, for what is opened from a day
   final BuildContext page;
+
+  /// Tells the covers of this calendar from those of another beside it
+  final String place;
   final String month;
   final String today;
 
@@ -431,7 +429,9 @@ class _Month extends StatelessWidget {
             if (works[id] != null) works[id]!,
         ];
         final read = finished[date] ?? const <Book>[];
+        final tag = 'day $place $date';
         return _Day(
+          tag: tag,
           date: date,
           today: today,
           width: width,
@@ -444,7 +444,7 @@ class _Month extends StatelessWidget {
             for (final work in seen) _workCover(work),
             for (final book in read) _bookCover(context, book),
           ],
-          onOpen: () => _showDay(page, date, log[date], read, books),
+          onOpen: () => _showDay(page, date, log[date], read, books, tag),
         );
       }
 
@@ -509,7 +509,8 @@ class _Month extends StatelessWidget {
             ),
           );
 
-      Widget onShelf(String title, _Cover cover, VoidCallback onTap) =>
+      Widget onShelf(
+              String title, String tag, _Cover cover, VoidCallback onTap) =>
           Semantics(
             button: true,
             label: title,
@@ -518,7 +519,7 @@ class _Month extends StatelessWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(diaryCoverRadius),
               onTap: onTap,
-              child: cover(width),
+              child: DiaryCoverHero(tag: tag, child: cover(width)),
             ),
           );
 
@@ -552,8 +553,9 @@ class _Month extends StatelessWidget {
               for (final id in reading)
                 onShelf(
                   books[id]!.title,
+                  'calendar $place $id',
                   _bookCover(context, books[id]!),
-                  () => openShelfBook(page, id, 'calendar-$id'),
+                  () => openShelfBook(page, id, 'calendar $place $id'),
                 ),
             ]),
           if (undated.isNotEmpty)
@@ -561,8 +563,10 @@ class _Month extends StatelessWidget {
               for (final work in undated)
                 onShelf(
                   '${work['title']}',
+                  'undated $place ${work['id']}',
                   _workCover(work),
-                  () => _openWork(page, work['id']),
+                  () => openDiaryWork(page, work['id'],
+                      from: 'undated $place ${work['id']}'),
                 ),
             ]),
         ],
@@ -575,6 +579,7 @@ class _Month extends StatelessWidget {
 /// when there are more, or its number
 class _Day extends StatelessWidget {
   const _Day({
+    required this.tag,
     required this.date,
     required this.today,
     required this.width,
@@ -584,6 +589,8 @@ class _Day extends StatelessWidget {
     required this.onOpen,
   });
 
+  /// Of the cover seen on it
+  final String tag;
   final String date;
   final String today;
   final double width;
@@ -674,7 +681,7 @@ class _Day extends StatelessWidget {
           Positioned(
             left: 0,
             bottom: 0,
-            child: covers.first(front),
+            child: DiaryCoverHero(tag: tag, child: covers.first(front)),
           ),
           Positioned(left: 2, bottom: 2, child: mark(day)),
           if (several)
@@ -705,7 +712,7 @@ class _Day extends StatelessWidget {
 
 /// What was felt and read on a day, and a way to log something seen on it
 Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
-    List<Book> finished, Map<int, Book> books) {
+    List<Book> finished, Map<int, Book> books, String tag) {
   final done = {for (final book in finished) book.id};
   return showModalBottomSheet<void>(
     context: context,
@@ -720,6 +727,19 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
             if (item.entry != null && item.entry!['date'] == date) item,
         ];
 
+        // the work whose cover the day has by now: something may have been
+        // logged on it from here
+        Object? frontWork() {
+          final now = Diary.current.value;
+          final works = {for (final work in now.works) work['id']};
+          for (final id
+              in diaryMonth(now.entries, date.substring(0, 7))[date] ??
+                  const <String>[]) {
+            if (works.contains(id)) return id;
+          }
+          return null;
+        }
+
         Widget book(Book? book, int? pages, bool done) => _BookRow(
               book: book,
               pages: pages,
@@ -728,7 +748,14 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
                   ? null
                   : () {
                       Navigator.pop(sheetContext);
-                      openShelfBook(context, book!.id!, 'calendar-${book.id}');
+                      openShelfBook(
+                          context,
+                          book!.id!,
+                          frontWork() == null &&
+                                  finished.isNotEmpty &&
+                                  finished.first.id == book.id
+                              ? tag
+                              : 'none');
                     },
             );
 
@@ -750,7 +777,9 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
                   dated: false,
                   onOpenWork: () {
                     Navigator.pop(sheetContext);
-                    _openWork(context, item.entry!['work_id']);
+                    final id = item.entry!['work_id'];
+                    openDiaryWork(context, id,
+                        from: frontWork() == id ? tag : null);
                   },
                 ),
               for (final each in finished)

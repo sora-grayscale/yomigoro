@@ -1,10 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_next.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
+import 'package:openreads/ui/diary_screen/diary_motion.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 
@@ -21,6 +23,7 @@ Future<void> recordNextPart(
   final navigator = Navigator.of(context);
   final now = Diary.now();
   final id = Diary.newId();
+  DiaryLanding.expect(id);
   try {
     await Diary.save(entry: {
       'id': id,
@@ -38,6 +41,7 @@ Future<void> recordNextPart(
     // not before it is saved, and the next is offered
     again.then((_) => _recording.remove(work['id']));
   }
+  HapticFeedback.lightImpact();
   showDiarySnackBar(
     LocaleKeys.diary_next_saved.tr(args: [work['title'] as String, part]),
     undo: () => Diary.deleteEntry(id),
@@ -59,7 +63,7 @@ class DiaryGoingRow extends StatefulWidget {
   const DiaryGoingRow({super.key, required this.diary, required this.onOpen});
 
   final DiaryFile diary;
-  final ValueChanged<Object?> onOpen;
+  final void Function(Object? id, String from) onOpen;
 
   @override
   State<DiaryGoingRow> createState() => _DiaryGoingRowState();
@@ -109,7 +113,7 @@ class _DiaryGoingRowState extends State<DiaryGoingRow> {
                   key: ValueKey(id),
                   work: byId[id]!,
                   part: going[id]!.part,
-                  onOpen: () => widget.onOpen(id),
+                  onOpen: () => widget.onOpen(id, 'going $id'),
                 ),
               ],
             ],
@@ -154,7 +158,10 @@ class _Going extends StatelessWidget {
               onTap: onOpen,
               child: Row(
                 children: [
-                  DiaryCoverImage(work: work, width: 40),
+                  DiaryCoverHero(
+                    tag: 'going ${work['id']}',
+                    child: DiaryCoverImage(work: work, width: 40),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(

@@ -3,11 +3,13 @@ import 'dart:ui';
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
+import 'package:openreads/core/themes/app_motion.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/resources/cover_finder.dart';
+import 'package:openreads/ui/diary_screen/diary_motion.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -27,6 +29,11 @@ class DiaryCoverImage extends StatefulWidget {
 
   /// Over the made cover once no other was found
   final Widget? whenNone;
+
+  /// The width in pixels each picture was last shown at. It is there at
+  /// once at that width, so it doesn't give way to the made cover while it
+  /// is read at another, as when a cover is carried to a larger place.
+  static final _shown = <String, int>{};
 
   @override
   State<DiaryCoverImage> createState() => _DiaryCoverImageState();
@@ -92,6 +99,10 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
       foot: '${widget.work['year'] ?? ''}',
     );
     final still = MediaQuery.disableAnimationsOf(context);
+    final pixels =
+        (widget.width * MediaQuery.devicePixelRatioOf(context)).round();
+    final name = cover == null ? '' : '${cover.file.path} ${cover.found}';
+    final before = DiaryCoverImage._shown[name];
     // the title is beside every cover, so it isn't read twice
     return ExcludeSemantics(
       child: SizedBox(
@@ -103,26 +114,35 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
             fit: StackFit.expand,
             children: [
               made,
+              if (cover != null && before != null && before != pixels)
+                Image(
+                  image: ResizeImage.resizeIfNeeded(
+                      before, null, _CoverFile(cover)),
+                  key: ValueKey('before $name'),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
               if (cover != null)
                 Image(
                   image: ResizeImage.resizeIfNeeded(
-                    (widget.width * MediaQuery.devicePixelRatioOf(context))
-                        .round(),
-                    null,
-                    _CoverFile(cover),
-                  ),
-                  key: ValueKey('${cover.file.path} ${cover.found}'),
+                      pixels, null, _CoverFile(cover)),
+                  key: ValueKey(name),
                   fit: BoxFit.cover,
                   // the cache of the phone may have been emptied
                   errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  frameBuilder: (_, child, frame, atOnce) => atOnce || still
-                      ? child
-                      : AnimatedOpacity(
-                          opacity: frame == null ? 0 : 1,
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOut,
-                          child: child,
-                        ),
+                  frameBuilder: (_, child, frame, atOnce) {
+                    if (atOnce || frame != null) {
+                      DiaryCoverImage._shown[name] = pixels;
+                    }
+                    return atOnce || still
+                        ? child
+                        : AnimatedOpacity(
+                            opacity: frame == null ? 0 : 1,
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeOut,
+                            child: child,
+                          );
+                  },
                 ),
               if (cover == null && _none && widget.whenNone != null)
                 widget.whenNone!,
@@ -391,15 +411,21 @@ String diaryCoverSourceName(String source) {
 }
 
 /// The cover as large as the screen, with where it is from under it, and
-/// [onChange] to have another
+/// [onChange] to have another. The one tagged [from] is carried there.
 Future<void> showDiaryCover(BuildContext context, DiaryRow work,
-    {VoidCallback? onChange}) async {
+    {VoidCallback? onChange, required String from}) async {
   // by now it is on the screen under it, or isn't found yet
   final cover = DiaryCovers.known(work);
-  await showDialog<void>(
-    context: context,
+  final still = context.reduceMotion;
+  // a page and not a dialog, as covers are carried only between pages
+  await Navigator.of(context).push<void>(PageRouteBuilder(
+    opaque: false,
     barrierColor: Colors.black.withValues(alpha: 0.88),
-    builder: (context) {
+    transitionDuration: still ? Duration.zero : AppMotion.medium,
+    reverseTransitionDuration: still ? Duration.zero : AppMotion.short,
+    transitionsBuilder: (_, animation, __, child) =>
+        FadeTransition(opacity: animation, child: child),
+    pageBuilder: (context, _, __) {
       final screen = MediaQuery.sizeOf(context);
       final width = min(screen.width - 48, (screen.height - 200) / 1.5);
       return GestureDetector(
@@ -413,7 +439,10 @@ Future<void> showDiaryCover(BuildContext context, DiaryRow work,
                 image: true,
                 label: '${work['title']}',
                 child: InteractiveViewer(
-                  child: DiaryCoverImage(work: work, width: width),
+                  child: DiaryCoverHero(
+                    tag: from,
+                    child: DiaryCoverImage(work: work, width: width),
+                  ),
                 ),
               ),
               if (cover != null && cover.source != coverOwn)
@@ -446,7 +475,7 @@ Future<void> showDiaryCover(BuildContext context, DiaryRow work,
         ),
       );
     },
-  );
+  ));
 }
 
 /// Asks once whether to show posters, telling what is sent and to whom;
