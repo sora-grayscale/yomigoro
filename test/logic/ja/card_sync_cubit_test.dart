@@ -35,6 +35,8 @@ class _Engine extends CardSyncEngine {
   void Function()? meanwhile;
   final sent = <ReadingCard>[];
   var runs = 0;
+  String? error;
+  DateTime Function() clock = DateTime.now;
 
   @override
   Future<CardSyncState> run(
@@ -46,12 +48,13 @@ class _Engine extends CardSyncEngine {
     required List<String> friendKeys,
     required Future<void> Function(List<OpenedCard> cards) onCards,
     bool Function()? cancelled,
+    bool atOnce = false,
   }) async {
     runs++;
     meanwhile?.call();
     meanwhile = null;
     if (!cancelled!()) sent.add(card);
-    return state;
+    return state.copyWith(lastRun: clock(), lastError: error);
   }
 }
 
@@ -80,14 +83,16 @@ void main() {
   late CardSyncCubit sync;
   late FriendsCubit friends;
   var shelf = <Book>[];
+  var now = DateTime.utc(2026, 12, 22, 12);
   const wanted = ShareScope(wantedWorks: true);
 
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
     HydratedBloc.storage = MemoryStorage();
     shelf = [];
-    engine = _Engine();
-    sync = CardSyncCubit(engine: engine)..setEnabled(true);
+    now = DateTime.utc(2026, 12, 22, 12);
+    engine = _Engine()..clock = () => now;
+    sync = CardSyncCubit(engine: engine, clock: () => now)..setEnabled(true);
     friends = FriendsCubit()
       ..emit(FriendsState(scope: wanted, friends: [
         Friend(
@@ -104,8 +109,11 @@ void main() {
     await friends.close();
   });
 
-  Future<void> run() => sync.sync(
-      friends: friends, books: () async => shelf, minInterval: Duration.zero);
+  Future<void> run({bool atOnce = false}) => sync.sync(
+      now: atOnce,
+      friends: friends,
+      books: () async => shelf,
+      minInterval: Duration.zero);
 
   // first, as the diary stays read for the tests after it
   test('while the diary is not read, cards are got but none is sent', () async {
@@ -131,17 +139,34 @@ void main() {
       expect(engine.runs, 1);
     });
 
-    test('a scope turned off during a run is not sent, but what is chosen now',
-        () async {
-      engine.meanwhile = () => friends.setScope(const ShareScope());
+    // what is under way sends nothing more, and what is chosen now goes
+    // five minutes later
+    Future<void> thenLater(void Function() change) async {
+      engine.meanwhile = () {
+        change();
+        sync.cardChanged();
+      };
       await run();
+      expect(engine.sent, isEmpty);
+      expect(sync.dueAt, now.add(const Duration(minutes: 5)));
+      now = now.add(const Duration(minutes: 5));
+      await run();
+      expect(sync.dueAt, isNull);
+    }
+
+    test('a scope turned off during a run is not sent', () async {
+      await thenLater(() => friends.setScope(const ShareScope()));
       expect(engine.sent.single.works, isEmpty);
     });
 
     test('a work hidden during a run is not sent', () async {
-      engine.meanwhile = () => Diary.current.value = _diary(hidden: true);
-      await run();
+      await thenLater(() => Diary.current.value = _diary(hidden: true));
       expect(engine.sent.single.works, isEmpty);
+    });
+
+    test('a name changed during a run is not sent', () async {
+      await thenLater(() => friends.setMyName('仮'));
+      expect(engine.sent.single.fromName, '仮');
     });
 
     test('a book made private during a run is not sent', () async {
@@ -154,52 +179,65 @@ void main() {
           dateAdded: DateTime(2026),
           dateModified: DateTime(2026));
       shelf = [book(null)];
-      engine.meanwhile = () {
-        shelf = [book(privateTag)];
-        sync.booksChanged();
-      };
-      await run();
+      await thenLater(() => shelf = [book(privateTag)]);
       expect(engine.sent.single.books, isEmpty);
-    });
-
-    test('a run is over once, with all its attempts', () async {
-      final over = <String?>[];
-      var before = false;
-      final listening = sync.stream.listen((state) {
-        if (before && !state.running) over.add(state.cardHash);
-        before = state.running;
-      });
-      engine.meanwhile = () => friends.setScope(const ShareScope());
-      await run();
-      await Future<void>.delayed(Duration.zero);
-      await listening.cancel();
-      expect(over, [cardContentHash(engine.sent.single)]);
     });
 
     test('a friend removed during a run gets nothing', () async {
       engine.meanwhile = () => friends.emit(const FriendsState(scope: wanted));
       await run();
-      expect(engine.sent.length, lessThanOrEqualTo(1));
-      expect(engine.runs, 2);
+      expect(engine.sent, isEmpty);
     });
-  });
 
-  test('a card changed soon after the last one is due when its time comes', () {
-    final now = DateTime.utc(2026, 12, 22, 12);
-    final state = CardSyncState(cardHash: 'new', lastRun: now, sent: {
-      'a|one': SentCard('old', 'p', now.subtract(const Duration(hours: 1))),
-      'b|one': SentCard('new', 'p', now),
-      'gone|one': SentCard('old', 'p', now.subtract(const Duration(hours: 2))),
-      '|one': SentCard('p', 'p', now.subtract(const Duration(hours: 2))),
+    test('many changes go at once, five minutes after the last', () async {
+      sync.cardChanged();
+      now = now.add(const Duration(minutes: 4));
+      sync.cardChanged();
+      now = now.add(const Duration(minutes: 4));
+      // the app came back: cards of friends are got, mine still waits
+      await run();
+      expect(engine.runs, 1);
+      expect(engine.sent, isEmpty);
+      now = now.add(const Duration(minutes: 1));
+      expect(sync.dueAt, now);
+      await run();
+      expect(engine.sent, hasLength(1));
+      expect(sync.dueAt, isNull);
     });
-    expect(state.sendAgainAt(['a', 'b'], changedCardInterval),
-        now.add(const Duration(hours: 2)));
-    expect(state.sendAgainAt(['b'], changedCardInterval), isNull);
-    // one past its time failed: not tried on and on
-    expect(
-        state
-            .copyWith(lastRun: now.add(const Duration(hours: 5)))
-            .sendAgainAt(['a'], changedCardInterval),
-        isNull);
+
+    test('at once when it is asked for', () async {
+      sync.cardChanged();
+      await run(atOnce: true);
+      expect(engine.sent, hasLength(1));
+      expect(sync.dueAt, isNull);
+    });
+
+    test('nothing goes on its own while it is being chosen', () async {
+      sync
+        ..cardChanged()
+        ..hold();
+      now = now.add(const Duration(hours: 1));
+      await run();
+      expect(engine.sent, isEmpty);
+      sync.release();
+      expect(sync.dueAt, now.add(const Duration(minutes: 5)));
+      // looked at only, there is nothing to send
+      await run(atOnce: true);
+      sync
+        ..hold()
+        ..release();
+      expect(sync.dueAt, isNull);
+    });
+
+    test('one that failed is tried again, not on and on', () async {
+      sync.cardChanged();
+      now = now.add(const Duration(minutes: 5));
+      engine.error = 'down';
+      await run();
+      expect(sync.dueAt, now.add(const Duration(minutes: 15)));
+      // kept when the app is closed
+      expect(sync.fromJson(sync.toJson(sync.state)!)!.changedAt,
+          sync.state.changedAt);
+    });
   });
 }

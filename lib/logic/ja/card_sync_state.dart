@@ -16,6 +16,7 @@ class CardSyncState {
     this.lastRun,
     this.lastError,
     this.running = false,
+    this.changedAt,
   });
 
   final bool enabled;
@@ -54,6 +55,9 @@ class CardSyncState {
   /// What went wrong in the last run, null if all went well
   final String? lastError;
 
+  /// When what friends see last changed, until that is sent
+  final DateTime? changedAt;
+
   /// A run is going on, not kept
   final bool running;
 
@@ -73,6 +77,8 @@ class CardSyncState {
     String? lastError,
     bool clearError = false,
     bool? running,
+    DateTime? changedAt,
+    bool clearChanged = false,
   }) {
     return CardSyncState(
       enabled: enabled ?? this.enabled,
@@ -89,26 +95,8 @@ class CardSyncState {
       lastRun: lastRun ?? this.lastRun,
       lastError: clearError ? null : lastError ?? this.lastError,
       running: running ?? this.running,
+      changedAt: clearChanged ? null : changedAt ?? this.changedAt,
     );
-  }
-
-  /// When a card changed since can be sent to one of [friendKeys] again,
-  /// [wait] after the last one; null when none waited for that in the last
-  /// run, as one that failed isn't tried on and on
-  DateTime? sendAgainAt(Iterable<String> friendKeys, Duration wait) {
-    final run = lastRun;
-    if (run == null) return null;
-    final friends = friendKeys.toSet();
-    DateTime? first;
-    for (final entry in sent.entries) {
-      if (entry.value.cardHash == cardHash ||
-          !friends.contains(entry.key.split('|').first)) {
-        continue;
-      }
-      final at = entry.value.at.add(wait);
-      if (at.isAfter(run) && (first == null || at.isBefore(first))) first = at;
-    }
-    return first;
   }
 
   /// A new start, e.g. after my key changed
@@ -117,6 +105,8 @@ class CardSyncState {
         enabled: enabled,
         cardHash: cardHash,
         cardChangedAt: cardChangedAt,
+        running: running,
+        changedAt: changedAt,
       );
 
   Map<String, dynamic> toJson() => {
@@ -133,6 +123,7 @@ class CardSyncState {
         if (identityKey != null) 'identity': identityKey,
         'seen_wraps': _times(seenWraps),
         'fetched_friends': fetchedFriends,
+        if (changedAt != null) 'changed_at': _time(changedAt!),
         if (lastRun != null) 'last_run': _time(lastRun!),
         if (lastError != null) 'last_error': lastError,
       };
@@ -162,6 +153,7 @@ class CardSyncState {
       fetchedFriends: json['fetched_friends'] is List
           ? (json['fetched_friends'] as List).whereType<String>().toList()
           : const [],
+      changedAt: _parse(json['changed_at']),
       lastRun: _parse(json['last_run']),
       lastError: json['last_error'] is String ? json['last_error'] : null,
     );

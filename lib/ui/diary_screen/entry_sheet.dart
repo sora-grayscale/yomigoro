@@ -678,8 +678,10 @@ class _EntrySheetState extends State<EntrySheet> {
         return;
       }
       await Diary.deleteEntry(entryId);
-      // the work made with it goes too, unless logged again since
-      if (newWork != null && Diary.entriesOf(workId).isEmpty) {
+      // the work made with it goes too, unless logged again or edited since
+      if (newWork != null &&
+          Diary.work(workId)?['updated'] == now &&
+          Diary.entriesOf(workId).isEmpty) {
         await Diary.deleteWork(workId);
       }
       // unless it was changed since, e.g. hidden from friends

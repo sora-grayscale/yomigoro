@@ -14,14 +14,17 @@ import 'package:openreads/model/book.dart';
 /// The exchange of cards with friends over Nostr relays (#34), only after
 /// I turned it on
 class CardSyncCubit extends HydratedCubit<CardSyncState> {
-  CardSyncCubit({CardSyncEngine? engine})
-      : _engine = engine ?? CardSyncEngine(prekeys: SecurePrekeyStore()),
+  CardSyncCubit({CardSyncEngine? engine, DateTime Function()? clock})
+      : _clock = clock ?? DateTime.now,
+        _engine = engine ?? CardSyncEngine(prekeys: SecurePrekeyStore()),
         super(const CardSyncState());
 
   final CardSyncEngine _engine;
+  final DateTime Function() _clock;
 
-  /// Relays aren't asked more often on their own
-  static const interval = Duration(minutes: 15);
+  /// Relays aren't asked for the cards of friends more often on their own
+  static const interval = Duration(minutes: 5);
+  static const _retry = Duration(minutes: 15);
 
   /// How long a run waits for the diary to be read
   @visibleForTesting
@@ -37,11 +40,43 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
     return result;
   }
 
-  int _shelf = 0;
+  // changes of what friends see, to tell of one during a run
+  int _changes = 0;
 
-  /// A run under way sends no card of the books before, e.g. one made
-  /// private since
-  void booksChanged() => _shelf++;
+  // pages open where what friends see is being chosen
+  int _held = 0;
+  bool get held => _held > 0;
+
+  /// What friends see was changed: a run under way sends nothing more of
+  /// before, and the card goes [changedCardInterval] after the last change
+  void cardChanged() {
+    _changes++;
+    if (state.enabled) emit(state.copyWith(changedAt: _clock()));
+  }
+
+  /// Nothing goes on its own while choosing, only after it is [release]d
+  void hold() => _held++;
+
+  void release() {
+    _held--;
+    if (!held && state.changedAt != null) cardChanged();
+  }
+
+  /// When the changed card is sent, null when nothing was changed
+  DateTime? get dueAt {
+    final changed = state.changedAt;
+    if (!state.enabled || changed == null) return null;
+    final due = changed.add(changedCardInterval);
+    final last = state.lastRun;
+    // one that failed is tried again, but not on and on
+    return last == null || last.isBefore(due) ? due : last.add(_retry);
+  }
+
+  bool get _settled {
+    final changed = state.changedAt;
+    return changed == null ||
+        !_clock().isBefore(changed.add(changedCardInterval));
+  }
 
   void setEnabled(bool enabled) {
     if (enabled == state.enabled) return;
@@ -72,41 +107,38 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
       });
 
   /// A run if it's on, there are friends with keys, and the last run was
-  /// longer ago than [minInterval]
+  /// longer ago than [minInterval]. With [now] my card goes at once, as
+  /// asked for, though it was just changed.
   Future<void> sync({
     required FriendsCubit friends,
     required Future<List<Book>> Function() books,
     Duration minInterval = interval,
+    bool now = false,
   }) async {
     final last = state.lastRun;
     if (!state.enabled ||
         _busy ||
         friends.state.friendKeys.isEmpty ||
-        (last != null && DateTime.now().difference(last) < minInterval)) {
+        (last != null && _clock().difference(last) < minInterval)) {
       return;
     }
     _busy = true;
     emit(state.copyWith(running: true));
     try {
-      // again when what is shared was changed during it, a few times
-      var again = true;
-      for (var i = 0; i < 3 && again; i++) {
-        await _serialized(() async => again = await _run(friends, books));
-      }
+      await _serialized(() => _run(friends, books, atOnce: now));
     } finally {
       _busy = false;
       if (state.running) emit(state.copyWith(running: false));
     }
   }
 
-  /// True when nothing more was sent as what is shared was changed
-  Future<bool> _run(
-      FriendsCubit friends, Future<List<Book>> Function() books) async {
-    final now = DateTime.now();
-    if (!state.enabled) return false;
+  Future<void> _run(FriendsCubit friends, Future<List<Book>> Function() books,
+      {required bool atOnce}) async {
+    final now = _clock();
+    if (!state.enabled) return;
     try {
       final identity = await Identity.load();
-      final shelfThen = _shelf;
+      final changes = _changes;
       final shelf = await books();
       // a card without the works, while the diary isn't read yet, would
       // take them back from friends for hours: then cards are only got
@@ -119,7 +151,8 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
       final diary = Diary.current.value;
       bool changed() {
         final now = friends.state;
-        return _shelf != shelfThen ||
+        return _changes != changes ||
+            now.myName != friendsState.myName ||
             now.scope != friendsState.scope ||
             (now.scope.works && !identical(Diary.current.value, diary)) ||
             !now.friendKeys.toSet().containsAll(friendsState.friendKeys);
@@ -147,7 +180,12 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
         card: built.at(changedAt),
         cardHash: hash,
         friendKeys: friendsState.friendKeys,
-        cancelled: () => !state.enabled || !read || changed(),
+        atOnce: atOnce,
+        cancelled: () =>
+            !state.enabled ||
+            !read ||
+            changed() ||
+            (!atOnce && (held || !_settled)),
         onCards: (cards) async {
           for (final opened in cards) {
             final problem = checkCardImport(
@@ -163,15 +201,19 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
       // turned off meanwhile: the records are cleared after this
       emit(result.copyWith(
         enabled: state.enabled,
+        changedAt: state.changedAt,
+        // sent, but for a relay that failed: then it's tried again
+        clearChanged: read &&
+            !changed() &&
+            (atOnce || (!held && _settled)) &&
+            result.lastError == null,
         lastError: read ? null : 'local: the diary was not read',
       ));
-      return state.enabled && read && changed();
     } catch (error) {
       emit(state.copyWith(
         lastRun: now,
         lastError: 'local: $error',
       ));
-      return false;
     }
   }
 

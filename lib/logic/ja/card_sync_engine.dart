@@ -21,8 +21,10 @@ const wrapLifetime = Duration(days: 14);
 /// A card is sent again after this, before it expires for a friend away
 const resendAfter = Duration(days: 7);
 
-/// A changed card isn't sent to a friend more often, relays are shared
-const changedCardInterval = Duration(hours: 3);
+/// A changed card is sent this long after the last change: many made one
+/// after another go at once, and one taken back at once never goes. Nor is
+/// it sent to a friend more often on its own, as relays are shared.
+const changedCardInterval = Duration(minutes: 5);
 
 /// Wraps are dated up to 2 days back, and clocks may be slow
 const _fetchOverlap = Duration(days: 5);
@@ -113,7 +115,8 @@ class CardSyncEngine {
 
   /// [card] is my card, dated when its content changed, and [cardHash] its
   /// [cardContentHash]. [onCards] imports the cards of friends. Nothing is
-  /// sent once [cancelled] says so.
+  /// sent once [cancelled] says so. With [atOnce] a changed card doesn't wait
+  /// for [changedCardInterval].
   Future<CardSyncState> run(
     CardSyncState state, {
     required String identityPrivateKey,
@@ -123,6 +126,7 @@ class CardSyncEngine {
     required List<String> friendKeys,
     required Future<void> Function(List<OpenedCard> cards) onCards,
     bool Function()? cancelled,
+    bool atOnce = false,
   }) async {
     final now = _clock();
     final isCancelled = cancelled ?? () => false;
@@ -293,6 +297,7 @@ class CardSyncEngine {
           friendKeys: friendKeys,
           friendPrekeys: friendPrekeys,
           isCancelled: isCancelled,
+          atOnce: atOnce,
           failed: failed,
           errors: errors,
         );
@@ -371,6 +376,7 @@ class CardSyncEngine {
     required List<String> friendKeys,
     required Map<String, FriendPrekey> friendPrekeys,
     required bool Function() isCancelled,
+    required bool atOnce,
     required void Function(String url, Object error, {required bool write})
         failed,
     required List<String> errors,
@@ -408,7 +414,8 @@ class CardSyncEngine {
       if (last == null || last.prekey != friendPrekey) return true;
       final since = now.difference(last.at);
       if (since >= resendAfter) return true;
-      return last.cardHash != cardHash && since >= changedCardInterval;
+      return last.cardHash != cardHash &&
+          (atOnce || since >= changedCardInterval);
     }
 
     for (final friend in friendKeys) {

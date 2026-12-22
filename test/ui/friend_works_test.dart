@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -128,8 +129,7 @@ void main() {
       ...Diary.current.value.works,
       _w('${_id.substring(0, 35)}2', '隠した', {'private': true}),
     ], const []);
-    await pumpAt(tester,
-        ShareSettingsScreen(cubit: cubit, books: const [], automatic: true),
+    await pumpAt(tester, ShareSettingsScreen(cubit: cubit, books: const []),
         width: width, scale: scale, height: 2600);
     // off at first, and what is hidden is not counted
     expect(
@@ -143,11 +143,16 @@ void main() {
     expect(cubit.state.scope.wantedWorks, isTrue);
     expect(cubit.state.scope.seenWorks, isFalse);
     expect(find.text('すべて見せています'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '私');
-    expect(cubit.state.myName, '私');
-    // a card is never of no one
-    await tester.enterText(find.byType(TextField), ' ');
-    expect(cubit.state.myName, '私');
+    // kept once it is typed, and a card is never of no one
+    cubit.setMyName('前');
+    for (final name in ['私', ' ']) {
+      await tester.enterText(find.byType(TextField), name);
+      expect(cubit.state.myName, name == '私' ? '前' : '私');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(cubit.state.myName, '私');
+    }
+    expect(find.text('私'), findsOneWidget);
     expect(tester.takeException(), isNull);
     expect(Diary.shared.value, isTrue);
     // kept, and off for one that never chose
@@ -258,21 +263,23 @@ void main() {
       }
 
       snackbarKey = GlobalKey<ScaffoldMessengerState>();
-      final now = Diary.now();
-      await tester.runAsync(() async {
-        for (var i = 1; i <= 13; i++) {
-          await Diary.save(
-              work: _w(
-                  '00000000-0000-4000-8000-0000000001${'$i'.padLeft(2, '0')}',
-                  '作品$i',
-                  {'wanted': now}));
-        }
+      final db = await tester.runAsync(() async {
+        final dir = await Directory.systemTemp.createTemp('yomigoro-share');
+        addTearDown(() => dir.delete(recursive: true));
+        return openDatabase(join(dir.path, 'Books.db'),
+            version: 1, onOpen: addJaTables);
       });
-      addTearDown(() => tester.runAsync(() async {
-            for (final work in [...Diary.current.value.works]) {
-              await Diary.deleteWork(work['id'] as String);
-            }
-          }));
+      addTearDown(() => db!.close());
+      Diary.store = DiaryStore(Future.value(db));
+      final now = Diary.now();
+      for (var i = 1; i <= 13; i++) {
+        unawaited(Diary.save(
+            work: _w(
+                '00000000-0000-4000-8000-0000000001${'$i'.padLeft(2, '0')}',
+                '作品$i',
+                {'wanted': now})));
+        await settle(() => Diary.current.value.works.length == i);
+      }
       await pumpAt(
           tester, const ShareWorksScreen(scope: ShareScope(wantedWorks: true)),
           width: 360, scale: 1, height: 1400, messenger: snackbarKey);

@@ -5,12 +5,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/logic/cubit/card_sync_cubit.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
 import 'package:openreads/logic/diary/diary.dart';
-import 'package:openreads/logic/ja/card_sync_engine.dart';
 import 'package:openreads/logic/ja/card_sync_state.dart';
 import 'package:openreads/main.dart';
 
 /// Starts the exchange of cards (#34): when the app opens or comes back,
-/// a while after books changed, and when a friend was added with a key
+/// five minutes after what friends see last changed, and when a friend was
+/// added with a key
 class CardSyncTrigger extends StatefulWidget {
   const CardSyncTrigger({super.key, required this.child});
 
@@ -20,19 +20,19 @@ class CardSyncTrigger extends StatefulWidget {
   State<CardSyncTrigger> createState() => _CardSyncTriggerState();
 }
 
-/// A run now, e.g. pulled to refresh
+/// A run now, as asked for: my card goes though it was just changed
 Future<void> syncCardsNow(BuildContext context) =>
     context.read<CardSyncCubit>().sync(
           friends: context.read<FriendsCubit>(),
           books: () => bookCubit.allBooks.first,
-          minInterval: const Duration(seconds: 30),
+          minInterval: Duration.zero,
+          now: true,
         );
 
 class _CardSyncTriggerState extends State<CardSyncTrigger>
     with WidgetsBindingObserver {
   StreamSubscription<void>? _books;
-  Timer? _debounce;
-  Timer? _again;
+  Timer? _due;
 
   void _sync([Duration minInterval = CardSyncCubit.interval]) {
     if (!mounted) return;
@@ -51,42 +51,32 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
       if (!mounted) return;
       context.read<CardSyncCubit>().prune();
       _sync();
-      // one that waited when the app was closed
-      _whenDue(context.read<CardSyncCubit>().state);
+      // a change that waited when the app was closed
+      _whenDue();
     });
     // the first list is the books there were
     _books = bookCubit.allBooks.skip(1).listen((_) {
-      if (!mounted) return;
-      context.read<CardSyncCubit>().booksChanged();
-      _syncLater();
+      if (mounted) context.read<CardSyncCubit>().cardChanged();
     });
     Diary.current.addListener(_onDiary);
   }
 
   void _onDiary() {
-    if (context.read<FriendsCubit>().state.scope.works) _syncLater();
+    if (context.read<FriendsCubit>().state.scope.works) {
+      context.read<CardSyncCubit>().cardChanged();
+    }
   }
 
-  void _syncLater() {
-    _debounce?.cancel();
-    _debounce = Timer(
-      const Duration(minutes: 1),
-      () => _sync(const Duration(minutes: 1)),
-    );
-  }
-
-  /// A card changed soon after the last one waits for its time: then again
-  void _whenDue(CardSyncState state) {
-    _again?.cancel();
-    if (!state.enabled) return;
-    final at = state.sendAgainAt(
-        context.read<FriendsCubit>().state.friendKeys, changedCardInterval);
-    if (at == null) return;
+  /// Waits for the time the changed card is sent
+  void _whenDue() {
+    _due?.cancel();
+    final cubit = context.read<CardSyncCubit>();
+    final at = cubit.dueAt;
+    if (at == null || cubit.held || cubit.state.running) return;
     final wait = at.difference(DateTime.now());
-    _again = Timer(
-      // its time may have come during the run, or while the app was closed
-      (wait.isNegative ? Duration.zero : wait) + const Duration(minutes: 1),
-      () => _sync(const Duration(minutes: 1)),
+    _due = Timer(
+      wait.isNegative ? Duration.zero : wait,
+      () => _sync(Duration.zero),
     );
   }
 
@@ -95,14 +85,16 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
     WidgetsBinding.instance.removeObserver(this);
     Diary.current.removeListener(_onDiary);
     _books?.cancel();
-    _debounce?.cancel();
-    _again?.cancel();
+    _due?.cancel();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _sync();
+    if (state != AppLifecycleState.resumed) return;
+    _sync();
+    // timers stand still while the phone sleeps
+    _whenDue();
   }
 
   @override
@@ -114,17 +106,18 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
               previous.friendKeys.length < current.friendKeys.length,
           listener: (_, __) => _sync(const Duration(seconds: 30)),
         ),
-        // what is taken back is taken back soon
         BlocListener<FriendsCubit, FriendsState>(
           listenWhen: (previous, current) =>
               previous.scope != current.scope ||
               previous.myName != current.myName,
-          listener: (_, __) => _syncLater(),
+          listener: (context, _) => context.read<CardSyncCubit>().cardChanged(),
         ),
         BlocListener<CardSyncCubit, CardSyncState>(
           listenWhen: (previous, current) =>
-              previous.running && !current.running,
-          listener: (_, state) => _whenDue(state),
+              previous.running != current.running ||
+              previous.changedAt != current.changedAt ||
+              previous.enabled != current.enabled,
+          listener: (_, __) => _whenDue(),
         ),
         BlocListener<CardSyncCubit, CardSyncState>(
           listenWhen: (previous, current) =>

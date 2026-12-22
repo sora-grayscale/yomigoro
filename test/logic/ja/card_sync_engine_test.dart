@@ -62,7 +62,7 @@ class Phone {
     state = await engine.turnOff(state, identityPrivateKey: privateKey);
   }
 
-  Future<void> sync({bool Function()? cancelled}) async {
+  Future<void> sync({bool Function()? cancelled, bool atOnce = false}) async {
     final card = this.card;
     state = await engine.run(
       state,
@@ -72,6 +72,7 @@ class Phone {
       cardHash: cardContentHash(card),
       friendKeys: friends,
       cancelled: cancelled,
+      atOnce: atOnce,
       onCards: (cards) async => received.addAll(cards.map((e) => e.card)),
     );
   }
@@ -132,7 +133,7 @@ void main() {
     await a.sync();
     final count = one.events.length;
 
-    now = now.add(const Duration(hours: 1));
+    now = now.add(const Duration(minutes: 1));
     await a.sync();
     await b.sync();
     expect(one.events.length, count);
@@ -312,6 +313,22 @@ void main() {
     await b.sync(cancelled: () => true);
     expect(one.events.length, count);
     expect(b.state.friendPrekeys[a.publicKey], isNotNull);
+  });
+
+  test('a changed card goes at once when it is asked for', () async {
+    await a.sync();
+    await b.sync();
+    expect(wraps(one), 1);
+    b.books = 3;
+    b.changedAt = now;
+    now = now.add(const Duration(minutes: 1));
+    await b.sync();
+    expect(wraps(one), 1);
+    await b.sync(atOnce: true);
+    expect(wraps(one), 2);
+    // the same card is not sent again, though
+    await b.sync(atOnce: true);
+    expect(wraps(one), 2);
   });
 
   test('changed while it was sealed, it is not sent', () async {

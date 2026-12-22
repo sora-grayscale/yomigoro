@@ -788,6 +788,10 @@ abstract class LocaleKeys {
   static const share_some_hidden = 'share_some_hidden';
   static const share_change = 'share_change';
   static const share_none = 'share_none';
+  static const share_now = 'share_now';
+  static const share_now_done = 'share_now_done';
+  static const share_now_failed = 'share_now_failed';
+  static const share_due = 'share_due';
   static const diary_wikidata_none = 'diary_wikidata_none';
   static const diary_wikidata_none_kana = 'diary_wikidata_none_kana';
   static const diary_wikidata_no_more = 'diary_wikidata_no_more';

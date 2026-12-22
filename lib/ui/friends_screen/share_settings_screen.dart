@@ -19,6 +19,7 @@ import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_items.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
+import 'package:openreads/ui/friends_screen/reading_cards_sheet.dart';
 
 /// Whether [card] has fewer works than were chosen, as it has a limit
 bool worksCut(ReadingCard card, DiaryFile diary, ShareScope scope) =>
@@ -34,17 +35,24 @@ Future<void> openShareSettings(
   List<Book>? books,
 }) async {
   final friends = cubit ?? context.read<FriendsCubit>();
-  final automatic = context.read<CardSyncCubit>().state.enabled;
+  final sync = context.read<CardSyncCubit>();
   final navigator = Navigator.of(context);
   final shelf = books ?? await bookCubit.allBooks.first;
   if (!navigator.mounted) return;
-  await navigator.push(MaterialPageRoute<void>(
-    builder: (_) => ShareSettingsScreen(
-      cubit: friends,
-      books: shelf,
-      automatic: automatic,
-    ),
-  ));
+  final automatic = sync.state.enabled && friends.state.friendKeys.isNotEmpty;
+  // nothing goes while it is being chosen
+  sync.hold();
+  try {
+    await navigator.push(MaterialPageRoute<void>(
+      builder: (_) => ShareSettingsScreen(
+        cubit: friends,
+        books: shelf,
+        automatic: automatic,
+      ),
+    ));
+  } finally {
+    sync.release();
+  }
 }
 
 /// What friends are told of, kept as it is chosen (友達に共有するもの)
@@ -68,9 +76,24 @@ class ShareSettingsScreen extends StatefulWidget {
 
 class _ShareSettingsScreenState extends State<ShareSettingsScreen> {
   late final _name = TextEditingController(text: widget.cubit.state.myName);
+  late final FocusNode _nameFocus = FocusNode()
+    ..addListener(() {
+      if (!_nameFocus.hasFocus) _keepName();
+    });
+
+  /// Once it is typed, not each letter: a card has to be of someone
+  void _keepName() {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      _name.text = widget.cubit.state.myName;
+    } else if (name != widget.cubit.state.myName) {
+      widget.cubit.setMyName(name);
+    }
+  }
 
   @override
   void dispose() {
+    _nameFocus.dispose();
     _name.dispose();
     super.dispose();
   }
@@ -80,17 +103,21 @@ class _ShareSettingsScreenState extends State<ShareSettingsScreen> {
       .length;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _keepName();
+      },
+      child: Scaffold(
         appBar: AppBar(title: Text(LocaleKeys.share_settings.tr())),
         body: BlocBuilder<FriendsCubit, FriendsState>(
           bloc: widget.cubit,
-          buildWhen: (a, b) => a.scope != b.scope,
+          buildWhen: (a, b) => a.scope != b.scope || a.myName != b.myName,
           builder: (context, state) => ValueListenableBuilder<DiaryFile>(
             valueListenable: Diary.current,
             builder: (context, diary, _) => _list(context, state.scope, diary),
           ),
         ),
-      );
+      ));
 
   Widget _list(BuildContext context, ShareScope scope, DiaryFile diary) {
     final style = DiaryText(context);
@@ -144,12 +171,15 @@ class _ShareSettingsScreenState extends State<ShareSettingsScreen> {
                   decoration: InputDecoration(
                     labelText: LocaleKeys.my_display_name.tr(),
                   ),
-                  // a card has to be of someone
-                  onChanged: (name) {
-                    if (name.trim().isNotEmpty) widget.cubit.setMyName(name);
-                  },
+                  focusNode: _nameFocus,
+                  textInputAction: TextInputAction.done,
                 ),
               ),
+              if (widget.automatic)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: ShareNowButton(before: _keepName),
+                ),
               DiaryHeading(LocaleKeys.friend_books.tr(), indent: 16),
               ListTile(
                 title: Text(LocaleKeys.share_always.tr()),
