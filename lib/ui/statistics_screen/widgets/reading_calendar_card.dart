@@ -6,6 +6,9 @@ import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_log_entry.dart';
+import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
+import 'package:openreads/ui/diary_screen/diary_style.dart';
+import 'package:openreads/ui/statistics_screen/widgets/stat_section.dart';
 
 /// The days of a month books were read on, from the pages recorded
 class ReadingCalendarCard extends StatefulWidget {
@@ -43,69 +46,69 @@ class _ReadingCalendarCardState extends State<ReadingCalendarCard> {
         final isThisMonth =
             _month.year == _today.year && _month.month == _today.month;
 
-        return Card.filled(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(15, 10, 10, 15),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        LocaleKeys.reading_calendar.tr(),
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+        final style = DiaryText(context);
+        final numbers = NumberFormat.decimalPattern(dateFormat.locale);
+
+        return StatSection(
+          title: LocaleKeys.reading_calendar.tr(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (longest > 0)
+                Text(
+                  '${LocaleKeys.reading_streak.tr(args: ['$streak'])} · '
+                  '${LocaleKeys.longest_streak.tr(args: ['$longest'])}',
+                  style: style.meta,
+                ),
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: LocaleKeys.previous_month.tr(),
+                    onPressed: () => _moveMonth(-1),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                          DateFormat.yMMMM(dateFormat.locale).format(_month),
+                          style: style.caption,
+                          textAlign: TextAlign.center,
                         ),
-                      ),
+                        Text(
+                          LocaleKeys.month_reading.tr(
+                            args: [
+                              '${month.days}',
+                              numbers.format(month.pages)
+                            ],
+                          ),
+                          style: style.meta,
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      tooltip: LocaleKeys.previous_month.tr(),
-                      onPressed: () => _moveMonth(-1),
-                      icon: const Icon(Icons.chevron_left),
-                    ),
-                    Text(DateFormat.yMMM(dateFormat.locale).format(_month)),
-                    IconButton(
-                      tooltip: LocaleKeys.next_month.tr(),
-                      onPressed: isThisMonth ? null : () => _moveMonth(1),
-                      icon: const Icon(Icons.chevron_right),
-                    ),
-                  ],
-                ),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 4,
-                  children: [
-                    Text(
-                      LocaleKeys.month_reading.tr(
-                        args: ['${month.days}', '${month.pages}'],
-                      ),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    if (longest > 0)
-                      Text(
-                        '${LocaleKeys.reading_streak.tr(args: ['$streak'])}'
-                        '　${LocaleKeys.longest_streak.tr(args: ['$longest'])}',
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                _MonthGrid(
-                  month: _month,
-                  today: _today,
-                  days: days,
-                  onDayTap: (day) => _showDay(context, day),
-                ),
-                if (log.isEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    LocaleKeys.reading_calendar_empty.tr(),
-                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  IconButton(
+                    tooltip: LocaleKeys.next_month.tr(),
+                    onPressed: isThisMonth ? null : () => _moveMonth(1),
+                    icon: const Icon(Icons.chevron_right),
                   ),
                 ],
+              ),
+              _MonthGrid(
+                month: _month,
+                today: _today,
+                days: days,
+                onDayTap: (day) => _showDay(context, day),
+              ),
+              if (log.isEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  LocaleKeys.reading_calendar_empty.tr(),
+                  style: style.meta,
+                ),
               ],
-            ),
+            ],
           ),
         );
       },
@@ -122,6 +125,7 @@ class _ReadingCalendarCardState extends State<ReadingCalendarCard> {
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
         child: ListView(
           shrinkWrap: true,
@@ -132,15 +136,23 @@ class _ReadingCalendarCardState extends State<ReadingCalendarCard> {
                 LocaleKeys.read_on_day.tr(args: [
                   DateFormat.MMMEd(dateFormat.locale).format(day.day),
                 ]),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: DiaryText(context).title,
               ),
             ),
             for (final entry in day.books.entries)
               ListTile(
-                leading: const Icon(Icons.menu_book_outlined),
+                leading: books[entry.key] == null
+                    ? const SizedBox(width: 36)
+                    : ExcludeSemantics(
+                        child: SizedBox(
+                          width: 36,
+                          height: 54,
+                          child: BookCover(
+                            book: books[entry.key]!,
+                            cacheWidth: 144,
+                          ),
+                        ),
+                      ),
                 title: Text(books[entry.key]?.title ?? '—'),
                 subtitle: _authorOf(books[entry.key]),
                 trailing: entry.value > 0
@@ -171,6 +183,19 @@ class _MonthGrid extends StatelessWidget {
   final DateTime today;
   final Map<DateTime, ReadingDay> days;
   final void Function(ReadingDay day) onDayTap;
+
+  /// The one of the two inks that is read best on [fill]
+  static Color _readable(Color fill, ColorScheme colors) {
+    double contrast(Color ink) {
+      final a = ink.computeLuminance() + 0.05;
+      final b = fill.computeLuminance() + 0.05;
+      return a > b ? a / b : b / a;
+    }
+
+    return contrast(colors.onPrimary) > contrast(colors.onSurface)
+        ? colors.onPrimary
+        : colors.onSurface;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -220,8 +245,12 @@ class _MonthGrid extends StatelessWidget {
       final strength = day == null
           ? 0.0
           : most == 0
-              ? 0.25
-              : 0.25 + 0.75 * (day.pages / most);
+              ? 0.2
+              : 0.2 + 0.8 * (day.pages / most);
+      final fill = Color.alphaBlend(
+        colors.primary.withValues(alpha: strength),
+        Theme.of(context).scaffoldBackgroundColor,
+      );
       final isToday = date == today;
 
       return Expanded(
@@ -237,9 +266,7 @@ class _MonthGrid extends StatelessWidget {
               child: Container(
                 height: 36,
                 decoration: BoxDecoration(
-                  color: day == null
-                      ? null
-                      : colors.primary.withValues(alpha: strength),
+                  color: day == null ? null : fill,
                   borderRadius: BorderRadius.circular(8),
                   border: isToday
                       ? Border.all(color: colors.primary, width: 1.5)
@@ -251,7 +278,9 @@ class _MonthGrid extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: day != null ? FontWeight.bold : null,
-                      color: strength > 0.55 ? colors.onPrimary : null,
+                      color: day == null
+                          ? colors.onSurface
+                          : _readable(fill, colors),
                     ),
                   ),
                 ),

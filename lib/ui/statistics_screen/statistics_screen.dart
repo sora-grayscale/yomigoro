@@ -10,6 +10,7 @@ import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 
+import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/statistics_screen/widgets/statistics.dart';
 
 class StatisticsScreen extends StatefulWidget {
@@ -69,10 +70,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                                   child: Text(
                                     state.msg,
                                     textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      letterSpacing: 1.5,
-                                    ),
+                                    style: DiaryText(context).feeling,
                                   ),
                                 ),
                               );

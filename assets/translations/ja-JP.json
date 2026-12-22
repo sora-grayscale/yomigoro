@@ -518,6 +518,7 @@
     "import_storygraph_csv": "StoryGraph の CSV をインポート",
     "csv_not_valid": "選んだ取り込み方法と CSV ファイルが合いません",
     "reading_goal": "読書目標",
+    "change_reading_goal": "読書目標を変える",
     "books_lowercase": "冊",
     "reading_goal_change_warning": "今の目標が変わります。",
     "cover_search_error": "表紙を読み込めませんでした。オンライン検索が数分制限されていることがあります。しばらくしてからもう一度試してください。",

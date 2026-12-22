@@ -447,6 +447,9 @@ class StatsBloc extends Bloc<StatsEvent, StatsState> {
       return '';
     } else {
       int avgTime = readTimeInMilliSeconds ~/ countedBooks;
+      // an average of days says no more with its hours and minutes
+      final day = ReadingTime.toMilliSeconds(1, 0, 0).milliSeconds;
+      if (avgTime >= day) avgTime = (avgTime / day).round() * day;
       return ReadingTime.fromMilliSeconds(avgTime).toString();
     }
   }
