@@ -43,7 +43,7 @@
     "filter_by_finish_year": "読了年でフィルタ",
     "pages_lowercase": "ページ",
     "restore_summary": "本棚 {}冊／ゴミ箱 {}冊\n読書記録 {}件／読書メモ {}件",
-    "restore_missing_covers": "表紙が{}件見つかりません。該当する本は表紙なしで復元されます。",
+    "restore_missing_covers": "表紙が{}件見つかりません。該当する本や作品は、自分で付けた表紙なしで復元されます。",
     "restore_invalid_data": "バックアップを読み取れません。本棚は変更していません。",
     "restore_backup": "バックアップを復元",
     "books_for_later": "積読",

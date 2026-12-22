@@ -87,18 +87,18 @@ void main() {
           'created': '2026-12-01T00:00:00Z',
           'updated': '2026-12-01T00:00:00Z',
         };
-    final backup = Directory('${folder.path}/backup/diary_covers')
+    final backup = Directory('${folder.path}/backup')
       ..createSync(recursive: true);
-    File('${backup.path}/$there.jpg').writeAsBytesSync(jpeg);
-    File('${backup.path}/$broken.jpg').writeAsBytesSync([1, 2]);
-    File('${backup.parent.path}/books.backup').writeAsStringSync('');
-    File('${backup.parent.path}/$diaryFileName').writeAsStringSync(DiaryFile([
+    File('${backup.path}/diary_cover_$there.jpg').writeAsBytesSync(jpeg);
+    File('${backup.path}/diary_cover_$broken.jpg').writeAsBytesSync([1, 2]);
+    File('${backup.path}/books.backup').writeAsStringSync('');
+    File('${backup.path}/$diaryFileName').writeAsStringSync(DiaryFile([
       work(1, there),
       work(2, gone),
       work(3, '../books'),
       work(4, broken),
     ], const []).toText());
-    final plan = RestorePlan.read(backup.parent);
+    final plan = RestorePlan.read(backup);
     final works = plan.diary!.works;
     // under a new name, so no picture of the phone is written over
     expect(plan.diaryCovers.keys.single, isNot(there));
@@ -106,7 +106,8 @@ void main() {
     expect(plan.diaryCovers.values.single, jpeg);
     expect(plan.missingCovers, 2);
     expect(works, hasLength(4));
-    expect(works[1].containsKey('cover'), isFalse);
-    expect(works[3].containsKey('cover'), isFalse);
+    // the phone may still have them
+    expect(works[1]['cover'], gone);
+    expect(works[3]['cover'], broken);
   });
 }

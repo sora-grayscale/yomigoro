@@ -13,8 +13,12 @@ import 'package:openreads/logic/diary/diary_rules.dart';
 class OwnCovers {
   OwnCovers._();
 
-  /// The folder in the documents of the app, and in a backup
+  /// The folder in the documents of the app
   static const folder = 'diary_covers';
+
+  /// The file of a picture in a backup. Not in a folder: the web shelf
+  /// edits no backup with one.
+  static String backupName(String name) => 'diary_cover_$name.jpg';
 
   /// Set when the app starts; without it there are no pictures
   static Directory? directory;

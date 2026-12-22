@@ -46,7 +46,7 @@ class RestorePlan {
         return cover.existsSync() ? cover.readAsBytesSync() : null;
       },
       readDiaryCover: (name) {
-        final cover = file('${OwnCovers.folder}/$name.jpg');
+        final cover = file(OwnCovers.backupName(name));
         return cover.existsSync() ? cover.readAsBytesSync() : null;
       },
     );
@@ -128,7 +128,8 @@ class RestorePlan {
   }
 
   /// The work with its picture under a new name, so that none of the phone
-  /// is written over; without one, it has the cover found for it
+  /// is written over. Without one the work keeps the name: the phone may
+  /// still have it, else the work has the cover found for it.
   DiaryRow _withCover(
       DiaryRow work, Uint8List? Function(String name) readDiaryCover) {
     final name = diaryOwnCover(work);
@@ -136,7 +137,7 @@ class RestorePlan {
     final bytes = readDiaryCover(name);
     if (bytes == null || !isOwnCover(bytes)) {
       missingCovers++;
-      return {...work}..remove('cover');
+      return work;
     }
     final fresh = Diary.newId();
     diaryCovers[fresh] = bytes;

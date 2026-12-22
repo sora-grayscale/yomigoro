@@ -162,7 +162,7 @@ class BackupExport {
       for (final work in diary.works) {
         final file = OwnCovers.of(work);
         if (file == null) continue;
-        covers['${OwnCovers.folder}/${file.path.split('/').last}'] =
+        covers[OwnCovers.backupName(diaryOwnCover(work))] =
             await file.readAsBytes();
       }
 
@@ -245,7 +245,7 @@ class _BackupContents {
 
 // a backup of version 5: books.backup, challenges.backup,
 // reading_log.backup, book_memos.backup, diary.backup, <id>.jpg covers,
-// diary_covers/<name>.jpg covers chosen for works and info.txt in a zip
+// diary_cover_<name>.jpg covers chosen for works and info.txt in a zip
 List<int> _encodeBackup(_BackupContents contents) {
   final plan = RestorePlan.parse(
     records: contents.books,
