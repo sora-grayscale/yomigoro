@@ -301,6 +301,17 @@ class DiaryCovers {
     round.value++;
   }
 
+  /// Takes the user's own cover off a work that stays
+  static Future<void> removeOwn(String workId) async {
+    final file = _ownFile(await _ownFolder(), workId);
+    if (await file.exists()) await file.delete();
+    _own.remove(workId);
+    round.value++;
+  }
+
+  /// The user's own cover of a work, null for none
+  static Future<DiaryCover?> ownOf(String workId) => _ownOf(workId);
+
   /// Puts the own cover of a deleted work aside, for [restoreOwn]; it is
   /// deleted when the app starts again
   static Future<void> deleteOwn(String workId) async {

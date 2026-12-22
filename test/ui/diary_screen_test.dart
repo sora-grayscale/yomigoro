@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -8,7 +10,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openreads/database/ja_columns.dart';
 import 'package:openreads/logic/diary/diary.dart';
+import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
 import 'package:openreads/logic/diary/diary_covers.dart';
+import 'package:openreads/ui/diary_screen/diary_cover_choice.dart';
 import 'package:openreads/logic/diary/diary_lookup.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_store.dart';
@@ -609,7 +614,7 @@ void main() {
       for (var i = 0; i < 100 && !done(); i++) {
         await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 10)));
-        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 10));
       }
       expect(done(), isTrue);
       await tester.pumpAndSettle();
@@ -655,6 +660,78 @@ void main() {
       expect(diary.entries.single['text'], 'トイレの光がきれいだった');
       expect(diary.entries.single['date'], Diary.today());
       expect(find.textContaining('トイレの光'), findsOneWidget);
+    });
+
+    testWidgets('a cover of one\'s own is chosen, undone and taken away',
+        (tester) async {
+      await open(tester);
+      final folder = Directory.systemTemp.createTempSync('own-cover-ui');
+      DiaryCovers.ownDirectory = folder;
+      final pick = pickCoverPicture;
+      addTearDown(() {
+        DiaryCovers.ownDirectory = null;
+        pickCoverPicture = pick;
+        folder.deleteSync(recursive: true);
+      });
+      final picture = img.encodeJpg(img.Image(width: 20, height: 30));
+      final asked = <ImageSource>[];
+      pickCoverPicture = (_, source) async {
+        asked.add(source);
+        return picture;
+      };
+      final id = Diary.newId(), now = Diary.now();
+      unawaited(Diary.save(work: {
+        'id': id,
+        'kind': 'movie',
+        'title': 'ぼくの映画',
+        'created': now,
+        'updated': now,
+      }));
+      await settle(tester, () => Diary.current.value.works.isNotEmpty);
+      await pumpAt(tester, WorkScreen(workId: id),
+          width: 360, scale: 1.0, messenger: snackbarKey);
+      final file = File('${folder.path}/$id.jpg');
+      final add = find.byIcon(Icons.add_a_photo_outlined);
+      await settle(tester, () => add.evaluate().isNotEmpty);
+
+      // without a cover, a tap asks for one at once
+      final photos = find.text('写真から選ぶ');
+      await tester.tap(find.byTooltip('表紙を表示・変更'));
+      await settle(tester, () => photos.evaluate().isNotEmpty);
+      expect(find.text('この表紙を外す'), findsNothing);
+      await tester.tap(photos);
+      await settle(tester, () => find.text('表紙を変えました').evaluate().isNotEmpty);
+      final chosen = file.readAsBytesSync();
+      expect(asked, [ImageSource.gallery]);
+      expect(add, findsNothing);
+
+      // with one, it's opened large, and changed from there
+      await tester.tap(find.byTooltip('表紙を表示・変更'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('提供元'), findsNothing);
+      final remove = find.text('この表紙を外す');
+      await tester.tap(find.text('表紙を変える'));
+      await settle(tester, () => remove.evaluate().isNotEmpty);
+      await tester.tap(remove);
+      await settle(tester, () => find.text('表紙を外しました').evaluate().isNotEmpty);
+      expect(file.existsSync(), isFalse);
+      expect(add, findsOneWidget);
+
+      await tester.tap(find.text('元に戻す'));
+      await settle(tester, () => add.evaluate().isEmpty);
+      expect(file.readAsBytesSync(), chosen);
+
+      // a file that isn't a picture leaves it as it was
+      pickCoverPicture = (_, __) async => Uint8List.fromList([1, 2, 3]);
+      await tester.tap(find.byType(PopupMenuButton<void>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('表紙を変える'));
+      final camera = find.text('写真を撮る');
+      await settle(tester, () => camera.evaluate().isNotEmpty);
+      await tester.tap(camera);
+      await settle(tester,
+          () => find.textContaining('表紙にできませんでした').evaluate().isNotEmpty);
+      expect(file.readAsBytesSync(), chosen);
     });
 
     group('going on with a series', () {

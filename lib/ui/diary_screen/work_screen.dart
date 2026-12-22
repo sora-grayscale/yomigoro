@@ -6,6 +6,7 @@ import 'package:openreads/logic/diary/diary_next.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
+import 'package:openreads/ui/diary_screen/diary_cover_choice.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_going.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
@@ -155,6 +156,10 @@ class WorkScreen extends StatelessWidget {
               PopupMenuButton<void>(
                 itemBuilder: (_) => [
                   PopupMenuItem(
+                    onTap: () => chooseDiaryCover(context, work),
+                    child: Text(LocaleKeys.diary_cover_change.tr()),
+                  ),
+                  PopupMenuItem(
                     onTap: () => _delete(context, work),
                     child: Text(LocaleKeys.diary_delete_work.tr()),
                   ),
@@ -174,10 +179,13 @@ class WorkScreen extends StatelessWidget {
                       cover: Tooltip(
                         message: LocaleKeys.diary_cover_open.tr(),
                         child: GestureDetector(
-                          onTap: () => showDiaryCover(context, work),
+                          onTap: () => openDiaryCover(context, work),
                           child: Hero(
                             tag: 'cover $workId',
-                            child: DiaryCoverImage(work: work, width: 120),
+                            child: DiaryCoverImage(
+                                work: work,
+                                width: 120,
+                                whenNone: const _AddCover()),
                           ),
                         ),
                       ),
@@ -292,6 +300,22 @@ class _Header extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [cover, const SizedBox(width: 20), Expanded(child: text)],
+    );
+  }
+}
+
+/// On a cover made of the title, as a picture can be added by a tap
+class _AddCover extends StatelessWidget {
+  const _AddCover();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Align(
+      alignment: Alignment.bottomRight,
+      child: Padding(
+        padding: EdgeInsets.all(8),
+        child: Icon(Icons.add_a_photo_outlined, size: 20, color: Colors.white),
+      ),
     );
   }
 }
