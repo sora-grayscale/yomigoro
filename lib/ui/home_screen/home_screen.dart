@@ -298,6 +298,15 @@ class _HomeScreenState extends State<HomeScreen> {
     menuOptions.add(LocaleKeys.settings.tr());
   }
 
+  // the bars go while a long list is scrolled down
+  final _barsHidden = BarsHidden();
+
+  @override
+  void dispose() {
+    _barsHidden.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     appBarHeight = AppBar().preferredSize.height;
@@ -386,6 +395,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (currentPageIndex == _booksPage) {
                   context.read<SelectedBooksCubit>().resetSelection();
                 } else {
+                  _barsHidden.show();
                   setState(() {
                     currentPageIndex = _booksPage;
                   });
@@ -398,17 +408,27 @@ class _HomeScreenState extends State<HomeScreen> {
                 // changed doesn't bring the selection to another page
                 appBar: list.isNotEmpty && currentPageIndex == _booksPage
                     ? _buildMultiSelectAppBar(context, list)
-                    : _buildAppBar(context),
+                    : HidingAppBar(
+                        hidden: _barsHidden,
+                        child: _buildAppBar(context),
+                      ),
                 floatingActionButton: _buildFAB(context, themeState, list),
-                body: _buildScaffoldBody(),
-                bottomNavigationBar: HomeNavigationBar(
-                  currentIndex: currentPageIndex,
-                  onTap: (index) {
-                    context.read<SelectedBooksCubit>().resetSelection();
-                    setState(() {
-                      currentPageIndex = index;
-                    });
-                  },
+                body: NotificationListener<ScrollNotification>(
+                  onNotification: _barsHidden.onScroll,
+                  child: _buildScaffoldBody(),
+                ),
+                bottomNavigationBar: HidingBottomBar(
+                  hidden: _barsHidden,
+                  child: HomeNavigationBar(
+                    currentIndex: currentPageIndex,
+                    onTap: (index) {
+                      context.read<SelectedBooksCubit>().resetSelection();
+                      _barsHidden.show();
+                      setState(() {
+                        currentPageIndex = index;
+                      });
+                    },
+                  ),
                 ),
               ),
             ));
