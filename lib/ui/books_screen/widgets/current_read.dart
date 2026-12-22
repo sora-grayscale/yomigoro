@@ -110,7 +110,8 @@ class CurrentReadCard extends StatelessWidget {
               SizedBox(
                   width: 48,
                   height: 72,
-                  child: ExcludeSemantics(child: BookCover(book: book))),
+                  child: ExcludeSemantics(
+                      child: BookCover(book: book, cacheWidth: 160))),
               const SizedBox(width: 12),
               Expanded(
                   child: Column(
@@ -132,7 +133,9 @@ class CurrentReadCard extends StatelessWidget {
                               fontWeight: FontWeight.bold)),
                   ]),
                   Text(title,
-                      maxLines: 1,
+                      maxLines: MediaQuery.textScalerOf(context).scale(10) > 13
+                          ? 2
+                          : 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
                           color: colors.onPrimary,

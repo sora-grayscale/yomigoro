@@ -11,6 +11,7 @@ class BookCardGrid extends StatelessWidget {
     required this.heroTag,
     required this.addBottomPadding,
     this.onLongPressed,
+    this.marked = false,
   });
 
   final Book book;
@@ -19,22 +20,21 @@ class BookCardGrid extends StatelessWidget {
   final Function() onPressed;
   final Function()? onLongPressed;
 
+  /// Whether marks are over the top of the cover
+  final bool marked;
+
   @override
   Widget build(BuildContext context) {
     // nothing beside the cover says what it is
     return Semantics(
       container: true,
       button: true,
-      label: [
-        book.title,
-        if (book.subtitle?.isNotEmpty == true) book.subtitle!,
-        if (book.author.isNotEmpty) book.author,
-      ].join('、'),
+      label: BookCover.label(book),
       child: InkWell(
         onTap: onPressed,
         onLongPress: onLongPressed,
         borderRadius: BorderRadius.circular(diaryCoverRadius),
-        child: BookCover(book: book, heroTag: heroTag),
+        child: BookCover(book: book, heroTag: heroTag, marked: marked),
       ),
     );
   }

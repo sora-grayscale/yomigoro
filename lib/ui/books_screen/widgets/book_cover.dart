@@ -7,17 +7,45 @@ import 'package:openreads/ui/diary_screen/diary_cover.dart';
 /// The cover of a book, filling the space it is given (2 by 3 on the
 /// shelf): its picture, else one made of its title and author
 class BookCover extends StatelessWidget {
-  const BookCover({super.key, required this.book, this.heroTag});
+  const BookCover({
+    super.key,
+    required this.book,
+    this.heroTag,
+    this.marked = false,
+    this.cacheWidth,
+  });
 
   final Book book;
 
   /// Flies to the cover on the screen of the book; made covers stay
   final String? heroTag;
 
+  /// Whether marks are over the top of the cover, which a made title is
+  /// kept clear of
+  final bool marked;
+
+  /// For small covers, not to hold large pictures
+  final int? cacheWidth;
+
+  /// All a cover alone says, for screen readers
+  static String label(Book book) => [
+        book.title,
+        if (book.subtitle?.isNotEmpty == true) book.subtitle!,
+        if (book.author.isNotEmpty) book.author,
+      ].join('、');
+
   @override
   Widget build(BuildContext context) {
     final file = book.getCoverFile();
-    final made = TitleCover(title: book.title, foot: book.author);
+    final made = TitleCover(
+      title: book.title,
+      // the volume first, books of a series differ by it alone
+      foot: [
+        if (book.subtitle?.isNotEmpty == true) book.subtitle!,
+        if (book.author.isNotEmpty) book.author,
+      ].join(' · '),
+      top: marked ? 22 : 0,
+    );
     final radius = BorderRadius.circular(diaryCoverRadius);
     Widget cover = ClipRRect(
       borderRadius: radius,
@@ -28,6 +56,7 @@ class BookCover extends StatelessWidget {
           Image.file(
             file,
             fit: BoxFit.cover,
+            cacheWidth: cacheWidth,
             errorBuilder: (_, __, ___) => made,
             frameBuilder: (context, child, frame, atOnce) => atOnce
                 ? child

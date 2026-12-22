@@ -156,14 +156,18 @@ Color diaryCoverTone(Object? title) => _tones[_hash(diaryFold(title)) % 8];
 /// A cover made of a [title], for works and books that have none, with a
 /// line at the [foot]: the year of a work, the author of a book
 class TitleCover extends StatelessWidget {
-  const TitleCover({super.key, required this.title, this.foot = ''});
+  const TitleCover(
+      {super.key, required this.title, this.foot = '', this.top = 0});
 
   final String title;
   final String foot;
 
+  /// Room kept above the title, for marks over the cover
+  final double top;
+
   @override
   Widget build(BuildContext context) => CustomPaint(
-        painter: _TitlePage(title: title, foot: foot),
+        painter: _TitlePage(title: title, foot: foot, top: top),
         child: const SizedBox.expand(),
       );
 }
@@ -172,10 +176,11 @@ class TitleCover extends StatelessWidget {
 /// Japanese book, or across it in Latin letters, over a large disc placed
 /// by the title, with a line at the foot
 class _TitlePage extends CustomPainter {
-  _TitlePage({required this.title, required this.foot});
+  _TitlePage({required this.title, required this.foot, this.top = 0});
 
   final String title;
   final String foot;
+  final double top;
 
   static const _fonts = ['Hiragino Mincho ProN', 'Noto Serif CJK JP', 'serif'];
 
@@ -215,7 +220,7 @@ class _TitlePage extends CustomPainter {
       w * (0.42 + (hash >> 13) % 4 / 10),
       Paint()..color = _cream.withValues(alpha: 0.10),
     );
-    final small = w < 72;
+    final small = w < 64;
     final margin = w * (small ? 0.14 : 0.12);
     if (foot.isNotEmpty && !small) {
       final text =
@@ -223,11 +228,11 @@ class _TitlePage extends CustomPainter {
       text.paint(canvas, Offset(margin, h - margin - text.height));
     }
     final room = Size(w - margin * 2,
-        h - margin * (small ? 2 : 2.6) - (small ? 0 : max(8, w * 0.075)));
+        h - top - margin * (small ? 2 : 2.6) - (small ? 0 : max(8, w * 0.075)));
     if (_japanese.hasMatch(title)) {
-      _down(canvas, Offset(margin, margin), room, w);
+      _down(canvas, Offset(margin, margin + top), room, w);
     } else {
-      _across(canvas, Offset(margin, margin), room, w);
+      _across(canvas, Offset(margin, margin + top), room, w);
     }
     canvas.restore();
   }
@@ -284,7 +289,8 @@ class _TitlePage extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TitlePage old) => old.title != title || old.foot != foot;
+  bool shouldRepaint(_TitlePage old) =>
+      old.title != title || old.foot != foot || old.top != top;
 }
 
 /// The cover, large and out of focus, behind the top of a work's screen

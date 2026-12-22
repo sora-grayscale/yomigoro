@@ -116,6 +116,34 @@ void main() {
     expect(size.height / size.width, closeTo(1.5, 0.02));
   });
 
+  testWidgets('made covers tell volumes apart and keep clear of marks',
+      (tester) async {
+    await pumpAt(
+      tester,
+      BlocProvider(
+        create: (_) => SelectedBooksCubit(),
+        child: BooksGrid(
+          books: [
+            _book(title: '銀の匙', author: '荒川 弘').copyWith(subtitle: '巻2'),
+            _book(title: '雪国', author: '川端 康成', status: BookStatus.read)
+          ],
+          listNumber: 0,
+          allBooksCount: 2,
+          gridType: DisplayType.grid,
+          gridSize: 3,
+          titleOverCover: true,
+        ),
+      ),
+      width: 360,
+      scale: 1.0,
+    );
+    final covers =
+        tester.widgetList<TitleCover>(find.byType(TitleCover)).toList();
+    expect(covers.first.foot, '巻2 · 荒川 弘');
+    expect(covers.first.top, greaterThan(0));
+    expect(covers.last.top, 0);
+  });
+
   testWidgets('a cover alone says its title and author', (tester) async {
     final handle = tester.ensureSemantics();
     await pumpAt(tester, cards['grid']!(_book(author: '著者 名前')),

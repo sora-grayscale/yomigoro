@@ -133,7 +133,8 @@ class _Pick extends StatelessWidget {
     final thumbnail = SizedBox(
       width: 52,
       height: 78,
-      child: BookCover(book: pick.book, heroTag: 'next_${pick.book.id}'),
+      child: BookCover(
+          book: pick.book, heroTag: 'next_${pick.book.id}', cacheWidth: 156),
     );
     return Material(
       color: theme.colorScheme.secondaryContainer.withAlpha(150),

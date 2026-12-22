@@ -15,6 +15,7 @@ class BookCardGridDetailed extends StatelessWidget {
     required this.heroTag,
     required this.addBottomPadding,
     this.onLongPressed,
+    this.marked = false,
   });
 
   final Book book;
@@ -22,6 +23,9 @@ class BookCardGridDetailed extends StatelessWidget {
   final bool addBottomPadding;
   final Function() onPressed;
   final Function()? onLongPressed;
+
+  /// Whether marks are over the top of the cover
+  final bool marked;
 
   /// How high a cell [width] wide is: a cover of 2 by 3, and under it the
   /// title and author, whatever the size of the text
@@ -43,14 +47,16 @@ class BookCardGridDetailed extends StatelessWidget {
   Widget build(BuildContext context) {
     final overlay =
         context.select((DisplayCubit c) => c.state.showTitleOverCover);
+    // a made cover says the title itself
+    final made = book.getCoverFile() == null;
     final colors = Theme.of(context).colorScheme;
     final style = DiaryText(context);
     final radius = BorderRadius.circular(diaryCoverRadius);
     final cover = ClipRRect(
       borderRadius: radius,
       child: Stack(fit: StackFit.expand, children: [
-        BookCover(book: book, heroTag: heroTag),
-        if (overlay)
+        BookCover(book: book, heroTag: heroTag, marked: marked),
+        if (overlay && !made)
           Padding(
               padding: const EdgeInsets.fromLTRB(4, 28, 4, 4),
               child: Align(
@@ -72,7 +78,9 @@ class BookCardGridDetailed extends StatelessWidget {
       child: Padding(
           padding: const EdgeInsets.all(3),
           child: overlay
-              ? cover
+              ? made
+                  ? Semantics(label: BookCover.label(book), child: cover)
+                  : cover
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

@@ -320,8 +320,18 @@ class _BooksGridState extends State<BooksGrid>
   Widget _buildCard(int index, String heroTag, bool multiSelectMode) {
     return BlocBuilder<DisplayCubit, DisplayState>(
       builder: (context, state) {
+        final book = widget.books[index];
+        // the pin, the format, the progress or the number of volumes
+        final marked = book.pinned ||
+            widget.seriesGroups?[book.id] != null ||
+            (book.status == BookStatus.inProgress &&
+                readingProgress(book) != null) ||
+            (state.bookFormatOnList &&
+                (book.bookFormat == BookFormat.ebook ||
+                    book.bookFormat == BookFormat.audiobook));
         if (state.type == DisplayType.detailedGrid) {
           return BookCardGridDetailed(
+            marked: marked,
             book: widget.books[index],
             heroTag: heroTag,
             addBottomPadding: (widget.books.length == index + 1),
@@ -334,6 +344,7 @@ class _BooksGridState extends State<BooksGrid>
           );
         } else {
           return BookCardGrid(
+            marked: marked,
             book: widget.books[index],
             heroTag: heroTag,
             addBottomPadding: (widget.books.length == index + 1),
