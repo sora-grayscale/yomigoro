@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
@@ -10,8 +8,9 @@ import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_calendar.dart';
 import 'package:openreads/ui/diary_screen/diary_items.dart';
-import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
+import 'package:openreads/ui/diary_screen/diary_wanted.dart';
+import 'package:openreads/ui/diary_screen/diary_works.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:openreads/ui/diary_screen/work_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -149,6 +148,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
       );
 
   Widget _buildEmpty() {
+    final diary = Diary.current.value;
+    final wanted = diaryWanted(diary.works, diary.entries).length;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -168,6 +169,26 @@ class _DiaryScreenState extends State<DiaryScreen> {
               onPressed: () => showEntrySheet(context),
               child: Text(LocaleKeys.diary_record_first.tr()),
             ),
+            const SizedBox(height: 4),
+            // what was put there is under 作品, so it is shown
+            if (wanted == 0)
+              TextButton.icon(
+                onPressed: () async {
+                  await showWantSheet(context);
+                  if (mounted && Diary.current.value.works.isNotEmpty) {
+                    setState(() => DiaryScreen._view = _View.works);
+                  }
+                },
+                icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                label: Text(LocaleKeys.diary_want_first.tr()),
+              )
+            else
+              TextButton.icon(
+                onPressed: () =>
+                    setState(() => DiaryScreen._view = _View.works),
+                icon: const Icon(Icons.bookmark_rounded, size: 18),
+                label: Text(LocaleKeys.diary_want_see.tr(args: ['$wanted'])),
+              ),
           ],
         ),
       ),
@@ -209,6 +230,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
       entriesOf.putIfAbsent(entry['work_id'], () => []).add(entry);
     }
     final grid = DiaryScreen.showGrid.value;
+    final wantedIds = diaryWanted(diary.works, diary.entries);
+    final shown = <Object?>{};
     final seen = <Widget>[], unseen = <Widget>[];
     for (final id in diaryWorkOrder(diary.works, diary.entries)) {
       final work = byId[id]!;
@@ -218,15 +241,18 @@ class _DiaryScreenState extends State<DiaryScreen> {
               .any((key) => diaryFold(work[key]).contains(typed))) {
         continue;
       }
+      shown.add(id);
       final summary = DiarySummary.of(entriesOf[id] ?? const []);
+      // above, in the queue; one seen before is among the seen too
+      if (summary.unseen && wantedIds.contains(id)) continue;
       (summary.unseen ? unseen : seen).add(grid
-          ? _WorkTile(
+          ? DiaryWorkTile(
               key: ValueKey(id),
               work: work,
               summary: summary,
               onTap: () => _openWork(id),
             )
-          : _WorkRow(
+          : DiaryWorkRow(
               key: ValueKey(id),
               work: work,
               summary: summary,
@@ -286,12 +312,23 @@ class _DiaryScreenState extends State<DiaryScreen> {
           child: LayoutBuilder(
             builder: (context, box) => CustomScrollView(
               slivers: [
+                SliverToBoxAdapter(
+                  child: DiaryWantedRow(
+                    works: [
+                      for (final id in wantedIds)
+                        if (shown.contains(id)) byId[id]!,
+                    ],
+                    // nothing to add while looking for something
+                    filtered: typed.isNotEmpty || kind != null,
+                    onOpen: _openWork,
+                  ),
+                ),
                 const SliverToBoxAdapter(child: SizedBox(height: 12)),
-                _worksSliver(seen, grid, box.maxWidth),
+                diaryWorksSliver(context, seen, grid, box.maxWidth),
                 if (unseen.isNotEmpty) ...[
                   SliverToBoxAdapter(
                       child: DiaryHeading(LocaleKeys.diary_unseen.tr())),
-                  _worksSliver(unseen, grid, box.maxWidth),
+                  diaryWorksSliver(context, unseen, grid, box.maxWidth),
                 ],
                 const SliverToBoxAdapter(child: SizedBox(height: 96)),
               ],
@@ -299,164 +336,6 @@ class _DiaryScreenState extends State<DiaryScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  /// Three covers across a phone, more on a wider screen
-  Widget _worksSliver(List<Widget> works, bool grid, double width) {
-    final delegate = SliverChildBuilderDelegate(
-      (_, index) => works[index],
-      childCount: works.length,
-    );
-    if (!grid) return SliverList(delegate: delegate);
-    const gap = 8.0;
-    // two when the words under them are large
-    final least = MediaQuery.textScalerOf(context).scale(1) > 1.5 ? 2 : 3;
-    final across = max(least, (width - 32 + gap) ~/ (132 + gap));
-    final cover = (width - 32 - gap * (across - 1)) / across;
-    return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      sliver: SliverGrid(
-        delegate: delegate,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: across,
-          crossAxisSpacing: gap,
-          mainAxisSpacing: 16,
-          mainAxisExtent: cover * 1.5 + _WorkTile.captionHeight(context),
-        ),
-      ),
-    );
-  }
-}
-
-/// A work of the list: its kind when told, title, year and creators, its
-/// rating and how often it was seen
-class _WorkRow extends StatelessWidget {
-  const _WorkRow({
-    super.key,
-    required this.work,
-    required this.summary,
-    required this.showKind,
-    required this.onTap,
-  });
-
-  final DiaryRow work;
-  final DiarySummary summary;
-  final bool showKind;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = DiaryText(context);
-    final line = diaryWorkLine(work, kind: showKind);
-    final locale = Localizations.localeOf(context).toString();
-    final last = summary.lastDate;
-    final trailing = [
-      if (summary.rating != null) diaryRatingText(summary.rating!),
-      // episodes aren't seeing it again
-      if (diaryEpisodic(work) && summary.times > 0)
-        LocaleKeys.diary_count.tr(args: ['${summary.times}'])
-      else if (summary.times > 1)
-        LocaleKeys.diary_times.tr(args: ['${summary.times}']),
-    ].join(' · ');
-    // the list is in the order of these
-    final when = last == null
-        ? null
-        : last.length == 10
-            ? DateFormat.yMd(locale).format(DateTime.parse(last))
-            : diaryDateText(context, last);
-
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 20, 8),
-        child: Row(
-          children: [
-            DiaryCoverImage(work: work, width: 44),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(work['title'] as String, style: style.title),
-                  if (line.isNotEmpty) Text(line, style: style.meta),
-                ],
-              ),
-            ),
-            if (trailing.isNotEmpty || when != null) ...[
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (trailing.isNotEmpty) Text(trailing, style: style.accent),
-                  if (when != null) Text(when, style: style.meta),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A cover on the wall of works, its title and rating under it
-class _WorkTile extends StatelessWidget {
-  const _WorkTile({
-    super.key,
-    required this.work,
-    required this.summary,
-    required this.onTap,
-  });
-
-  final DiaryRow work;
-  final DiarySummary summary;
-  final VoidCallback onTap;
-
-  /// Of the two lines under a cover, at the size of text chosen
-  static double captionHeight(BuildContext context) =>
-      8 + MediaQuery.textScalerOf(context).scale(36);
-
-  @override
-  Widget build(BuildContext context) {
-    final style = DiaryText(context);
-    final line = [
-      if (summary.rating != null) diaryRatingText(summary.rating!),
-      // episodes aren't seeing it again
-      if (diaryEpisodic(work) && summary.times > 0)
-        LocaleKeys.diary_count.tr(args: ['${summary.times}'])
-      else if (summary.times > 1)
-        LocaleKeys.diary_times.tr(args: ['${summary.times}']),
-    ].join('  ');
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(diaryCoverRadius),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LayoutBuilder(
-              builder: (_, box) => Hero(
-                tag: 'cover ${work['id']}',
-                child: DiaryCoverImage(work: work, width: box.maxWidth),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              work['title'] as String,
-              style: style.caption,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            if (line.isNotEmpty)
-              Text(line,
-                  style: style.accent,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis),
-          ],
-        ),
-      ),
     );
   }
 }

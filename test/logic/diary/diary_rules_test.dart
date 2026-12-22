@@ -28,6 +28,7 @@ void main() {
       'kinds',
       'fresh',
       'months',
+      'wanted',
     ]) {
       expect(_cases[key], isNotEmpty, reason: key);
     }
@@ -175,6 +176,15 @@ void main() {
         final work = (c['work'] as Map).cast<String, Object?>();
         expect(diaryKind(work), c['kind']);
         expect(diaryEpisodic(work), c['episodic']);
+      });
+    }
+  });
+
+  group('diaryWanted', () {
+    for (final c in _cases['wanted'] as List) {
+      test(c['name'], () {
+        expect(
+            diaryWanted(_rows(c['works']), _rows(c['entries'])), c['expect']);
       });
     }
   });

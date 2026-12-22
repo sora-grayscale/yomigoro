@@ -155,10 +155,59 @@ func WorkOrder(works, entries []Row) []string {
 	return ids
 }
 
+// Wanted gives the IDs of the works in the queue to see (観たい), the last
+// put there first. A work is put there at the time it is "wanted", and is
+// out of it once a viewing is written at that time or later, unless the
+// viewing is of a day that was over by then everywhere on Earth: one of
+// years ago, added late, doesn't stop the work from being wanted again.
+func Wanted(works, entries []Row) []string {
+	type want struct {
+		id string
+		at time.Time
+	}
+	wants := map[string]want{}
+	for _, w := range works {
+		if at, ok := parseTime(w["wanted"]); ok {
+			wants[text(w, "id")] = want{text(w, "id"), at}
+		}
+	}
+	for _, e := range entries {
+		w, ok := wants[text(e, "work_id")]
+		if !ok || text(e, "type") != Viewing {
+			continue
+		}
+		created, ok := parseTime(e["created"])
+		if !ok || created.Before(w.at) {
+			continue
+		}
+		// local time is 12 hours behind at most
+		day := w.at.UTC().Add(-12 * time.Hour).Format("2006-01-02")
+		if date := text(e, "date"); date == "" || date >= day[:len(date)] {
+			delete(wants, w.id)
+		}
+	}
+	list := make([]want, 0, len(wants))
+	for _, w := range wants {
+		list = append(list, w)
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if !list[i].at.Equal(list[j].at) {
+			return list[i].at.After(list[j].at)
+		}
+		return list[i].id > list[j].id
+	})
+	ids := make([]string, len(list))
+	for i, w := range list {
+		ids[i] = w.id
+	}
+	return ids
+}
+
 // Suggest gives up to limit works for the title typed, by ID. With nothing
-// typed: up to two unseen, then the last seen, then the other unseen. Otherwise works whose title,
-// reading or original title is the text typed come first, then those that
-// start with it, then those that have it, each in the order of WorkOrder.
+// typed: up to two to see, those wanted before others unseen, then the last
+// seen, then the other unseen. Otherwise works whose title, reading or
+// original title is the text typed come first, then those that start with
+// it, then those that have it, each in the order of WorkOrder.
 func Suggest(works, entries []Row, typed string, limit int) []string {
 	order := WorkOrder(works, entries)
 	byID := map[string]Row{}
@@ -176,13 +225,21 @@ func Suggest(works, entries []Row, typed string, limit int) []string {
 	}
 	var buckets [3][]string
 	query := Fold(typed)
+	if query == "" {
+		first := Wanted(works, entries)
+		for _, id := range order {
+			if !seen[id] && !slices.Contains(first, id) {
+				first = append(first, id)
+			}
+		}
+		buckets[0] = first[:min(2, len(first))]
+	}
 	for _, id := range order {
 		if query == "" {
 			switch {
+			case slices.Contains(buckets[0], id):
 			case seen[id]:
 				buckets[1] = append(buckets[1], id)
-			case len(buckets[0]) < 2:
-				buckets[0] = append(buckets[0], id)
 			default:
 				buckets[2] = append(buckets[2], id)
 			}

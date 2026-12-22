@@ -18,7 +18,9 @@ import 'package:openreads/ui/diary_screen/diary_calendar.dart';
 import 'package:openreads/ui/diary_screen/diary_items.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_screen.dart';
+import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
+import 'package:openreads/ui/diary_screen/diary_wanted.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:openreads/ui/diary_screen/work_screen.dart';
 import 'package:path/path.dart';
@@ -106,6 +108,39 @@ void main() {
     // back to the timeline for the next test
     await tester.tap(find.text('記録'));
     await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  final queue = DiaryFile([
+    {..._diary.works[0], 'wanted': '2026-12-22T00:00:00Z'},
+    _diary.works[1],
+    {..._diary.works[2], 'wanted': '2026-12-22T01:00:00Z'},
+  ], _diary.entries);
+
+  forEachSize('the queue to see fits above the works',
+      (tester, width, scale) async {
+    Diary.current.value = queue;
+    await pumpAt(tester, const DiaryScreen(), width: width, scale: scale);
+    await tester.tap(find.text('作品'));
+    await tester.pumpAndSettle();
+    expect(find.text('まだ観ていない映画'), findsOneWidget);
+    // told once, not under まだ観ていない again
+    expect(find.text('まだ観ていない'), findsNothing);
+    await tester.tap(find.text('すべて見る'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DiaryCoverImage), findsNWidgets(2));
+    Navigator.of(tester.element(find.byType(WantedScreen))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('記録'));
+    await tester.pumpAndSettle();
+  });
+
+  forEachSize('the sheet to want a work fits', (tester, width, scale) async {
+    await pumpAt(tester, const EntrySheet(type: diaryViewing, want: true),
+        width: width, scale: scale);
+    await tester.enterText(find.byType(TextField), '千');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('千と千尋の神隠し'), findsOneWidget);
+    expect(find.text('「千」を観たいに追加'), findsOneWidget);
   });
 
   forEachSize('a work fits', (tester, width, scale) async {
@@ -698,6 +733,163 @@ void main() {
       expect(find.textContaining('トイレの光'), findsOneWidget);
     });
 
+    group('the queue to see', () {
+      List<String> wanted() =>
+          diaryWanted(Diary.current.value.works, Diary.current.value.entries);
+
+      Future<void> undo(WidgetTester tester, bool Function() done) async {
+        await tester.tap(find.byType(SnackBarAction));
+        await settle(tester, done);
+      }
+
+      testWidgets('takes a title from an empty diary, and lets it be undone',
+          (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        await tester.tap(find.text('観たい作品を追加'));
+        await tester.pumpAndSettle();
+        // only the title is asked for
+        expect(find.byType(TextField), findsOneWidget);
+        await tester.enterText(find.byType(TextField), 'ルックバック');
+        await tester.pump();
+        await tester.tap(find.text('「ルックバック」を観たいに追加'));
+        await settle(tester, () => wanted().isNotEmpty);
+        expect(find.byType(EntrySheet), findsNothing);
+        expect(Diary.current.value.entries, isEmpty);
+        // shown where it was put
+        expect(find.text('すべて見る'), findsOneWidget);
+        await undo(tester, () => Diary.current.value.works.isEmpty);
+        Diary.save(work: _diary.works.last, entry: _e(1, _unseen));
+        await settle(tester, () => Diary.current.value.works.isNotEmpty);
+        await tester.tap(find.text('記録'));
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('undone, keeps a work changed since', (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        showWantSheet(tester.element(find.byType(DiaryScreen)));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'ルックバック');
+        await tester.pump();
+        await tester.tap(find.widgetWithText(FilledButton, '観たいに追加'));
+        await settle(tester, () => wanted().isNotEmpty);
+        Diary.save(work: {
+          ...Diary.current.value.works.single,
+          'creators': '押山清高',
+          'updated': Diary.now(),
+        });
+        await settle(
+            tester, () => Diary.current.value.works.single['creators'] != null);
+        await undo(tester, () => wanted().isEmpty);
+        expect(Diary.current.value.works.single['creators'], '押山清高');
+      });
+
+      testWidgets('asks which of works of one title is wanted', (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        Diary.save(work: _diary.works.first, entry: _diary.entries.first);
+        await settle(tester, () => Diary.current.value.works.isNotEmpty);
+        showWantSheet(tester.element(find.byType(DiaryScreen)));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), '千と千尋の神隠し');
+        await tester.pump();
+        await tester.tap(find.widgetWithText(FilledButton, '観たいに追加'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('どれを観たいに入れますか'), findsOneWidget);
+        await tester.tap(find.text('キャンセル'));
+        await tester.pumpAndSettle();
+        expect(find.byType(EntrySheet), findsOneWidget);
+        expect(wanted(), isEmpty);
+        await tester.tap(find.widgetWithText(FilledButton, '観たいに追加'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('別の作品として追加'));
+        await settle(tester, () => Diary.current.value.works.length == 2);
+        expect(wanted(), isNot(contains(_spirited)));
+      });
+
+      testWidgets('is left by logging, and back when that is undone',
+          (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        Diary.save(work: {..._diary.works.last, 'wanted': Diary.now()});
+        await settle(tester, () => wanted().isNotEmpty);
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pumpAndSettle();
+        // the first suggested
+        await tester.tap(find.widgetWithText(ActionChip, 'まだ観ていない映画'));
+        await tester.pumpAndSettle();
+        // it is there already
+        expect(find.textContaining('記録せずに'), findsNothing);
+        await tester.tap(find.widgetWithText(FilledButton, '保存'));
+        await settle(tester, () => Diary.current.value.entries.isNotEmpty);
+        expect(wanted(), isEmpty);
+        await undo(tester, () => Diary.current.value.entries.isEmpty);
+        expect(wanted(), [_unseen]);
+      });
+
+      testWidgets('is offered in the sheet to log, till something is written',
+          (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pumpAndSettle();
+        final instead = find.textContaining('記録せずに');
+        expect(instead, findsNothing);
+        await tester.enterText(find.widgetWithText(TextField, '題名'), 'ルックバック');
+        await tester.pump();
+        expect(instead, findsOneWidget);
+        await tester.testTextInput.receiveAction(TextInputAction.next);
+        await tester.pumpAndSettle();
+        final feeling = find.widgetWithText(TextField, '感じたこと');
+        await tester.enterText(feeling, '線');
+        await tester.pump();
+        expect(instead, findsNothing);
+        await tester.enterText(feeling, '');
+        await tester.pump();
+        await tester.tap(instead);
+        await settle(tester, () => wanted().isNotEmpty);
+        expect(Diary.current.value.entries, isEmpty);
+      });
+
+      testWidgets('takes a work seen before, once', (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        Diary.save(work: _diary.works.first, entry: _diary.entries.first);
+        await settle(tester, () => Diary.current.value.works.isNotEmpty);
+        for (var i = 0; i < 2; i++) {
+          showWantSheet(tester.element(find.byType(DiaryScreen)));
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField), '千と');
+          await tester.pump();
+          await tester.tap(find.text('千と千尋の神隠し').last);
+          await settle(tester, () => wanted().isNotEmpty);
+          expect(find.byType(EntrySheet), findsNothing);
+          expect(Diary.current.value.works, hasLength(1));
+        }
+        expect(find.textContaining('もう観たいに入っています'), findsOneWidget);
+      });
+
+      testWidgets('let go of on the screen of a work', (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        Diary.save(work: _diary.works.last);
+        await settle(tester, () => Diary.current.value.works.isNotEmpty);
+        Navigator.of(tester.element(find.byType(DiaryScreen))).push(
+            MaterialPageRoute(
+                builder: (_) => const WorkScreen(workId: _unseen)));
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(FilledButton, '観た'), findsOneWidget);
+        await tester.tap(find.text('観たいに追加'));
+        await settle(tester, () => wanted().isNotEmpty);
+        await tester.tap(find.text('観たいから外す'));
+        // nothing was written about it, so it goes
+        await settle(tester, () => Diary.current.value.works.isEmpty);
+        expect(find.byType(WorkScreen), findsNothing);
+        await undo(tester, () => wanted().isNotEmpty);
+      });
+    });
+
     testWidgets('done on a title picks its work, and saves nothing',
         (tester) async {
       await open(tester);
@@ -992,6 +1184,31 @@ void main() {
         expect(work['creators'], 'ヴィム・ヴェンダース');
         expect((work['external_ids'] as Map)['wikidata'], 'Q117663112');
         expect(Diary.current.value.entries.single['text'], '木漏れ日');
+      });
+
+      testWidgets('wanting a work found, undone, leaves no trace',
+          (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        final before = _w(_spirited, 'パーフェクト・デイズ');
+        Diary.save(work: before, entry: _e(1, _spirited));
+        await settle(tester, () => Diary.current.value.works.isNotEmpty);
+        showWantSheet(tester.element(find.byType(DiaryScreen)));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'PERFECT DAYS');
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('PERFECT DAYS').last);
+        await tester.pumpAndSettle();
+        // it may be the one of that name in the diary
+        await tester.tap(find.widgetWithText(ListTile, 'パーフェクト・デイズ'));
+        await settle(
+            tester, () => Diary.current.value.works.single['wanted'] != null);
+        expect(Diary.current.value.works.single['year'], 2023);
+        await tester.tap(find.byType(SnackBarAction));
+        await settle(
+            tester, () => Diary.current.value.works.single['wanted'] == null);
+        expect(Diary.current.value.works.single, before);
       });
 
       testWidgets('a work found again is the one in the diary', (tester) async {
