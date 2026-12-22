@@ -13,7 +13,9 @@ import 'package:openreads/logic/bloc/stats_bloc/stats_bloc.dart';
 import 'package:openreads/main.dart';
 
 import 'package:openreads/model/book_read_stat.dart';
+import 'package:openreads/model/book_yearly_stat.dart';
 import 'package:openreads/model/yearly_challenge.dart';
+import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/finished_books_screen/finished_books_screen.dart';
 import 'package:openreads/ui/similiar_books_screen/similiar_books_screen.dart';
 import 'package:openreads/ui/statistics_screen/widgets/widgets.dart';
@@ -141,67 +143,21 @@ class Statistics extends StatelessWidget {
   ) {
     final tabs = List<Widget>.empty(growable: true);
 
-    tabs.add(
-      Tab(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(5),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: [
-                _buildReadingGoal(context, state, null),
-                const ReadingCalendarCard(),
-                _buildAllBooksStat(context),
-                _buildBookPiles(context, state),
-                _buildFinishedBooksByMonth(context, state, null),
-                _buildFinishedPagesByMonth(context, state, null),
-                _buildNumberOfFinishedBooks(context, state, null),
-                _buildNumberOfFinishedPages(context, state, null),
-                _buildAverageRating(context, state, null),
-                _buildAveragePages(context, state, null),
-                _buildAverageReadingTime(context, state, null),
-                _buildLongestBook(context, state, null),
-                _buildShortestBook(context, state, null),
-                _buildFastestRead(context, state, null),
-                _buildSlowestRead(context, state, null),
-                ..._buildTopCounts(context, state, null),
-                const SizedBox(height: 100)
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
-    for (var year in state.years) {
-      tabs.add(Tab(
+    for (final year in [null, ...state.years]) {
+      tabs.add(SingleChildScrollView(
+        // the last clear of the button to add
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.all(10.0),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: [
-                      _buildReadingGoal(context, state, year),
-                      _buildFinishedBooksByMonth(context, state, year),
-                      _buildFinishedPagesByMonth(context, state, year),
-                      _buildNumberOfFinishedBooks(context, state, year),
-                      _buildNumberOfFinishedPages(context, state, year),
-                      _buildAverageRating(context, state, year),
-                      _buildAveragePages(context, state, year),
-                      _buildAverageReadingTime(context, state, year),
-                      _buildLongestBook(context, state, year),
-                      _buildShortestBook(context, state, year),
-                      _buildFastestRead(context, state, year),
-                      _buildSlowestRead(context, state, year),
-                      ..._buildTopCounts(context, state, year),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            _buildReadingGoal(context, state, year),
+            if (year == null) const ReadingCalendarCard(),
+            _buildFigures(state, year),
+            _buildRecords(state, year),
+            _buildFinishedBooksByMonth(context, state, year),
+            _buildFinishedPagesByMonth(context, state, year),
+            if (year == null) _buildShelf(context),
+            ..._buildTopCounts(context, state, year),
           ],
         ),
       ));
@@ -354,12 +310,21 @@ class Statistics extends StatelessWidget {
 
         // past years without a goal only get a small button to set it
         if (!hasGoal && goalYear < currentYear) {
-          return Column(
-            children: [
-              if (onSharePressed != null)
-                ShareYearBox(onPressed: onSharePressed),
-              card,
-            ],
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (onSharePressed != null)
+                  FilledButton.tonalIcon(
+                    onPressed: onSharePressed,
+                    icon: const Icon(Icons.share_outlined, size: 18),
+                    label: Text(LocaleKeys.share_year_in_books.tr()),
+                  ),
+                card,
+              ],
+            ),
           );
         }
 
@@ -368,8 +333,9 @@ class Statistics extends StatelessWidget {
     );
   }
 
-  // the books to read and the books read, as piles
-  Widget _buildBookPiles(BuildContext context, StatsLoaded state) {
+  // the books by what is done with them, and those to read and read as
+  // piles
+  Widget _buildShelf(BuildContext context) {
     // wanted books aren't owned yet
     final toRead =
         state.forLaterBooks.where((e) => !hasTag(e, wantTag)).toList();
@@ -388,18 +354,38 @@ class Statistics extends StatelessWidget {
             ? LocaleKeys.pile_months.tr(args: ['${(days / 30).round()}'])
             : LocaleKeys.pile_years.tr(args: ['${(days / 365).round()}']);
 
-    final textTheme = Theme.of(context).textTheme;
-    return Card.filled(
-      child: Padding(
-        padding: const EdgeInsets.all(15),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              LocaleKeys.book_piles.tr(),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
+    return StatSection(
+      title: LocaleKeys.all_books_by_status.tr(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StatFigures(
+            [
+              // not the books read again, they're counted as in progress
+              StatFigure(
+                LocaleKeys.books_finished.tr(),
+                _number(state.finishedBooks
+                    .where((e) => e.status == BookStatus.read)
+                    .length),
+              ),
+              StatFigure(
+                LocaleKeys.books_in_progress.tr(),
+                _number(state.inProgressBooks.length),
+              ),
+              StatFigure(
+                LocaleKeys.books_for_later.tr(),
+                _number(toRead.length),
+              ),
+              if (state.unfinishedBooks.isNotEmpty)
+                StatFigure(
+                  LocaleKeys.books_unfinished.tr(),
+                  _number(state.unfinishedBooks.length),
+                ),
+            ],
+            most: 4,
+          ),
+          if (toRead.isNotEmpty || state.finishedBooks.isNotEmpty) ...[
+            const SizedBox(height: 20),
             Row(
               children: [
                 Expanded(
@@ -424,14 +410,14 @@ class Statistics extends StatelessWidget {
               ],
             ),
             if (days != null) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text(
                 LocaleKeys.pile_forecast.tr(args: [duration(days)]),
-                style: textTheme.bodyMedium,
+                style: DiaryText(context).meta,
               ),
             ],
           ],
-        ),
+        ],
       ),
     );
   }
@@ -444,10 +430,10 @@ class Statistics extends StatelessWidget {
     double heightCm,
     double otherHeightCm,
   ) {
-    const maxBar = 120.0;
+    const maxBar = 96.0;
     final highest = heightCm > otherHeightCm ? heightCm : otherHeightCm;
     final bar = highest > 0 ? maxBar * heightCm / highest : 0.0;
-    final colorScheme = Theme.of(context).colorScheme;
+    final style = DiaryText(context);
 
     return Column(
       children: [
@@ -456,34 +442,33 @@ class Statistics extends StatelessWidget {
           child: Align(
             alignment: Alignment.bottomCenter,
             child: Container(
-              width: 36,
+              width: 24,
               height: bar < 2 && heightCm > 0 ? 2 : bar,
               decoration: BoxDecoration(
-                color: colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(4),
+                color: style.colors.primary,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(4)),
               ),
             ),
           ),
         ),
+        Container(height: 1, color: style.colors.outlineVariant),
         const SizedBox(height: 6),
-        Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        Text(size, textAlign: TextAlign.center),
+        Text(title, style: style.caption, textAlign: TextAlign.center),
+        Text(size, style: style.meta, textAlign: TextAlign.center),
       ],
     );
   }
 
-  Widget _buildAllBooksStat(BuildContext context) {
-    return BooksByStatus(
-      title: LocaleKeys.all_books_by_status.tr(),
-      list: [
-        // not the books read again, they're counted as in progress
-        state.finishedBooks.where((e) => e.status == BookStatus.read).length,
-        state.inProgressBooks.length,
-        // wanted books aren't owned yet
-        state.forLaterBooks.where((e) => !hasTag(e, wantTag)).length,
-        state.unfinishedBooks.length,
-      ],
-    );
+  static String _number(int number) =>
+      NumberFormat.decimalPattern(dateFormat.locale).format(number);
+
+  /// The months of [year] (of all years when null), none read when absent
+  static List<int> _months(List<BookReadStat> stats, int? year) {
+    for (final stat in stats) {
+      if (stat.year == year) return stat.values;
+    }
+    return List.filled(12, 0);
   }
 
   Widget _buildFinishedBooksByMonth(
@@ -491,49 +476,15 @@ class Statistics extends StatelessWidget {
     StatsLoaded state,
     int? year,
   ) {
-    final emptyList = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-
-    List<int> finishedBooksByMonthPaperbackBooks = emptyList;
-    List<int> finishedBooksByMonthHardcoverBooks = emptyList;
-    List<int> finishedBooksByMonthEbooks = emptyList;
-    List<int> finishedBooksByMonthAudiobooks = emptyList;
-
-    for (var bookReadStat in state.finishedBooksByMonthPaperbackBooks) {
-      if (bookReadStat.year == year) {
-        finishedBooksByMonthPaperbackBooks = bookReadStat.values;
-      }
-    }
-
-    for (var bookReadStat in state.finishedBooksByMonthHardcoverBooks) {
-      if (bookReadStat.year == year) {
-        finishedBooksByMonthHardcoverBooks = bookReadStat.values;
-      }
-    }
-
-    for (var bookReadStat in state.finishedBooksByMonthEbooks) {
-      if (bookReadStat.year == year) {
-        finishedBooksByMonthEbooks = bookReadStat.values;
-      }
-    }
-
-    for (var bookReadStat in state.finishedBooksByMonthAudiobooks) {
-      if (bookReadStat.year == year) {
-        finishedBooksByMonthAudiobooks = bookReadStat.values;
-      }
-    }
-
-    if (state.finishedBooksByMonthAllTypes.isEmpty) {
-      return const SizedBox();
-    }
-
-    return ReadStatsByMonth(
-      title: LocaleKeys.finished_books_by_month.tr(),
-      onMonthTap: (month) => _openMonth(context, year, month),
-      listPaperbackBooks: finishedBooksByMonthPaperbackBooks,
-      listHardcoverBooks: finishedBooksByMonthHardcoverBooks,
-      listEbooks: finishedBooksByMonthEbooks,
-      listAudiobooks: finishedBooksByMonthAudiobooks,
-      theme: Theme.of(context),
+    return _buildMonths(
+      context,
+      year,
+      LocaleKeys.finished_books_by_month.tr(),
+      paperbacks: state.finishedBooksByMonthPaperbackBooks,
+      hardcovers: state.finishedBooksByMonthHardcoverBooks,
+      ebooks: state.finishedBooksByMonthEbooks,
+      audiobooks: state.finishedBooksByMonthAudiobooks,
+      valueText: (number) => LocaleKeys.series_books_count.tr(args: [number]),
     );
   }
 
@@ -542,227 +493,116 @@ class Statistics extends StatelessWidget {
     StatsLoaded state,
     int? year,
   ) {
-    final emptyList = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-
-    List<int> finishedPagesByMonthPaperbackBooks = emptyList;
-    List<int> finishedPagesByMonthHardcoverBooks = emptyList;
-    List<int> finishedPagesByMonthEbooks = emptyList;
-    List<int> finishedPagesByMonthAudiobooks = emptyList;
-
-    for (var bookReadStat in state.finishedPagesByMonthPaperbackBooks) {
-      if (bookReadStat.year == year) {
-        finishedPagesByMonthPaperbackBooks = bookReadStat.values;
-      }
-    }
-    for (var bookReadStat in state.finishedPagesByMonthHardcoverBooks) {
-      if (bookReadStat.year == year) {
-        finishedPagesByMonthHardcoverBooks = bookReadStat.values;
-      }
-    }
-    for (var bookReadStat in state.finishedPagesByMonthEbooks) {
-      if (bookReadStat.year == year) {
-        finishedPagesByMonthEbooks = bookReadStat.values;
-      }
-    }
-    for (var bookReadStat in state.finishedPagesByMonthAudiobooks) {
-      if (bookReadStat.year == year) {
-        finishedPagesByMonthAudiobooks = bookReadStat.values;
-      }
-    }
-
-    if (state.finishedPagesByMonthAllTypes.isEmpty) {
-      return const SizedBox();
-    }
-
-    return ReadStatsByMonth(
-      title: LocaleKeys.finished_pages_by_month.tr(),
-      onMonthTap: (month) => _openMonth(context, year, month),
-      listPaperbackBooks: finishedPagesByMonthPaperbackBooks,
-      listHardcoverBooks: finishedPagesByMonthHardcoverBooks,
-      listEbooks: finishedPagesByMonthEbooks,
-      listAudiobooks: finishedPagesByMonthAudiobooks,
-      theme: Theme.of(context),
+    return _buildMonths(
+      context,
+      year,
+      LocaleKeys.finished_pages_by_month.tr(),
+      paperbacks: state.finishedPagesByMonthPaperbackBooks,
+      hardcovers: state.finishedPagesByMonthHardcoverBooks,
+      ebooks: state.finishedPagesByMonthEbooks,
+      audiobooks: state.finishedPagesByMonthAudiobooks,
+      valueText: (number) => LocaleKeys.pages_short.tr(args: [number]),
     );
   }
 
-  Widget _buildNumberOfFinishedBooks(
+  Widget _buildMonths(
     BuildContext context,
-    StatsLoaded state,
     int? year,
-  ) {
-    if (year == null) {
-      return ReadStats(
-        title: LocaleKeys.finished_books.tr(),
-        value: state.finishedBooksAll.toString(),
-      );
+    String title, {
+    required List<BookReadStat> paperbacks,
+    required List<BookReadStat> hardcovers,
+    required List<BookReadStat> ebooks,
+    required List<BookReadStat> audiobooks,
+    required String Function(String number) valueText,
+  }) {
+    final soft = _months(paperbacks, year);
+    final hard = _months(hardcovers, year);
+    final paper = [for (var i = 0; i < 12; i++) soft[i] + hard[i]];
+    final electronic = _months(ebooks, year);
+    final audio = _months(audiobooks, year);
+    if ([...paper, ...electronic, ...audio].every((e) => e == 0)) {
+      return const SizedBox.shrink();
     }
 
-    for (var bookReadStat in state.finishedBooksByMonthAllTypes) {
-      if (bookReadStat.year == year) {
-        return ReadStats(
-          title: LocaleKeys.finished_books.tr(),
-          value: bookReadStat.values.reduce((a, b) => a + b).toString(),
-        );
-      }
-    }
-
-    return const SizedBox();
+    return StatSection(
+      title: title,
+      child: MonthChart(
+        paper: paper,
+        ebooks: electronic,
+        audiobooks: audio,
+        valueText: valueText,
+        onMonthTap: (month) => _openMonth(context, year, month),
+      ),
+    );
   }
 
-  Widget _buildNumberOfFinishedPages(
-    BuildContext context,
-    StatsLoaded state,
-    int? year,
-  ) {
-    if (year == null) {
-      return ReadStats(
-        title: LocaleKeys.finished_pages.tr(),
-        value: state.finishedPagesAll.toString(),
-      );
+  /// The numbers of [year]; an average of nothing isn't shown
+  Widget _buildFigures(StatsLoaded state, int? year) {
+    int sum(List<BookReadStat> stats) =>
+        _months(stats, year).fold(0, (a, b) => a + b);
+    String? average(List<BookYearlyStat> stats) {
+      final value = _of(stats, year)?.value;
+      return value == null || value.isEmpty || value == '0' ? null : value;
     }
 
-    for (var bookReadStat in state.finishedPagesByMonthAllTypes) {
-      if (bookReadStat.year == year) {
-        return ReadStats(
-          title: LocaleKeys.finished_pages.tr(),
-          value: bookReadStat.values.reduce((a, b) => a + b).toString(),
-        );
-      }
-    }
+    final books = year == null
+        ? state.finishedBooksAll
+        : sum(state.finishedBooksByMonthAllTypes);
+    final pages = year == null
+        ? state.finishedPagesAll
+        : sum(state.finishedPagesByMonthAllTypes);
+    final rating = average(state.averageRating);
+    final averagePages = average(state.averagePages);
+    final time = average(state.averageReadingTime);
 
-    return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: StatFigures([
+        StatFigure(LocaleKeys.finished_books.tr(), _number(books)),
+        StatFigure(LocaleKeys.finished_pages.tr(), _number(pages)),
+        if (rating != null)
+          StatFigure(LocaleKeys.average_rating.tr(), '★$rating'),
+        if (averagePages != null)
+          StatFigure(LocaleKeys.average_pages.tr(), averagePages),
+        if (time != null)
+          StatFigure(LocaleKeys.average_reading_time.tr(), time),
+      ]),
+    );
   }
 
-  Widget _buildAverageRating(
-    BuildContext context,
-    StatsLoaded state,
-    int? year,
-  ) {
-    for (var bookYearlyStat in state.averageRating) {
-      if (bookYearlyStat.year == year) {
-        return ReadStats(
-          title: LocaleKeys.average_rating.tr(),
-          value: bookYearlyStat.value,
-          iconData: Icons.star_rounded,
-        );
-      }
+  static BookYearlyStat? _of(List<BookYearlyStat> stats, int? year) {
+    for (final stat in stats) {
+      if (stat.year == year) return stat;
     }
-
-    return const SizedBox();
+    return null;
   }
 
-  Widget _buildAveragePages(
-    BuildContext context,
-    StatsLoaded state,
-    int? year,
-  ) {
-    for (var bookYearlyStat in state.averagePages) {
-      if (bookYearlyStat.year == year) {
-        return ReadStats(
-          title: LocaleKeys.average_pages.tr(),
-          value: (bookYearlyStat.value != '')
-              ? '${bookYearlyStat.value} ${LocaleKeys.pages_lowercase.tr()}'
-              : '0',
-        );
-      }
+  /// The covers of the books that stand out in [year]
+  Widget _buildRecords(StatsLoaded state, int? year) {
+    final records = <BookRecord>[];
+    void add(String label, List<BookYearlyStat> stats, {bool pages = false}) {
+      final stat = _of(stats, year);
+      final book = stat?.book;
+      if (stat == null || book == null) return;
+      final number = pages ? int.tryParse(stat.value) : null;
+      records.add(BookRecord(
+        label,
+        number == null
+            ? stat.value
+            : LocaleKeys.pages_short.tr(args: [_number(number)]),
+        book,
+      ));
     }
 
-    return const SizedBox();
-  }
+    add(LocaleKeys.longest_book.tr(), state.longestBook, pages: true);
+    add(LocaleKeys.shortest_book.tr(), state.shortestBook, pages: true);
+    add(LocaleKeys.fastest_book.tr(), state.fastestBook);
+    add(LocaleKeys.slowest_book.tr(), state.slowestBook);
+    if (records.isEmpty) return const SizedBox.shrink();
 
-  Widget _buildAverageReadingTime(
-    BuildContext context,
-    StatsLoaded state,
-    int? year,
-  ) {
-    for (var bookYearlyStat in state.averageReadingTime) {
-      if (bookYearlyStat.year == year) {
-        return ReadStats(
-          title: LocaleKeys.average_reading_time.tr(),
-          value: (bookYearlyStat.value != '') ? bookYearlyStat.value : '0',
-        );
-      }
-    }
-
-    return const SizedBox();
-  }
-
-  Widget _buildLongestBook(
-    BuildContext context,
-    StatsLoaded state,
-    int? year,
-  ) {
-    for (var bookYearlyStat in state.longestBook) {
-      if (bookYearlyStat.year == year) {
-        return ReadStats(
-          title: LocaleKeys.longest_book.tr(),
-          value: bookYearlyStat.title.toString(),
-          secondValue:
-              '${bookYearlyStat.value} ${LocaleKeys.pages_lowercase.tr()}',
-          book: bookYearlyStat.book,
-        );
-      }
-    }
-
-    return const SizedBox();
-  }
-
-  Widget _buildShortestBook(
-    BuildContext context,
-    StatsLoaded state,
-    int? year,
-  ) {
-    for (var bookYearlyStat in state.shortestBook) {
-      if (bookYearlyStat.year == year) {
-        return ReadStats(
-          title: LocaleKeys.shortest_book.tr(),
-          value: bookYearlyStat.title.toString(),
-          secondValue: (bookYearlyStat.value != '')
-              ? '${bookYearlyStat.value} ${LocaleKeys.pages_lowercase.tr()}'
-              : '',
-          book: bookYearlyStat.book,
-        );
-      }
-    }
-
-    return const SizedBox();
-  }
-
-  Widget _buildFastestRead(
-    BuildContext context,
-    StatsLoaded state,
-    int? year,
-  ) {
-    for (var bookYearlyStat in state.fastestBook) {
-      if (bookYearlyStat.year == year) {
-        return ReadStats(
-          title: LocaleKeys.fastest_book.tr(),
-          value: bookYearlyStat.title.toString(),
-          secondValue: bookYearlyStat.value,
-          book: bookYearlyStat.book,
-        );
-      }
-    }
-
-    return const SizedBox();
-  }
-
-  Widget _buildSlowestRead(
-    BuildContext context,
-    StatsLoaded state,
-    int? year,
-  ) {
-    for (var bookYearlyStat in state.slowestBook) {
-      if (bookYearlyStat.year == year) {
-        return ReadStats(
-          title: LocaleKeys.slowest_book.tr(),
-          value: bookYearlyStat.title.toString(),
-          secondValue: bookYearlyStat.value,
-          book: bookYearlyStat.book,
-        );
-      }
-    }
-
-    return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: BookRecords(records, heroTag: 'stats-${year ?? 'all'}'),
+    );
   }
 }

@@ -6,8 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:openreads/core/helpers/cross_platform/alert_dialog.dart';
 import 'package:openreads/core/themes/app_motion.dart';
-import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
+import 'package:openreads/main.dart';
+import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/statistics_screen/widgets/widgets.dart';
 
 class ReadingGoalCard extends StatefulWidget {
@@ -148,42 +149,58 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
       return _buildCompactButton();
     }
 
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Card.filled(
-      color: colorScheme.primaryContainer.withAlpha(255),
-      child: InkWell(
-        onTap: _isEditing ? null : _startEditing,
-        borderRadius: BorderRadius.circular(cornerRadius),
-        child: Padding(
-          padding: const EdgeInsets.all(15),
-          // AnimatedSize throws when its duration is zero
-          child: context.reduceMotion
-              ? _buildContent()
-              : AnimatedSize(
-                  duration: AppMotion.medium,
-                  curve: AppMotion.standard,
-                  alignment: Alignment.topCenter,
-                  child: _buildContent(),
-                ),
-        ),
-      ),
+    return InkWell(
+      onTap: _isEditing ? null : _startEditing,
+      borderRadius: BorderRadius.circular(12),
+      // AnimatedSize throws when its duration is zero
+      child: context.reduceMotion
+          ? _buildContent()
+          : AnimatedSize(
+              duration: AppMotion.medium,
+              curve: AppMotion.standard,
+              alignment: Alignment.topCenter,
+              child: _buildContent(),
+            ),
     );
   }
 
   Widget _buildContent() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildHeader(),
-        const SizedBox(height: 10),
-        if (_isEditing)
-          _buildEditor()
-        else if (_hasGoal)
-          ..._buildProgress()
-        else
-          _buildNoGoalText(),
-      ],
+    final style = DiaryText(context);
+    return StatSection(
+      title: '${LocaleKeys.reading_goal.tr()} ${widget.year}',
+      trailing: _isEditing
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_hasGoal)
+                  IconButton(
+                    onPressed: _startEditing,
+                    tooltip: LocaleKeys.change_reading_goal.tr(),
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                  ),
+                if (widget.onSharePressed != null)
+                  ShareYearButton(onPressed: widget.onSharePressed!),
+              ],
+            ),
+      child: _isEditing
+          ? _buildEditor()
+          : _hasGoal
+              ? Column(children: _buildProgress())
+              : Row(
+                  children: [
+                    Icon(Icons.flag_outlined,
+                        size: 20, color: style.colors.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        LocaleKeys.click_here_to_set_challenge.tr(),
+                        style: style.caption
+                            ?.copyWith(color: style.colors.primary),
+                      ),
+                    ),
+                  ],
+                ),
     );
   }
 
@@ -196,35 +213,6 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
         label: Text(
           '${LocaleKeys.reading_goal.tr()} ${widget.year}',
         ),
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            '${LocaleKeys.reading_goal.tr()} ${widget.year}',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.onPrimaryContainer,
-            ),
-          ),
-        ),
-        if (widget.onSharePressed != null && !_isEditing)
-          ShareYearButton(onPressed: widget.onSharePressed!),
-      ],
-    );
-  }
-
-  Widget _buildNoGoalText() {
-    return Text(
-      LocaleKeys.click_here_to_set_challenge.tr(),
-      style: TextStyle(
-        fontSize: 16,
-        color: Theme.of(context).colorScheme.onPrimaryContainer,
       ),
     );
   }
@@ -249,7 +237,8 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
   }
 
   Widget _buildProgressRow(int value, int target, String unit) {
-    final onCardColor = Theme.of(context).colorScheme.onPrimaryContainer;
+    final style = DiaryText(context);
+    final numbers = NumberFormat.decimalPattern(dateFormat.locale);
     final progress = target > 0 ? (value / target).clamp(0.0, 1.0) : 0.0;
 
     // fills from 0 on first show, then slides between values
@@ -262,30 +251,34 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
-                  child: Text(
-                    '$value / $target $unit',
-                    style: TextStyle(fontSize: 16, color: onCardColor),
-                  ),
+                  child: Text.rich(TextSpan(children: [
+                    TextSpan(
+                      text: numbers.format(value),
+                      style: style.heading,
+                    ),
+                    TextSpan(
+                      text: ' / ${numbers.format(target)} $unit',
+                      style: style.meta,
+                    ),
+                  ])),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   '${(animatedProgress * 100).floor()}%',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: onCardColor,
-                  ),
+                  style: style.caption,
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             LinearProgressIndicator(
               value: animatedProgress,
-              minHeight: 10,
-              color: onCardColor,
-              backgroundColor: onCardColor.withAlpha(50),
-              borderRadius: BorderRadius.circular(cornerRadius),
+              minHeight: 8,
+              color: style.colors.primary,
+              backgroundColor: style.colors.primary.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(4),
             ),
           ],
         );
@@ -294,7 +287,7 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
   }
 
   Widget _buildEditor() {
-    final onCardColor = Theme.of(context).colorScheme.onPrimaryContainer;
+    final style = DiaryText(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,7 +303,7 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
             Expanded(
               child: Text(
                 LocaleKeys.add_pages_goal.tr(),
-                style: TextStyle(fontSize: 16, color: onCardColor),
+                style: style.feeling,
               ),
             ),
             Switch.adaptive(
@@ -334,11 +327,6 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
               flex: 10,
               child: FilledButton.tonal(
                 onPressed: _stopEditing,
-                style: FilledButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(cornerRadius),
-                  ),
-                ),
                 child: Center(child: Text(LocaleKeys.cancel.tr())),
               ),
             ),
@@ -347,11 +335,6 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
               flex: 19,
               child: FilledButton(
                 onPressed: _saveGoal,
-                style: FilledButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(cornerRadius),
-                  ),
-                ),
                 child: Center(child: Text(LocaleKeys.save.tr())),
               ),
             ),
@@ -374,9 +357,6 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
           icon: const Icon(Icons.remove_rounded),
           style: IconButton.styleFrom(
             minimumSize: const Size.square(inputHeight),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(cornerRadius),
-            ),
           ),
         ),
         const SizedBox(width: 5),
@@ -392,19 +372,13 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
           icon: const Icon(Icons.add_rounded),
           style: IconButton.styleFrom(
             minimumSize: const Size.square(inputHeight),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(cornerRadius),
-            ),
           ),
         ),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
             unit,
-            style: TextStyle(
-              fontSize: 16,
-              color: Theme.of(context).colorScheme.onPrimaryContainer,
-            ),
+            style: DiaryText(context).meta,
           ),
         ),
       ],
@@ -430,8 +404,8 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
     return Container(
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(cornerRadius),
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: TextField(
         controller: controller,

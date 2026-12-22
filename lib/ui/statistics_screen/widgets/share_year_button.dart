@@ -12,19 +12,10 @@ class ShareYearButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton.filled(
+    return IconButton(
       onPressed: onPressed,
-      visualDensity: VisualDensity.compact,
-      // primary is too close to primaryContainer in dark mode
-      style: IconButton.styleFrom(
-        backgroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
-        foregroundColor: Theme.of(context).colorScheme.primaryContainer,
-      ),
       tooltip: LocaleKeys.share_year_in_books.tr(),
-      icon: const Icon(
-        Icons.share_rounded,
-        size: 18,
-      ),
+      icon: const Icon(Icons.share_outlined, size: 20),
     );
   }
 }
