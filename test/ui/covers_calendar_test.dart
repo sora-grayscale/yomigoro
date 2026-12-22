@@ -72,12 +72,13 @@ void main() {
   Future<void> show(WidgetTester tester,
       {List<Book> books = const [],
       double width = 412,
-      double scale = 1}) async {
+      double scale = 1,
+      int? year}) async {
     await pumpAt(
       tester,
       SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: CoversCalendar(books: books),
+        child: CoversCalendar(books: books, year: year),
       ),
       width: width,
       scale: scale,
@@ -119,7 +120,7 @@ void main() {
     expect(find.text('+2'), findsOneWidget);
     expect(find.text('読書 1日・1,240ページ'), findsOneWidget);
     expect(find.text('鑑賞 3本'), findsOneWidget);
-    expect(find.text('読みかけの本'), findsOneWidget);
+    expect(find.text('途中まで読んだ本'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel(RegExp('千と千尋の神隠し、.*こころ')));
     await tester.pumpAndSettle();
     expect(find.text('読了 · 40ページ'), findsOneWidget);
@@ -146,7 +147,7 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, '2024年5月'));
     await tester.pumpAndSettle();
     expect(find.byType(BookCover), findsNWidgets(2));
-    expect(find.text('読みかけの本'), findsNothing);
+    expect(find.text('途中まで読んだ本'), findsNothing);
     expect(find.text('読書 11日・300ページ'), findsOneWidget);
     // a film isn't told of
     expect(find.textContaining('鑑賞'), findsNothing);
@@ -257,5 +258,27 @@ void main() {
                 matching: find.byType(IconButton)))
             .onPressed,
         isNull);
+  });
+
+  testWidgets('a year has its months only, from the last with something',
+      (tester) async {
+    await show(tester, year: 2024, books: [
+      _book(1, 'こころ', [DateTime(2024, 5, 10)]),
+      _book(2, '雪国', [DateTime(2023, 1, 1)]),
+    ]);
+    expect(find.text('2024年5月'), findsOneWidget);
+    for (var month = 4; month >= 1; month--) {
+      await tester.tap(find.byTooltip('前の月'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('2024年1月'), findsOneWidget);
+    await tester.tap(find.byTooltip('前の月'));
+    await tester.pumpAndSettle();
+    expect(find.text('2024年1月'), findsOneWidget);
+    await tester.tap(find.byTooltip('月を選ぶ'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, '2024年5月'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, '2023年1月'), findsNothing);
+    expect(find.text('今月'), findsNothing);
   });
 }

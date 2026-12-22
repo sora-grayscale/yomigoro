@@ -103,25 +103,36 @@ class _DiaryScreenState extends State<DiaryScreen> {
       body: SafeArea(
         child: ValueListenableBuilder<DiaryFile>(
           valueListenable: Diary.current,
-          builder: (context, diary, _) => _build(diary),
+          builder: (context, diary, _) => LayoutBuilder(
+            builder: (context, box) => _build(diary, box.maxHeight),
+          ),
         ),
       ),
     );
   }
 
-  Widget _build(DiaryFile diary) {
+  Widget _build(DiaryFile diary, double height) {
     final queue = DiaryScreen.queue.value;
     final wall = DiaryScreen.wall.value;
     final still = MediaQuery.disableAnimationsOf(context);
     final wanted = diaryWanted(diary.works, diary.entries);
-    // kinds are told only when there are works of more than one
-    final kinds = diaryKindsOf(diary.works);
+    final entriesOf = <Object?>{
+      for (final entry in diary.entries) entry['work_id'],
+    };
+    final wantedIds = wanted.toSet();
+    // one in the queue is there alone, unless something was written of it
+    bool here(DiaryRow work, bool queue) => queue
+        ? wantedIds.contains(work['id'])
+        : !wantedIds.contains(work['id']) || entriesOf.contains(work['id']);
+    // kinds are told only when there are works of more than one here
+    final kinds = diaryKindsOf(diary.works.where((work) => here(work, queue)));
     // a kind no longer there isn't chosen again when it comes back; set
     // while building on purpose, as nothing else shows it
     if (kinds.length < 2 || !kinds.contains(_kind)) _kind = null;
-    final typed = diaryFold(_filter.text);
+    // the field is gone with the last work, and what was typed in it
+    final typed = diary.works.isEmpty ? '' : diaryFold(_filter.text);
     final filtered = typed.isNotEmpty || _kind != null;
-    final shown = !filtered
+    final matching = !filtered
         ? diary.works
         : [
             for (final work in diary.works)
@@ -131,6 +142,12 @@ class _DiaryScreenState extends State<DiaryScreen> {
                           .any((key) => diaryFold(work[key]).contains(typed))))
                 work,
           ];
+    final shown = [
+      for (final work in matching)
+        if (here(work, queue)) work,
+    ];
+    // looked for on the wrong side
+    final elsewhere = matching.length - shown.length;
 
     return Column(
       children: [
@@ -161,15 +178,6 @@ class _DiaryScreenState extends State<DiaryScreen> {
               ),
               if (diary.works.isNotEmpty) ...[
                 const SizedBox(width: 4),
-                IconButton(
-                  tooltip: _filtering
-                      ? LocaleKeys.diary_filter_close.tr()
-                      : LocaleKeys.diary_filter.tr(),
-                  icon: Icon(_filtering
-                      ? Icons.search_off_rounded
-                      : Icons.search_rounded),
-                  onPressed: _toggleFilter,
-                ),
                 // the queue is a wall only, the buttons stay where they are
                 Visibility(
                   visible: !queue,
@@ -186,12 +194,31 @@ class _DiaryScreenState extends State<DiaryScreen> {
                     onPressed: () => DiaryScreen._setWall(!wall),
                   ),
                 ),
+                IconButton(
+                  tooltip: _filtering
+                      ? LocaleKeys.diary_filter_close.tr()
+                      : LocaleKeys.diary_filter.tr(),
+                  icon: Icon(_filtering
+                      ? Icons.search_off_rounded
+                      : Icons.search_rounded),
+                  onPressed: _toggleFilter,
+                ),
               ],
             ],
           ),
         ),
-        if (_filtering && diary.works.isNotEmpty) _buildFilter(kinds),
-        const DiaryCoverQuestion(),
+        // half at most, with large text and the keyboard up what is found
+        // is still seen
+        if (_filtering && diary.works.isNotEmpty)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: height / 2),
+            child: SingleChildScrollView(child: _buildFilter(kinds)),
+          )
+        else
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: height / 2),
+            child: const SingleChildScrollView(child: DiaryCoverQuestion()),
+          ),
         Expanded(
           child: AnimatedSwitcher(
             duration: still ? Duration.zero : const Duration(milliseconds: 200),
@@ -205,7 +232,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                       ? 'wall'
                       : 'timeline'),
               child: filtered && shown.isEmpty
-                  ? _buildMessage(LocaleKeys.diary_filter_none.tr())
+                  ? _buildNone(queue, elsewhere)
                   : queue
                       ? _buildQueue(shown, wanted, filtered)
                       : wall
@@ -287,6 +314,21 @@ class _DiaryScreenState extends State<DiaryScreen> {
         ),
       );
 
+  Widget _buildNone(bool queue, int elsewhere) => _buildMessage(
+        LocaleKeys.diary_filter_none.tr(),
+        actions: elsewhere == 0
+            ? null
+            : [
+                FilledButton.tonal(
+                  onPressed: () => DiaryScreen.queue.value = !queue,
+                  child: Text((queue
+                          ? LocaleKeys.diary_filter_in_records
+                          : LocaleKeys.diary_filter_in_queue)
+                      .tr(args: ['$elsewhere'])),
+                ),
+              ],
+      );
+
   // no records: nothing at all, or only works to see
   Widget _buildEmpty() {
     final diary = Diary.current.value;
@@ -338,7 +380,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
     );
     if (items.isEmpty) {
       return filtered
-          ? _buildMessage(LocaleKeys.diary_filter_none.tr())
+          ? _buildNone(false, 0)
           // works whose entries were all deleted are on the wall
           : _buildEmpty();
     }
@@ -398,9 +440,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
       }
     }
     if (seen.isEmpty && unseen.isEmpty) {
-      return filtered
-          ? _buildMessage(LocaleKeys.diary_filter_none.tr())
-          : _buildEmpty();
+      return filtered ? _buildNone(false, 0) : _buildEmpty();
     }
     return LayoutBuilder(
       builder: (context, box) => CustomScrollView(
@@ -433,7 +473,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
     ];
     if (tiles.isEmpty) {
       return filtered
-          ? _buildMessage(LocaleKeys.diary_filter_none.tr())
+          ? _buildNone(false, 0)
           : _buildMessage(
               LocaleKeys.diary_want_empty.tr(),
               icon: Icons.bookmark_add_outlined,

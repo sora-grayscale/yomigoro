@@ -157,7 +157,7 @@ class Statistics extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // the one place to see all that was read and seen
-            if (year == null) CoversCalendar(books: books),
+            CoversCalendar(books: books, year: year),
             _buildFigures(state, year),
             _buildReadingGoal(context, state, year),
             _buildRecords(state, year),
