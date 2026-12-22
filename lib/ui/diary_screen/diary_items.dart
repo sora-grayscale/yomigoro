@@ -105,11 +105,18 @@ class DiaryHeading extends StatelessWidget {
 /// felt, one line of details, and the notes of that day under it. An
 /// entry of a month or a year has no day, under the heading that says it.
 class DiaryEntryItem extends StatelessWidget {
-  const DiaryEntryItem(
-      {super.key, required this.item, required this.onOpenWork});
+  const DiaryEntryItem({
+    super.key,
+    required this.item,
+    required this.onOpenWork,
+    this.dated = true,
+  });
 
   final DiaryItem item;
   final VoidCallback onOpenWork;
+
+  /// Whether the day is told, not where all are of one
+  final bool dated;
 
   @override
   Widget build(BuildContext context) {
@@ -126,38 +133,40 @@ class DiaryEntryItem extends StatelessWidget {
       // entries of a later version can't be edited here
       onTap: known ? () => showEntrySheet(context, entry: entry) : onOpenWork,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 20, 10),
+        padding: EdgeInsets.fromLTRB(dated ? 12 : 20, 10, 20, 10),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: gutter,
-              child: date.length == 10
-                  ? Column(
-                      children: [
-                        Text(
-                          '${int.parse(date.substring(8))}',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        Text(
-                          DateFormat.E(locale).format(DateTime.parse(date)),
-                          style: style.meta,
-                        ),
-                      ],
-                    )
-                  // the heading has the month or year, the day isn't known
-                  : date.isNotEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            LocaleKeys.diary_day_unknown.tr(),
-                            style: style.meta,
-                            textAlign: TextAlign.center,
+            if (dated) ...[
+              SizedBox(
+                width: gutter,
+                child: date.length == 10
+                    ? Column(
+                        children: [
+                          Text(
+                            '${int.parse(date.substring(8))}',
+                            style: Theme.of(context).textTheme.titleLarge,
                           ),
-                        )
-                      : null,
-            ),
-            const SizedBox(width: 12),
+                          Text(
+                            DateFormat.E(locale).format(DateTime.parse(date)),
+                            style: style.meta,
+                          ),
+                        ],
+                      )
+                    // the heading has the month or year, the day isn't known
+                    : date.isNotEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              LocaleKeys.diary_day_unknown.tr(),
+                              style: style.meta,
+                              textAlign: TextAlign.center,
+                            ),
+                          )
+                        : null,
+              ),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

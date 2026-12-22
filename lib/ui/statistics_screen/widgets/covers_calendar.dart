@@ -23,10 +23,13 @@ import 'package:openreads/ui/statistics_screen/widgets/book_records.dart';
 /// the books finished on its days, and a line under the days read on. A
 /// cover is an event, so a book read for ten days isn't there ten times.
 class CoversCalendar extends StatefulWidget {
-  const CoversCalendar({super.key, required this.books});
+  const CoversCalendar({super.key, required this.books, this.year});
 
   /// The books of the shelf, not the copies of the statistics
   final List<Book> books;
+
+  /// The year whose months are shown, null for all
+  final int? year;
 
   @override
   State<CoversCalendar> createState() => _CoversCalendarState();
@@ -36,11 +39,15 @@ class _CoversCalendarState extends State<CoversCalendar>
     with WidgetsBindingObserver {
   // 2026-12, kept while the app runs; null is the month of today
   static String? _chosen;
+  // of the year, when only one is shown
+  String? _chosenOfYear;
   // which way the months go, for the one coming in
   bool _forward = true;
   Timer? _midnight;
 
-  String get _month => _chosen ?? _now;
+  String get _month => widget.year == null
+      ? _chosen ?? _now
+      : _chosenOfYear ?? _lastOfYear(widget.year!);
   static String get _now => Diary.today().substring(0, 7);
 
   @override
@@ -84,9 +91,32 @@ class _CoversCalendarState extends State<CoversCalendar>
     return diaryDay(date).substring(0, 7);
   }
 
+  /// The month of all that was read and seen, the newest first
+  List<String> _months() => {
+        ...diaryMonths(Diary.current.value.entries),
+        for (final day in booksFinishedByDay(widget.books).keys)
+          day.substring(0, 7),
+        for (final entry in ReadingLog.entries.value)
+          ReadingLogEntry.dayKey(entry.day).substring(0, 7),
+      }.where((month) => widget.year == null || _in(month)).toList()
+        ..sort((a, b) => b.compareTo(a));
+
+  bool _in(String month) => int.parse(month.substring(0, 4)) == widget.year;
+
+  /// This month in this year, else the last with something in it
+  String _lastOfYear(int year) {
+    if (_in(_now)) return _now;
+    final months = _months();
+    return months.isEmpty ? '$year-12' : months.first;
+  }
+
   void _show(String month) => setState(() {
         _forward = month.compareTo(_month) > 0;
-        _chosen = month == _now ? null : month;
+        if (widget.year == null) {
+          _chosen = month == _now ? null : month;
+        } else {
+          _chosenOfYear = month;
+        }
       });
 
   Future<void> _choose(List<String> months) async {
@@ -102,23 +132,25 @@ class _CoversCalendarState extends State<CoversCalendar>
         builder: (context, scroll) => ListView(
           controller: scroll,
           children: [
-            ListTile(
-              leading: const Icon(Icons.today_rounded),
-              title: Text(LocaleKeys.diary_calendar_now.tr()),
-              onTap: () => Navigator.pop(sheetContext, now),
-            ),
-            ListTile(
-              leading: const Icon(Icons.date_range_rounded),
-              title: Text(LocaleKeys.diary_calendar_other.tr()),
-              onTap: () async {
-                final month = await pickDiaryMonth(
-                    sheetContext, _month, LocaleKeys.diary_calendar_other.tr());
-                if (month != null && sheetContext.mounted) {
-                  Navigator.pop(sheetContext, month);
-                }
-              },
-            ),
-            if (months.isNotEmpty) const Divider(),
+            if (widget.year == null) ...[
+              ListTile(
+                leading: const Icon(Icons.today_rounded),
+                title: Text(LocaleKeys.diary_calendar_now.tr()),
+                onTap: () => Navigator.pop(sheetContext, now),
+              ),
+              ListTile(
+                leading: const Icon(Icons.date_range_rounded),
+                title: Text(LocaleKeys.diary_calendar_other.tr()),
+                onTap: () async {
+                  final month = await pickDiaryMonth(sheetContext, _month,
+                      LocaleKeys.diary_calendar_other.tr());
+                  if (month != null && sheetContext.mounted) {
+                    Navigator.pop(sheetContext, month);
+                  }
+                },
+              ),
+              if (months.isNotEmpty) const Divider(),
+            ],
             for (final month in months)
               ListTile(
                 title: Text(diaryDateText(context, month)),
@@ -147,20 +179,17 @@ class _CoversCalendarState extends State<CoversCalendar>
     final diary = Diary.current.value;
     final log = readingDays(ReadingLog.entries.value);
     final finished = booksFinishedByDay(widget.books);
-    final months = {
-      ...diaryMonths(diary.entries),
-      for (final day in finished.keys) day.substring(0, 7),
-      for (final day in log.keys) ReadingLogEntry.dayKey(day).substring(0, 7),
-    }.toList()
-      ..sort((a, b) => b.compareTo(a));
+    final months = _months();
     final today = Diary.today();
     final now = today.substring(0, 7);
     // back as far as dates can be chosen, for what was seen before the
     // diary; on to this month, or to later entries
     final newest =
         months.isEmpty || months.first.compareTo(now) < 0 ? now : months.first;
-    final back = _month.compareTo('1900-01') > 0;
-    final on = _month.compareTo(newest) < 0;
+    final year = widget.year;
+    final back = _month.compareTo(year == null ? '1900-01' : '$year-01') > 0;
+    final on = _month.compareTo(newest) < 0 &&
+        (year == null || _month.compareTo('$year-12') < 0);
     final still = MediaQuery.disableAnimationsOf(context);
     final style = DiaryText(context);
     final numbers =
@@ -266,8 +295,13 @@ class _CoversCalendarState extends State<CoversCalendar>
             ),
             child: _Month(
               key: ValueKey(_month),
+              page: this.context,
               month: _month,
               today: today,
+              streak: longest == 0
+                  ? null
+                  : '${LocaleKeys.reading_streak.tr(args: ['$streak'])} · '
+                      '${LocaleKeys.longest_streak.tr(args: ['$longest'])}',
               diary: diary,
               log: {
                 for (final day in log.values)
@@ -281,14 +315,6 @@ class _CoversCalendarState extends State<CoversCalendar>
               },
             ),
           ),
-          if (longest > 0) ...[
-            const SizedBox(height: 8),
-            Text(
-              '${LocaleKeys.reading_streak.tr(args: ['$streak'])} · '
-              '${LocaleKeys.longest_streak.tr(args: ['$longest'])}',
-              style: style.meta,
-            ),
-          ],
           if (months.isEmpty) ...[
             const SizedBox(height: 8),
             Text(LocaleKeys.calendar_empty.tr(), style: style.meta),
@@ -324,16 +350,23 @@ _Cover _bookCover(BuildContext context, Book book) {
 class _Month extends StatelessWidget {
   const _Month({
     super.key,
+    required this.page,
     required this.month,
     required this.today,
+    required this.streak,
     required this.diary,
     required this.log,
     required this.finished,
     required this.books,
   });
 
+  /// Stays when the month is another, for what is opened from a day
+  final BuildContext page;
   final String month;
   final String today;
+
+  /// The days in a row read on, said by the line of them
+  final String? streak;
   final DiaryFile diary;
 
   /// The days of this month read on, by day
@@ -411,7 +444,7 @@ class _Month extends StatelessWidget {
             for (final work in seen) _workCover(work),
             for (final book in read) _bookCover(context, book),
           ],
-          onOpen: () => _showDay(context, date, log[date], read, books),
+          onOpen: () => _showDay(page, date, log[date], read, books),
         );
       }
 
@@ -429,7 +462,7 @@ class _Month extends StatelessWidget {
               ? null
               : Color.alphaBlend(
                   style.colors.primary
-                      .withValues(alpha: 0.4 + 0.6 * (day.pages / most)),
+                      .withValues(alpha: 0.55 + 0.45 * (day.pages / most)),
                   Theme.of(context).scaffoldBackgroundColor);
         }
 
@@ -482,7 +515,11 @@ class _Month extends StatelessWidget {
             label: title,
             onTap: onTap,
             excludeSemantics: true,
-            child: GestureDetector(onTap: onTap, child: cover(width)),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(diaryCoverRadius),
+              onTap: onTap,
+              child: cover(width),
+            ),
           );
 
       return Column(
@@ -493,10 +530,10 @@ class _Month extends StatelessWidget {
               for (final name in names)
                 SizedBox(
                   width: width,
-                  child: Text(name,
-                      style: style.meta,
-                      maxLines: 1,
-                      textAlign: TextAlign.center),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(name, style: style.meta),
+                  ),
                 ),
             ]),
           ),
@@ -506,13 +543,17 @@ class _Month extends StatelessWidget {
             const SizedBox(height: 3),
             line(week),
           ],
+          if (streak != null) ...[
+            const SizedBox(height: 8),
+            Text(streak!, style: style.meta),
+          ],
           if (reading.isNotEmpty)
             shelf(LocaleKeys.calendar_reading.tr(), [
               for (final id in reading)
                 onShelf(
                   books[id]!.title,
                   _bookCover(context, books[id]!),
-                  () => openShelfBook(context, id, 'calendar-$id'),
+                  () => openShelfBook(page, id, 'calendar-$id'),
                 ),
             ]),
           if (undated.isNotEmpty)
@@ -521,7 +562,7 @@ class _Month extends StatelessWidget {
                 onShelf(
                   '${work['title']}',
                   _workCover(work),
-                  () => _openWork(context, work['id']),
+                  () => _openWork(page, work['id']),
                 ),
             ]),
         ],
@@ -706,6 +747,7 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
               for (final item in items)
                 DiaryEntryItem(
                   item: item,
+                  dated: false,
                   onOpenWork: () {
                     Navigator.pop(sheetContext);
                     _openWork(context, item.entry!['work_id']);

@@ -131,7 +131,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(tab);
     await tester.pumpAndSettle();
-    expect(find.byType(CoversCalendar), findsNothing);
+    expect(tester.widget<CoversCalendar>(find.byType(CoversCalendar)).year,
+        _now.year - 1);
     expect(tester.takeException(), isNull);
   });
 

@@ -105,7 +105,7 @@ void main() {
     await tester.tap(find.byTooltip('作品ごとに表示'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('まだ観ていない映画'), 200,
-        scrollable: _list);
+        scrollable: _list.last);
     expect(find.text('まだ観ていない映画'), findsOneWidget);
     await tester.tap(find.byTooltip('時系列で表示'));
     await tester.pumpAndSettle();
@@ -156,6 +156,20 @@ void main() {
     expect(find.text('まだ観ていない映画'), findsOneWidget);
   });
 
+  forEachSize('the filter leaves room for what is found, keyboard up',
+      (tester, width, scale) async {
+    Diary.current.value = DiaryFile([
+      for (var i = 0; i < 4; i++)
+        {..._diary.works[0], 'id': _id(i + 1), 'kind': diaryKinds[i]},
+    ], _diary.entries);
+    await pumpAt(tester, const DiaryScreen(),
+        width: width, scale: scale, height: 320);
+    await tester.tap(find.byTooltip('絞り込む'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(ListView).last).height, greaterThan(80));
+  });
+
   testWidgets('a title typed filters the records, the wall and the queue',
       (tester) async {
     Diary.current.value = queue;
@@ -177,6 +191,14 @@ void main() {
     await tester.enterText(find.byType(TextField), 'ない題名');
     await tester.pumpAndSettle();
     expect(find.text('条件に合う作品がありません'), findsOneWidget);
+    // what is on the other side is told of
+    await tester.enterText(find.byType(TextField), 'ストレンジラブ');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('記録に1件あります'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DiaryCoverImage), findsOneWidget);
+    await tester.tap(find.text('観たい 2'));
+    await tester.pumpAndSettle();
     // closed, it filters nothing
     await tester.tap(find.byTooltip('絞り込みをやめる'));
     await tester.pumpAndSettle();

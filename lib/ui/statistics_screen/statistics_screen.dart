@@ -23,6 +23,18 @@ class StatisticsScreen extends StatefulWidget {
 
 class _StatisticsScreenState extends State<StatisticsScreen> {
   late FocusNode _focusNode;
+  final _stats = StatsBloc();
+  List<Book>? _books;
+
+  /// The numbers of the shelf as it is now, e.g. after a book opened from
+  /// here was finished
+  StatsBloc _statsOf(List<Book> books) {
+    if (!identical(books, _books)) {
+      _books = books;
+      _stats.add(StatsLoad(books));
+    }
+    return _stats;
+  }
 
   void _setChallenge(int books, int pages, int year) {
     BlocProvider.of<ChallengeBloc>(context).add(
@@ -41,6 +53,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   }
 
   @override
+  void dispose() {
+    _stats.close();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return BlocBuilder<ThemeBloc, ThemeState>(
       builder: (context, state) {
@@ -51,9 +70,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 stream: bookCubit.allBooks,
                 builder: (context, snapshot) {
                   if (snapshot.hasData) {
-                    return BlocProvider(
-                      create: (context) =>
-                          StatsBloc()..add(StatsLoad(snapshot.data!)),
+                    return BlocProvider.value(
+                      value: _statsOf(snapshot.data!),
                       child: SelectableRegion(
                         selectionControls: materialTextSelectionControls,
                         focusNode: _focusNode,
