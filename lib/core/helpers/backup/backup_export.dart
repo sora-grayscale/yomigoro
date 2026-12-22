@@ -10,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'package:openreads/database/database_provider.dart';
+import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_store.dart';
 import 'package:openreads/core/helpers/backup/backup.dart';
@@ -121,6 +122,7 @@ class BackupExport {
         challengeTargets,
         coverFiles,
         diary,
+        await DiaryCovers.ownFiles(),
       );
     } catch (e) {
       BackupGeneral.showInfoSnackbar(e.toString());
@@ -146,8 +148,9 @@ class BackupExport {
     List<String> listOfBookJSONs,
     String? challengeTargets,
     List<File>? coverFiles,
-    DiaryFile diary,
-  ) async {
+    DiaryFile diary, [
+    Map<String, File> ownCovers = const {},
+  ]) async {
     final fileName = await _prepareBackupFileName();
     final tmpFilePath = '${appTempDirectory.path}/$fileName';
 
@@ -155,6 +158,17 @@ class BackupExport {
       final covers = <String, Uint8List>{};
       for (final coverFile in coverFiles ?? const <File>[]) {
         covers[coverFile.path.split('/').last] = await coverFile.readAsBytes();
+      }
+      // the user's own covers of the diary, of works that are there
+      final workIds = {for (final work in diary.works) work['id']};
+      final diaryCovers = <String, Uint8List>{};
+      for (final entry in ownCovers.entries) {
+        if (!workIds.contains(entry.key)) continue;
+        try {
+          diaryCovers[entry.key] = await entry.value.readAsBytes();
+        } on FileSystemException {
+          // gone meanwhile: the work is backed up without it
+        }
       }
 
       // compressing hundreds of covers takes a while, not on the UI thread
@@ -173,6 +187,7 @@ class BackupExport {
           ]),
           diary: diary.toText(),
           covers: covers,
+          diaryCovers: diaryCovers,
           info: await _prepareBackupInfo(),
         ),
       );
@@ -222,6 +237,7 @@ class _BackupContents {
     required this.memos,
     required this.diary,
     required this.covers,
+    required this.diaryCovers,
     required this.info,
   });
 
@@ -231,13 +247,13 @@ class _BackupContents {
   final String memos;
   final String diary;
   final Map<String, Uint8List> covers;
+  final Map<String, Uint8List> diaryCovers;
   final String info;
 }
 
 // a backup of version 5: books.backup, challenges.backup,
-// reading_log.backup, book_memos.backup, diary.backup, <id>.jpg covers and
-// info.txt in
-// a zip
+// reading_log.backup, book_memos.backup, diary.backup, <id>.jpg covers,
+// diary_covers/<work id>.jpg own covers of the diary and info.txt in a zip
 List<int> _encodeBackup(_BackupContents contents) {
   final plan = RestorePlan.parse(
     records: contents.books,
@@ -264,6 +280,8 @@ List<int> _encodeBackup(_BackupContents contents) {
   // the viewing diary (鑑賞記録), with a version of its own
   add(diaryFileName, utf8.encode(contents.diary));
   contents.covers.forEach(add);
+  contents.diaryCovers
+      .forEach((id, bytes) => add('$diaryCoversFolder/$id.jpg', bytes));
   add('info.txt', utf8.encode(contents.info));
 
   return ZipEncoder().encode(archive);

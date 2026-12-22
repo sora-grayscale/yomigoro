@@ -5962,5 +5962,682 @@
       },
       "expect": true
     }
+  ],
+  "imports": [
+    {
+      "name": "a new movie gets one undated viewing and its cover",
+      "works": [],
+      "entries": [],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "",
+      "expect": {
+        "works": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000100",
+            "kind": "movie",
+            "title": "レオン",
+            "original_title": "Léon: The Professional",
+            "year": 1994,
+            "creators": "リュック・ベッソン",
+            "external_ids": {
+              "tmdb_movie": "101"
+            },
+            "created": "2026-12-22T09:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          }
+        ],
+        "entries": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000101",
+            "work_id": "a1b2c3d4-0000-4000-8000-000000000100",
+            "type": "viewing",
+            "created": "2026-12-22T09:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          }
+        ],
+        "covers": {
+          "a1b2c3d4-0000-4000-8000-000000000100": "covers/leon.jpg"
+        },
+        "added": 1,
+        "known": 0
+      },
+      "text": "{\"version\": 1, \"works\": [{\"kind\": \"movie\", \"title\": \" レオン \", \"original_title\": \"Léon: The Professional\", \"year\": 1994, \"creators\": \"リュック・ベッソン\", \"cover\": \"covers/leon.jpg\", \"external_ids\": {\"tmdb_movie\": \"101\"}}]}"
+    },
+    {
+      "name": "entries given are taken as they are, viewing when no type",
+      "works": [],
+      "entries": [],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "",
+      "expect": {
+        "works": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000100",
+            "kind": "anime",
+            "title": "ピンポン",
+            "year": 2014,
+            "created": "2026-12-22T09:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          }
+        ],
+        "entries": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000101",
+            "work_id": "a1b2c3d4-0000-4000-8000-000000000100",
+            "type": "viewing",
+            "date": "2014-06",
+            "place": "テレビ",
+            "rating": 50,
+            "created": "2026-12-22T09:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          },
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000102",
+            "work_id": "a1b2c3d4-0000-4000-8000-000000000100",
+            "type": "note",
+            "text": "何度も観た",
+            "created": "2026-12-22T09:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          }
+        ],
+        "covers": {},
+        "added": 1,
+        "known": 0
+      },
+      "text": "{\"version\": 1, \"works\": [{\"kind\": \"anime\", \"title\": \"ピンポン\", \"year\": 2014, \"entries\": [{\"date\": \"2014-06\", \"place\": \"テレビ\", \"rating\": 50}, {\"type\": \"note\", \"text\": \"何度も観た\"}]}]}"
+    },
+    {
+      "name": "a wanted work gets no viewing, only the time it was wanted",
+      "works": [],
+      "entries": [],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "",
+      "expect": {
+        "works": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000100",
+            "kind": "drama",
+            "title": "いだてん",
+            "wanted": "2026-12-22T09:00:00Z",
+            "created": "2026-12-22T09:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          }
+        ],
+        "entries": [],
+        "covers": {},
+        "added": 1,
+        "known": 0
+      },
+      "text": "{\"version\": 1, \"works\": [{\"kind\": \"drama\", \"title\": \"いだてん\", \"wanted\": true}]}"
+    },
+    {
+      "name": "a work known by an external ID is not added again; seen already, no viewing is added; empty fields are filled in",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "千と千尋の神隠し",
+          "year": 2001,
+          "external_ids": {
+            "wikidata": "Q155653"
+          },
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000011",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "type": "viewing",
+          "date": "2026-12-20",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "",
+      "expect": {
+        "works": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000001",
+            "kind": "movie",
+            "title": "千と千尋の神隠し",
+            "year": 2001,
+            "creators": "宮崎駿",
+            "external_ids": {
+              "wikidata": "Q155653",
+              "tmdb_movie": "129"
+            },
+            "created": "2026-12-21T01:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          }
+        ],
+        "entries": [],
+        "covers": {
+          "a1b2c3d4-0000-4000-8000-000000000001": "covers/sen.jpg"
+        },
+        "added": 0,
+        "known": 1
+      },
+      "text": "{\"version\": 1, \"works\": [{\"kind\": \"movie\", \"title\": \"Spirited Away\", \"year\": 2001, \"creators\": \"宮崎駿\", \"cover\": \"covers/sen.jpg\", \"external_ids\": {\"wikidata\": \"Q155653\", \"tmdb_movie\": \"129\"}}]}"
+    },
+    {
+      "name": "a work known by its folded title and year, not seen yet, gets the undated viewing",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "セッション",
+          "year": 2014,
+          "wanted": "2026-12-21T01:00:00Z",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "",
+      "expect": {
+        "works": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000001",
+            "kind": "movie",
+            "title": "セッション",
+            "original_title": "Whiplash",
+            "year": 2014,
+            "wanted": "2026-12-21T01:00:00Z",
+            "created": "2026-12-21T01:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          }
+        ],
+        "entries": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000100",
+            "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+            "type": "viewing",
+            "created": "2026-12-22T09:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          }
+        ],
+        "covers": {},
+        "added": 0,
+        "known": 1
+      },
+      "text": "{\"version\": 1, \"works\": [{\"kind\": \"movie\", \"title\": \"ｾｯｼｮﾝ\", \"original_title\": \"Whiplash\", \"year\": 2014}]}"
+    },
+    {
+      "name": "the same title of another year is another work",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "ゴジラ",
+          "year": 1954,
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "entries": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000011",
+          "work_id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "type": "viewing",
+          "date": "2026-12-20",
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "",
+      "expect": {
+        "works": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000100",
+            "kind": "movie",
+            "title": "ゴジラ",
+            "year": 2016,
+            "created": "2026-12-22T09:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          }
+        ],
+        "entries": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000101",
+            "work_id": "a1b2c3d4-0000-4000-8000-000000000100",
+            "type": "viewing",
+            "created": "2026-12-22T09:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          }
+        ],
+        "covers": {},
+        "added": 1,
+        "known": 0
+      },
+      "text": "{\"version\": 1, \"works\": [{\"kind\": \"movie\", \"title\": \"ゴジラ\", \"year\": 2016}]}"
+    },
+    {
+      "name": "a title given twice in one file is one work with one viewing",
+      "works": [],
+      "entries": [],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "",
+      "expect": {
+        "works": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000100",
+            "kind": "movie",
+            "title": "レオン",
+            "year": 1994,
+            "created": "2026-12-22T09:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          }
+        ],
+        "entries": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000101",
+            "work_id": "a1b2c3d4-0000-4000-8000-000000000100",
+            "type": "viewing",
+            "created": "2026-12-22T09:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          }
+        ],
+        "covers": {
+          "a1b2c3d4-0000-4000-8000-000000000100": "covers/leon.jpg"
+        },
+        "added": 1,
+        "known": 1
+      },
+      "text": "{\"version\": 1, \"works\": [{\"kind\": \"movie\", \"title\": \"レオン\", \"year\": 1994}, {\"kind\": \"movie\", \"title\": \"レオン\", \"year\": 1994, \"cover\": \"covers/leon.jpg\"}]}"
+    },
+    {
+      "name": "other fields of the file are left out",
+      "works": [],
+      "entries": [],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "",
+      "expect": {
+        "works": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000100",
+            "kind": "movie",
+            "title": "レオン",
+            "created": "2026-12-22T09:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          }
+        ],
+        "entries": [
+          {
+            "id": "a1b2c3d4-0000-4000-8000-000000000101",
+            "work_id": "a1b2c3d4-0000-4000-8000-000000000100",
+            "type": "viewing",
+            "date": "2020",
+            "created": "2026-12-22T09:00:00Z",
+            "updated": "2026-12-22T09:00:00Z"
+          }
+        ],
+        "covers": {},
+        "added": 1,
+        "known": 0
+      },
+      "text": "{\"version\": 1, \"works\": [{\"kind\": \"movie\", \"title\": \"レオン\", \"genre\": \"クライム\", \"entries\": [{\"date\": \"2020\", \"mood\": \"good\"}]}]}"
+    },
+    {
+      "name": "not JSON",
+      "works": [],
+      "entries": [],
+      "text": "{\"version\": 1, \"works\": [",
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "invalid_json",
+      "expect": null
+    },
+    {
+      "name": "another version",
+      "works": [],
+      "entries": [],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "unsupported_version",
+      "expect": null,
+      "text": "{\"version\": 2, \"works\": []}"
+    },
+    {
+      "name": "a work without a title, the error names its place",
+      "works": [],
+      "entries": [],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "empty_title",
+      "error_id": 1,
+      "expect": null,
+      "text": "{\"version\": 1, \"works\": [{\"kind\": \"movie\", \"title\": \"レオン\"}, {\"kind\": \"movie\", \"title\": \" \"}]}"
+    },
+    {
+      "name": "a year that is not a number",
+      "works": [],
+      "entries": [],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "invalid_type",
+      "error_id": 0,
+      "expect": null,
+      "text": "{\"version\": 1, \"works\": [{\"kind\": \"movie\", \"title\": \"レオン\", \"year\": \"1994\"}]}"
+    },
+    {
+      "name": "an empty cover",
+      "works": [],
+      "entries": [],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "invalid_cover",
+      "error_id": 0,
+      "expect": null,
+      "text": "{\"version\": 1, \"works\": [{\"kind\": \"movie\", \"title\": \"レオン\", \"cover\": \"\"}]}"
+    },
+    {
+      "name": "a bad date in an entry",
+      "works": [],
+      "entries": [],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "invalid_date",
+      "error_id": 0,
+      "expect": null,
+      "text": "{\"version\": 1, \"works\": [{\"kind\": \"movie\", \"title\": \"レオン\", \"entries\": [{\"date\": \"2020-13\"}]}]}"
+    },
+    {
+      "name": "a note without text or rating",
+      "works": [],
+      "entries": [],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "empty_entry",
+      "error_id": 0,
+      "expect": null,
+      "text": "{\"version\": 1, \"works\": [{\"kind\": \"movie\", \"title\": \"レオン\", \"entries\": [{\"type\": \"note\"}]}]}"
+    },
+    {
+      "name": "wanted that is not yes or no",
+      "works": [],
+      "entries": [],
+      "ids": [
+        "a1b2c3d4-0000-4000-8000-000000000100",
+        "a1b2c3d4-0000-4000-8000-000000000101",
+        "a1b2c3d4-0000-4000-8000-000000000102",
+        "a1b2c3d4-0000-4000-8000-000000000103",
+        "a1b2c3d4-0000-4000-8000-000000000104",
+        "a1b2c3d4-0000-4000-8000-000000000105"
+      ],
+      "now": "2026-12-22T09:00:00Z",
+      "error": "invalid_type",
+      "error_id": 0,
+      "expect": null,
+      "text": "{\"version\": 1, \"works\": [{\"kind\": \"movie\", \"title\": \"レオン\", \"wanted\": \"yes\"}]}"
+    }
+  ],
+  "import_covers": [
+    {
+      "name": "a JPEG",
+      "head": "/9j/4EpGSUY=",
+      "length": 40000,
+      "expect": true
+    },
+    {
+      "name": "a PNG",
+      "head": "iVBORw0KGgo=",
+      "length": 40000,
+      "expect": true
+    },
+    {
+      "name": "a WebP",
+      "head": "UklGRgAAAABXRUJQVlA4IA==",
+      "length": 40000,
+      "expect": true
+    },
+    {
+      "name": "a GIF is not a cover",
+      "head": "R0lGODlh",
+      "length": 40000,
+      "expect": false
+    },
+    {
+      "name": "text is not a cover",
+      "head": "PHN2ZyB4bWxucw==",
+      "length": 400,
+      "expect": false
+    },
+    {
+      "name": "nothing is not a cover",
+      "head": "",
+      "length": 0,
+      "expect": false
+    },
+    {
+      "name": "just as large as allowed",
+      "head": "/9j/4A==",
+      "length": 2097152,
+      "expect": true
+    },
+    {
+      "name": "too large",
+      "head": "/9j/4A==",
+      "length": 2097153,
+      "expect": false
+    }
+  ],
+  "import_matches": [
+    {
+      "name": "new, known by ID, known by title and year, and a repeat in the file",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "千と千尋の神隠し",
+          "year": 2001,
+          "external_ids": {
+            "wikidata": "Q155653"
+          },
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "rows": [
+        {
+          "kind": "movie",
+          "title": "レオン",
+          "year": 1994
+        },
+        {
+          "kind": "movie",
+          "title": "Spirited Away",
+          "external_ids": {
+            "wikidata": "Q155653"
+          }
+        },
+        {
+          "kind": "movie",
+          "title": "せんとちひろのかみかくし",
+          "year": 2001
+        },
+        {
+          "kind": "movie",
+          "title": "ﾚｵﾝ",
+          "year": 1994
+        },
+        {
+          "kind": "movie",
+          "title": "レオン",
+          "year": 2011
+        }
+      ],
+      "expect": [
+        {
+          "known": "",
+          "earlier": -1
+        },
+        {
+          "known": "a1b2c3d4-0000-4000-8000-000000000001",
+          "earlier": -1
+        },
+        {
+          "known": "",
+          "earlier": -1
+        },
+        {
+          "known": "",
+          "earlier": 0
+        },
+        {
+          "known": "",
+          "earlier": -1
+        }
+      ]
+    },
+    {
+      "name": "a repeat of a repeat points at the first",
+      "works": [],
+      "rows": [
+        {
+          "kind": "anime",
+          "title": "ピンポン"
+        },
+        {
+          "kind": "anime",
+          "title": "ぴんぽん"
+        },
+        {
+          "kind": "anime",
+          "title": "ピンポン"
+        }
+      ],
+      "expect": [
+        {
+          "known": "",
+          "earlier": -1
+        },
+        {
+          "known": "",
+          "earlier": 0
+        },
+        {
+          "known": "",
+          "earlier": 0
+        }
+      ]
+    }
   ]
 }

@@ -109,6 +109,42 @@ void main() {
     expect(read.entries, isEmpty);
   });
 
+  test('works and entries added at once, none when one is wrong', () async {
+    await store.saveWork(_w(_work));
+    await store.addAll(
+      [
+        _w(_other, {'kind': 'play', 'title': '夏の夜の夢'})
+      ],
+      [
+        _e(_id(2)),
+        _e(_id(3), {'work_id': _other})
+      ],
+    );
+    var read = await store.read();
+    expect(read.works.map((w) => w['id']), unorderedEquals([_work, _other]));
+    expect(read.entries, hasLength(2));
+
+    // a work there already is replaced, say with a field filled in
+    await store.addAll([
+      _w(_work, {'year': 2001})
+    ], [
+      _e(_id(4))
+    ]);
+    read = await store.read();
+    expect(_byId(read.works)[_work]!['year'], 2001);
+    expect(read.entries, hasLength(3));
+
+    await expectLater(
+      store.addAll([], [
+        _e(_id(5)),
+        _e(_id(6), {'work_id': _id(99)})
+      ]),
+      throwsA(isA<DiaryError>()
+          .having((e) => e.code, 'code', DiaryError.unknownWork)),
+    );
+    expect((await store.read()).entries, hasLength(3));
+  });
+
   test('entries are saved only for works that are there', () async {
     await store.saveWork(_w(_work));
     await store.saveEntry(_e(_id(2), {'text': '良かった'}));

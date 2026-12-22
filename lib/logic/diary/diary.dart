@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:openreads/database/database_provider.dart';
+import 'package:openreads/logic/diary/diary_covers.dart';
+import 'package:openreads/logic/diary/diary_import.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_store.dart';
 
@@ -107,6 +109,7 @@ class Diary {
     final deleted = work(id);
     final entries = entriesOf(id);
     await _db.deleteWork(id);
+    await DiaryCovers.deleteOwn(id);
     await load();
     return deleted == null ? null : DiaryFile([deleted], entries);
   }
@@ -118,6 +121,20 @@ class Diary {
     }
     for (final entry in deleted.entries) {
       await _db.saveEntry(entry);
+    }
+    for (final work in deleted.works) {
+      await DiaryCovers.restoreOwn(work['id'] as String);
+    }
+    await load();
+  }
+
+  /// Adds works from a file (docs/media-diary.md, 取り込み): the works and
+  /// entries [mergeDiaryImport] gave, then their covers
+  static Future<void> add(
+      DiaryImport import, Map<String, List<int>> covers) async {
+    await _db.addAll(import.works, import.entries);
+    for (final entry in covers.entries) {
+      await DiaryCovers.setOwn(entry.key, entry.value);
     }
     await load();
   }

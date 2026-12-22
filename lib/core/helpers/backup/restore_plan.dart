@@ -23,6 +23,9 @@ class RestorePlan {
   /// The viewing diary, null for a backup without one: the diary of the app
   /// is kept then, e.g. for a backup from before it or from Openreads
   DiaryFile? diary;
+
+  /// The user's own covers of the diary by work ID, of works in [diary]
+  final diaryCovers = <String, Uint8List>{};
   int missingCovers = 0;
 
   static RestorePlan read(Directory directory) {
@@ -32,7 +35,7 @@ class RestorePlan {
       return source.existsSync() ? source.readAsStringSync() : null;
     }
 
-    return parse(
+    final plan = parse(
       records: file('books.backup').readAsStringSync(),
       readingLog: optional('reading_log.backup'),
       bookMemos: optional('book_memos.backup'),
@@ -42,6 +45,20 @@ class RestorePlan {
         return cover.existsSync() ? cover.readAsBytesSync() : null;
       },
     );
+    final workIds = {for (final work in plan.diary?.works ?? []) work['id']};
+    final folder = Directory('${directory.path}/$diaryCoversFolder');
+    if (folder.existsSync()) {
+      for (final cover in folder.listSync()) {
+        if (cover is! File || !cover.path.endsWith('.jpg')) continue;
+        final id = cover.uri.pathSegments.last;
+        final workId = id.substring(0, id.length - '.jpg'.length);
+        // a cover of a work that isn't there is left out
+        if (workIds.contains(workId)) {
+          plan.diaryCovers[workId] = cover.readAsBytesSync();
+        }
+      }
+    }
+    return plan;
   }
 
   // Use the same checks on export, before a file is offered for sharing.

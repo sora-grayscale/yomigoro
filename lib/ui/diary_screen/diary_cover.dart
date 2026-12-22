@@ -342,6 +342,8 @@ class DiaryCoverWash extends StatelessWidget {
 /// The names of the sites covers are from
 String diaryCoverSourceName(String source) {
   switch (source) {
+    case coverOwn:
+      return LocaleKeys.diary_cover_own.tr();
     case coverTmdb:
       return 'TMDB';
     case coverCommons:
@@ -375,7 +377,7 @@ Future<void> showDiaryCover(BuildContext context, DiaryRow work) async {
                   child: DiaryCoverImage(work: work, width: width),
                 ),
               ),
-              if (cover != null)
+              if (cover != null && cover.source != coverOwn)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: TextButton.icon(

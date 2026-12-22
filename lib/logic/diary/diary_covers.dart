@@ -10,21 +10,28 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// The source of a cover the user gave, with a file of works to add
+/// (docs/media-diary.md): it is theirs, kept for good, and never looked up
+const coverOwn = 'own';
+
 /// A cover kept on this phone
 class DiaryCover {
   const DiaryCover(this.file, this.source, this.page, this.found);
 
   final File file;
-  // coverTmdb, coverCommons or coverTvmaze, and its page there
+  // coverTmdb, coverCommons or coverTvmaze, and its page there; coverOwn
+  // with no page
   final String source;
   final String page;
   final DateTime found;
 }
 
-/// The covers of the works of the diary. They are in the cache of the app
-/// only: not in the diary nor its backup, and found again when they are
-/// gone. TMDb lets nothing of it be kept over six months, so its covers
-/// are asked for again after five and deleted by six.
+/// The covers of the works of the diary. Those found are in the cache of
+/// the app only: not in the diary nor its backup, and found again when they
+/// are gone. TMDb lets nothing of it be kept over six months, so its covers
+/// are asked for again after five and deleted by six. Those the user gave
+/// ([setOwn]) are in the documents of the app, in the backup, and shown
+/// before anything is looked for.
 ///
 /// Nothing is asked until the user says covers are to be shown, as the IDs
 /// of the works seen go to other sites. Then only for works on screen, a
@@ -67,6 +74,7 @@ class DiaryCovers {
   static CoverFinder finder = CoverFinder();
   static DateTime Function() clock = DateTime.now;
   static Directory? _directory;
+  static Directory? _ownDirectory;
   @visibleForTesting
   static set directory(Directory? directory) {
     _directory = directory;
@@ -74,6 +82,16 @@ class DiaryCovers {
     _finding.clear();
     _failed.clear();
   }
+
+  /// Where the user's own covers are kept: set by main to the documents
+  /// of the app, by tests to a folder of theirs
+  static set ownDirectory(Directory? directory) {
+    _ownDirectory = directory;
+    _own.clear();
+  }
+
+  // the user's own covers by work ID, null for none
+  static final _own = <String, DiaryCover?>{};
 
   static String get _tmdbKey =>
       ownKey.value.isNotEmpty ? ownKey.value : _builtInKey;
@@ -107,6 +125,7 @@ class DiaryCovers {
     }
     loaded.value = true;
     unawaited(_sweep());
+    unawaited(sweepOwn());
   }
 
   /// Shows covers or not, at once; throws when that can't be kept for the
@@ -162,12 +181,17 @@ class DiaryCovers {
   static final _itemId = RegExp(r'^Q\d+$');
 
   /// The cover of [work] if it was read already, to show at once
-  static DiaryCover? known(DiaryRow work) =>
-      _allowed(work) ? _known[_item(work)] : null;
+  static DiaryCover? known(DiaryRow work) {
+    final own = _own[work['id']];
+    if (own != null) return own;
+    return _allowed(work) ? _known[_item(work)] : null;
+  }
 
-  /// The cover of [work], from the cache or found now; null when there is
-  /// none, covers are off, or it couldn't be found out now
+  /// The cover of [work], the user's own, from the cache or found now; null
+  /// when there is none, covers are off, or it couldn't be found out now
   static Future<DiaryCover?> of(DiaryRow work) async {
+    final own = await _ownOf(work['id']);
+    if (own != null) return own;
     if (!_allowed(work)) return null;
     final item = _item(work);
     if (item == null) return null;
@@ -249,6 +273,110 @@ class DiaryCovers {
   }
 
   static const _none = 'none', _keyed = 'keyed';
+
+  static Future<DiaryCover?> _ownOf(Object? id) async {
+    if (id is! String) return null;
+    if (_own.containsKey(id)) {
+      final cover = _own[id];
+      if (cover == null || await cover.file.exists()) return cover;
+    }
+    try {
+      final file = _ownFile(await _ownFolder(), id);
+      if (!await file.exists()) return _own[id] = null;
+      return _own[id] =
+          DiaryCover(file, coverOwn, '', await file.lastModified());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Keeps [image] as the user's own cover of the work, over any other
+  static Future<void> setOwn(String workId, List<int> image) async {
+    final file = _ownFile(await _ownFolder(), workId);
+    // over the old image at once, so a half written one is never shown
+    final part = File('${file.path}.part');
+    await part.writeAsBytes(image, flush: true);
+    await part.rename(file.path);
+    _own[workId] = DiaryCover(file, coverOwn, '', clock());
+    round.value++;
+  }
+
+  /// Puts the own cover of a deleted work aside, for [restoreOwn]; it is
+  /// deleted when the app starts again
+  static Future<void> deleteOwn(String workId) async {
+    try {
+      final file = _ownFile(await _ownFolder(), workId);
+      if (await file.exists()) await file.rename('${file.path}$_gone');
+    } catch (_) {
+      // a cover of no work, swept later
+    }
+    _own.remove(workId);
+    round.value++;
+  }
+
+  /// Brings back the cover [deleteOwn] put aside
+  static Future<void> restoreOwn(String workId) async {
+    try {
+      final file = _ownFile(await _ownFolder(), workId);
+      final gone = File('${file.path}$_gone');
+      if (await gone.exists()) await gone.rename(file.path);
+    } catch (_) {
+      // then the work has no cover
+    }
+    _own.remove(workId);
+    round.value++;
+  }
+
+  /// The own covers there are, by work ID, as they go into a backup
+  static Future<Map<String, File>> ownFiles() async {
+    final files = <String, File>{};
+    try {
+      await for (final file in (await _ownFolder()).list()) {
+        if (file is File && file.path.endsWith(_ownExtension)) {
+          files[path.basenameWithoutExtension(file.path)] = file;
+        }
+      }
+    } catch (_) {
+      // none then
+    }
+    return files;
+  }
+
+  /// The own covers replaced by those of a restored backup, by work ID
+  static Future<void> replaceOwn(Map<String, List<int>> images) async {
+    final folder = await _ownFolder();
+    await for (final file in folder.list()) {
+      if (file is File) await file.delete();
+    }
+    _own.clear();
+    for (final entry in images.entries) {
+      await _ownFile(folder, entry.key).writeAsBytes(entry.value, flush: true);
+    }
+    round.value++;
+  }
+
+  static const _ownExtension = '.jpg', _gone = '.gone';
+
+  static File _ownFile(Directory folder, String workId) =>
+      File(path.join(folder.path, '$workId$_ownExtension'));
+
+  static Future<Directory> _ownFolder() async {
+    final directory = _ownDirectory ??= Directory(path.join(
+        (await getApplicationDocumentsDirectory()).path, 'diary_covers'));
+    return directory.create(recursive: true);
+  }
+
+  /// Deletes the own covers of works deleted before the last start
+  @visibleForTesting
+  static Future<void> sweepOwn() async {
+    try {
+      await for (final file in (await _ownFolder()).list()) {
+        if (file is File && file.path.endsWith(_gone)) await file.delete();
+      }
+    } catch (_) {
+      // next time
+    }
+  }
 
   static Future<Directory> _folder() async {
     final directory = _directory ??= Directory(
