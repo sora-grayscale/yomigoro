@@ -26,7 +26,22 @@ void main() {
     for (final c in _cases['rank'] as List) {
       test(c['name'], () {
         final items = [for (final id in c['found'] as List) _item(id)];
-        expect(rankWikidata(c['typed'] as String, items), c['expect'] ?? []);
+        final hints = (c['hints'] as List? ?? const []).cast<String>();
+        expect(rankWikidata(c['typed'] as String, items, hints),
+            c['expect'] ?? []);
+      });
+    }
+  });
+
+  group('wikipediaHints', () {
+    for (final c in _cases['hints'] as List) {
+      test(c['name'], () {
+        final pages = [
+          for (final page in c['pages'] as List)
+            DiaryWikiPage(
+                page['title'] as String, (page['from'] as List).cast<String>()),
+        ];
+        expect(wikipediaHints(c['typed'] as String, pages), c['expect']);
       });
     }
   });

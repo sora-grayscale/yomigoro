@@ -64,6 +64,20 @@ int? _voice(int kana, bool semi) {
   return null;
 }
 
+/// [word] in katakana when it is written in hiragana only (ー too), else
+/// null
+String? diaryKatakana(String word) {
+  var any = false;
+  final out = StringBuffer();
+  for (final c in word.runes) {
+    final hiragana = c >= 0x3041 && c <= 0x3096;
+    if (!hiragana && c != 0x30FC) return null;
+    any = any || hiragana;
+    out.writeCharCode(hiragana ? c + 0x60 : c);
+  }
+  return any ? out.toString() : null;
+}
+
 /// Full width digits, as a Japanese keyboard may type them, to ASCII
 String diaryDigits(String text) {
   final out = StringBuffer();

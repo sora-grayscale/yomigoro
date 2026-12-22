@@ -176,10 +176,7 @@ class _WorkEditSheetState extends State<_WorkEditSheet> {
                     controller: entry.value,
                     keyboardType:
                         entry.key == 'year' ? TextInputType.number : null,
-                    decoration: InputDecoration(
-                      labelText: labels[entry.key],
-                      border: const OutlineInputBorder(),
-                    ),
+                    decoration: diaryField(context, label: labels[entry.key]),
                   ),
                 ),
               if (_error != null)

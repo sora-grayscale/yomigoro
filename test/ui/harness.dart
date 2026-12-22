@@ -19,6 +19,7 @@ import 'package:openreads/logic/bloc/sort_bloc/sort_for_later_books_bloc.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_in_progress_books_bloc.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_unfinished_books_bloc.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
+import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/logic/diary/diary_lookup.dart';
 import 'package:openreads/main.dart';
 
@@ -59,6 +60,8 @@ Future<void> setUpUi() async {
   HydratedBloc.storage = MemoryStorage();
   // nothing is looked up on Wikidata unless a test asks for it
   DiaryLookup.enabled.value = false;
+  // nor posters
+  DiaryCovers.enabled.value = false;
   appDocumentsDirectory = Directory.systemTemp.createTempSync('openreads-ui');
   final json =
       jsonDecode(File('assets/translations/ja-JP.json').readAsStringSync())

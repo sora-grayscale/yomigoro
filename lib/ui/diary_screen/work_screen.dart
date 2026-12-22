@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
@@ -130,8 +131,13 @@ class WorkScreen extends StatelessWidget {
           if (date.isNotEmpty) newer = date;
         }
 
+        final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
         return Scaffold(
+          extendBodyBehindAppBar: true,
           appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            // the page under it when scrolled, so the buttons stay read
+            flexibleSpace: const _BarShade(),
             actions: [
               IconButton(
                 tooltip: LocaleKeys.diary_edit_work.tr(),
@@ -149,47 +155,123 @@ class WorkScreen extends StatelessWidget {
             ],
           ),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+            padding: const EdgeInsets.only(bottom: 32),
             children: [
-              Text(work['title'] as String, style: textTheme.headlineSmall),
-              for (final key in ['original_title', 'title_reading'])
-                if (work[key] is String)
-                  Text(work[key] as String, style: style.meta),
-              if (credits.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(credits, style: textTheme.bodyMedium),
-                ),
-              const SizedBox(height: 8),
-              Text(story, style: style.accent),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
+              Stack(
                 children: [
-                  FilledButton.icon(
-                    onPressed: () => showEntrySheet(context, work: work),
-                    // episodes go on, films are seen again
-                    icon: Icon(
-                        episodic ? Icons.add_rounded : Icons.replay_rounded),
-                    label: Text(episodic
-                        ? LocaleKeys.diary_watched_more.tr()
-                        : LocaleKeys.diary_seen_again.tr()),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () =>
-                        showEntrySheet(context, work: work, type: diaryNote),
-                    icon: const Icon(Icons.chat_bubble_outline_rounded),
-                    label: Text(LocaleKeys.diary_add_note.tr()),
+                  Positioned.fill(child: DiaryCoverWash(work: work)),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(20, top + 8, 20, 24),
+                    child: _Header(
+                      cover: Tooltip(
+                        message: LocaleKeys.diary_cover_open.tr(),
+                        child: GestureDetector(
+                          onTap: () => showDiaryCover(context, work),
+                          child: Hero(
+                            tag: 'cover $workId',
+                            child: DiaryCoverImage(work: work, width: 120),
+                          ),
+                        ),
+                      ),
+                      text: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(work['title'] as String,
+                              style: textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w700, height: 1.3)),
+                          for (final key in ['original_title', 'title_reading'])
+                            if (work[key] is String)
+                              Text(work[key] as String, style: style.meta),
+                          if (credits.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(credits, style: textTheme.bodyMedium),
+                            ),
+                          const SizedBox(height: 8),
+                          Text(story, style: style.accent),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
-              ...journal,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: () => showEntrySheet(context, work: work),
+                          // episodes go on, films are seen again
+                          icon: Icon(episodic
+                              ? Icons.add_rounded
+                              : Icons.replay_rounded),
+                          label: Text(episodic
+                              ? LocaleKeys.diary_watched_more.tr()
+                              : LocaleKeys.diary_seen_again.tr()),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => showEntrySheet(context,
+                              work: work, type: diaryNote),
+                          icon: const Icon(Icons.chat_bubble_outline_rounded),
+                          label: Text(LocaleKeys.diary_add_note.tr()),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    ...journal,
+                  ],
+                ),
+              ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+/// The cover with the text beside it, or under it when the text is large
+class _Header extends StatelessWidget {
+  const _Header({required this.cover, required this.text});
+
+  final Widget cover;
+  final Widget text;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.5) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [cover, const SizedBox(height: 16), text],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [cover, const SizedBox(width: 20), Expanded(child: text)],
+    );
+  }
+}
+
+/// Behind the bar once the page is scrolled under it
+class _BarShade extends StatelessWidget {
+  const _BarShade();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings =
+        context.dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
+    final under = settings?.isScrolledUnder ?? false;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      color: Theme.of(context)
+          .colorScheme
+          .surface
+          .withValues(alpha: under ? 0.94 : 0),
     );
   }
 }

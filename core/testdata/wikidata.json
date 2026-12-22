@@ -5437,6 +5437,220 @@
     }
    },
    "sitelinks": 0
+  },
+  "Q900000101": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q63952888"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q900000101",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "剣の物語"
+    }
+   },
+   "sitelinks": 20
+  },
+  "Q900000102": {
+   "aliases": {
+    "ja": [
+     {
+      "language": "ja",
+      "value": "剣の物語 列車編"
+     }
+    ]
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q20650540"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q900000102",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "劇場版 剣の物語 列車編"
+    }
+   },
+   "sitelinks": 50
+  },
+  "Q900000103": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q63952888"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q900000103",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "剣の物語 第2期"
+    }
+   },
+   "sitelinks": 30
+  },
+  "Q900000104": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q900000104",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "剣道入門"
+    }
+   },
+   "sitelinks": 90
+  },
+  "Q900000105": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q5398426"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q900000105",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "走るは損だが得になる"
+    }
+   },
+   "sitelinks": 3
+  },
+  "Q900000106": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q100269041"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q900000106",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "剣の物語"
+    }
+   },
+   "sitelinks": 40
+  },
+  "Q900000107": {
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q100269041"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q900000107",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "剣の物語 第3期"
+    }
+   },
+   "sitelinks": 40
+  },
+  "Q900000108": {
+   "aliases": {
+    "ja": [
+     {
+      "language": "ja",
+      "value": "けんもの"
+     }
+    ]
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "datavalue": {
+        "value": {
+         "id": "Q100269041"
+        }
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "id": "Q900000108",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "剣の物語"
+    }
+   },
+   "sitelinks": 40
   }
  },
  "names": {
@@ -5742,13 +5956,7 @@
     "Q116687945",
     "Q18200409",
     "Q124482835",
-    "Q483815",
-    "Q485983",
-    "Q486588",
-    "Q207659",
-    "Q56850065",
-    "Q488222",
-    "Q18684117"
+    "Q488222"
    ],
    "found": [
     "Q488222",
@@ -5844,8 +6052,6 @@
   {
    "expect": [
     "Q155653",
-    "Q15407653",
-    "Q37789259",
     "Q130598250"
    ],
    "found": [
@@ -5911,8 +6117,130 @@
     "Q900000004"
    ],
    "expect": [
-    "Q900000004",
-    "Q900000001"
+    "Q900000004"
+   ]
+  },
+  {
+   "name": "a title begun: the work its article is of before others that begin so",
+   "typed": "剣の",
+   "found": [
+    "Q900000102",
+    "Q900000103",
+    "Q900000101",
+    "Q900000104"
+   ],
+   "hints": [
+    "剣の物語",
+    "剣の物語 (アニメ)",
+    "劇場版 剣の物語 列車編"
+   ],
+   "expect": [
+    "Q900000101",
+    "Q900000102",
+    "Q900000103"
+   ]
+  },
+  {
+   "name": "without hints, by articles",
+   "typed": "剣の",
+   "found": [
+    "Q900000102",
+    "Q900000103",
+    "Q900000101",
+    "Q900000104"
+   ],
+   "expect": [
+    "Q900000102",
+    "Q900000103",
+    "Q900000101"
+   ]
+  },
+  {
+   "name": "a short name only Wikipedia knows",
+   "typed": "走損",
+   "found": [
+    "Q900000104",
+    "Q900000105"
+   ],
+   "hints": [
+    "走るは損だが得になる (テレビドラマ)"
+   ],
+   "expect": [
+    "Q900000105"
+   ]
+  },
+  {
+   "name": "the title typed before the hints",
+   "typed": "剣道入門",
+   "found": [
+    "Q900000101",
+    "Q900000104"
+   ],
+   "hints": [
+    "剣の物語"
+   ],
+   "expect": [
+    "Q900000104",
+    "Q900000101"
+   ]
+  },
+  {
+   "name": "seasons after the series, and not when named only as it",
+   "typed": "剣の",
+   "found": [
+    "Q900000106",
+    "Q900000107",
+    "Q900000101"
+   ],
+   "expect": [
+    "Q900000101",
+    "Q900000107"
+   ]
+  },
+  {
+   "name": "a season alone is kept",
+   "typed": "剣の物語",
+   "found": [
+    "Q900000106"
+   ],
+   "expect": [
+    "Q900000106"
+   ]
+  },
+  {
+   "name": "what has none of the words, when there is nothing else",
+   "typed": "けんのものがたり",
+   "found": [
+    "Q900000101",
+    "Q900000104"
+   ],
+   "expect": [
+    "Q900000104",
+    "Q900000101"
+   ]
+  },
+  {
+   "name": "words apart in a name",
+   "typed": "物語 列車",
+   "found": [
+    "Q900000104",
+    "Q900000101",
+    "Q900000102"
+   ],
+   "expect": [
+    "Q900000102"
+   ]
+  },
+  {
+   "name": "what a season left out matched counts for the series",
+   "typed": "けんもの",
+   "found": [
+    "Q900000101",
+    "Q900000108",
+    "Q900000104"
+   ],
+   "expect": [
+    "Q900000101"
    ]
   }
  ],
@@ -6313,5 +6641,65 @@
   "Q100269041": "anime",
   "Q220898": "anime",
   "Q1047299": "anime"
- }
+ },
+ "hints": [
+  {
+   "name": "titles with what was typed, in any kana",
+   "typed": "はりー・ぽったー 賢者",
+   "pages": [
+    {
+     "title": "ハリー・ポッターシリーズ",
+     "from": []
+    },
+    {
+     "title": "ハリー・ポッターと賢者の石 (映画)",
+     "from": []
+    }
+   ],
+   "expect": [
+    1
+   ]
+  },
+  {
+   "name": "a redirect with it",
+   "typed": "逃げ恥",
+   "pages": [
+    {
+     "title": "羞恥心",
+     "from": []
+    },
+    {
+     "title": "逃げるは恥だが役に立つ",
+     "from": [
+      "逃げ恥"
+     ]
+    }
+   ],
+   "expect": [
+    1
+   ]
+  },
+  {
+   "name": "only signs typed",
+   "typed": "・・",
+   "pages": [
+    {
+     "title": "怪物",
+     "from": []
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "none",
+   "typed": "きみのなは",
+   "pages": [
+    {
+     "title": "きみの鳥はうたえる",
+     "from": []
+    }
+   ],
+   "expect": []
+  }
+ ]
 }

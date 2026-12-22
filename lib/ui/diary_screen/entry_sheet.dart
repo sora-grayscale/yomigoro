@@ -11,6 +11,8 @@ import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/resources/wikidata_search.dart';
+import 'package:openreads/logic/diary/diary_covers.dart';
+import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 
@@ -108,7 +110,7 @@ class _EntrySheetState extends State<EntrySheet> {
   _LookUp _lookUp = _LookUp.idle;
   // the line saying what is sent, shown till the sheet closes
   bool _explaining = false;
-  // the title (folded) looked up or being looked up
+  // the title looked up or being looked up
   String? _looked;
   Timer? _wait;
   // what the sheet opened with, to tell whether anything was changed
@@ -192,6 +194,7 @@ class _EntrySheetState extends State<EntrySheet> {
   @override
   void initState() {
     super.initState();
+    DiaryCovers.load();
     _openDate = _date;
     _openRating = _rating;
     _openTexts = [for (final controller in _controllers) controller.text];
@@ -600,11 +603,9 @@ class _EntrySheetState extends State<EntrySheet> {
                             minLines: 3,
                             maxLines: 8,
                             textCapitalization: TextCapitalization.sentences,
-                            decoration: InputDecoration(
-                              labelText: LocaleKeys.diary_feeling.tr(),
-                              alignLabelWithHint: true,
-                              border: const OutlineInputBorder(),
-                            ),
+                            decoration: diaryField(context,
+                                    label: LocaleKeys.diary_feeling.tr())
+                                .copyWith(alignLabelWithHint: true),
                             onChanged: (_) => setState(() => _error = null),
                           ),
                           const SizedBox(height: 8),
@@ -711,10 +712,7 @@ class _EntrySheetState extends State<EntrySheet> {
       child: TextField(
         controller: controller,
         keyboardType: keyboard,
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-        ),
+        decoration: diaryField(context, label: label),
       ),
     );
   }
@@ -723,12 +721,20 @@ class _EntrySheetState extends State<EntrySheet> {
   Widget _buildWork(DiaryRow work, DiarySummary summary) {
     final style = DiaryText(context);
     final line = _pickedLine(work, summary);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Text(work['title'] as String,
-            style: Theme.of(context).textTheme.titleLarge),
-        if (line.isNotEmpty) Text(line, style: style.meta),
+        DiaryCoverImage(work: work, width: 56),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(work['title'] as String,
+                  style: Theme.of(context).textTheme.titleLarge),
+              if (line.isNotEmpty) Text(line, style: style.meta),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -759,11 +765,13 @@ class _EntrySheetState extends State<EntrySheet> {
         if (!editing) ...[
           ChoiceChip(
             label: Text(LocaleKeys.diary_today.tr()),
+            labelStyle: diaryChipText(context, _date == today),
             selected: _date == today,
             onSelected: (_) => choose(today),
           ),
           ChoiceChip(
             label: Text(LocaleKeys.diary_yesterday.tr()),
+            labelStyle: diaryChipText(context, _date == yesterday),
             selected: _date == yesterday,
             onSelected: (_) => choose(yesterday),
           ),
@@ -772,6 +780,7 @@ class _EntrySheetState extends State<EntrySheet> {
           avatar: other ? null : const Icon(Icons.event_rounded, size: 18),
           label: Text(
               other ? _dateWithDay(_date) : LocaleKeys.diary_other_day.tr()),
+          labelStyle: diaryChipText(context, other),
           selected: other,
           onSelected: (_) async {
             final date = await chooseDiaryDate(context, _date);
@@ -879,7 +888,7 @@ class _EntrySheetState extends State<EntrySheet> {
   void _lookUpLater() {
     if (_work != null || _found != null) return;
     final value = _title.value;
-    final key = diaryFold(value.text);
+    final key = WikidataSearch.keyOf(value.text);
     final composing = _composingJapanese(value);
     // a selection moved, or the same title again
     if (key == _looked && !composing) return;
@@ -887,7 +896,7 @@ class _EntrySheetState extends State<EntrySheet> {
     final on = DiaryLookup.enabled.value == true;
     setState(() {
       _results = const [];
-      _lookUp = key.runes.length < 2 || !on || composing
+      _lookUp = diaryFold(key).runes.length < 2 || !on || composing
           ? _LookUp.idle
           : _LookUp.waiting;
     });
@@ -977,7 +986,11 @@ class _EntrySheetState extends State<EntrySheet> {
         break;
       default:
         text = _results.isEmpty
-            ? LocaleKeys.diary_wikidata_none.tr()
+            // readings aren't searched: きみのなは isn't 君の名は
+            ? (_title.text.split(' ').every((w) => diaryKatakana(w) != null)
+                    ? LocaleKeys.diary_wikidata_none_kana
+                    : LocaleKeys.diary_wikidata_none)
+                .tr()
             : fresh == 0
                 ? LocaleKeys.diary_wikidata_no_more.tr()
                 : LocaleKeys.diary_from_wikidata.tr();
@@ -1039,7 +1052,7 @@ class _EntrySheetState extends State<EntrySheet> {
   }
 
   /// A row of the list: a work of the diary or one found on Wikidata
-  Widget _row(IconData icon, String title, String line, VoidCallback onTap) {
+  Widget _row(DiaryRow of, String line, VoidCallback onTap) {
     final style = DiaryText(context);
     return InkWell(
       onTap: onTap,
@@ -1047,13 +1060,13 @@ class _EntrySheetState extends State<EntrySheet> {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: style.colors.onSurfaceVariant),
-            const SizedBox(width: 12),
+            DiaryCoverImage(work: of, width: 40),
+            const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: style.title),
+                  Text(of['title'] as String, style: style.title),
                   if (line.isNotEmpty) Text(line, style: style.meta),
                 ],
               ),
@@ -1064,8 +1077,8 @@ class _EntrySheetState extends State<EntrySheet> {
     );
   }
 
-  Widget _workRow(DiaryRow work) => _row(Icons.north_west_rounded,
-      work['title'] as String, _workLine(work), () => _pick(work));
+  Widget _workRow(DiaryRow work) =>
+      _row(work, _workLine(work), () => _pick(work));
 
   /// What saving does with no work picked, the kind of that new work under
   /// it. Tapped, on to the feeling.
@@ -1165,10 +1178,16 @@ class _EntrySheetState extends State<EntrySheet> {
             }
           },
           style: picked ? style.title : null,
-          decoration: InputDecoration(
-            labelText: LocaleKeys.diary_title.tr(),
-            border: const OutlineInputBorder(),
+          decoration:
+              diaryField(context, label: LocaleKeys.diary_title.tr()).copyWith(
             helper: helper,
+            prefixIcon: picked
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                    child:
+                        DiaryCoverImage(work: work ?? found!.work, width: 40),
+                  )
+                : null,
             suffixIcon: picked
                 ? IconButton(
                     tooltip: LocaleKeys.diary_change.tr(),
@@ -1207,8 +1226,7 @@ class _EntrySheetState extends State<EntrySheet> {
               _workRow(byId[row.work]!)
             else
               _row(
-                Icons.travel_explore_rounded,
-                _results[row.found].work['title'] as String,
+                _results[row.found].work,
                 _foundLine(_results[row.found].work),
                 () => _pickFound(_results[row.found]),
               ),

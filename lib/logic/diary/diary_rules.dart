@@ -540,7 +540,7 @@ class DiaryFresh {
 /// external_ids) is that work, left out when shown or listed already. One
 /// with a name (its own, its title, original title or reading) written
 /// alike a title, reading or original title of a work shown is left out,
-/// as it may be that work.
+/// as it may be that work, unless that one is of an item of its own.
 List<DiaryFresh> diaryFresh(Iterable<DiaryRow> works, Iterable<String> shown,
     List<DiaryFoundWork> found) {
   String? itemOf(DiaryRow work) {
@@ -561,6 +561,8 @@ List<DiaryFresh> diaryFresh(Iterable<DiaryRow> works, Iterable<String> shown,
   for (final id in shown) {
     listed.add(id);
     final work = byId[id] ?? const <String, Object?>{};
+    // of an item, it is only that: another of its name is a remake
+    if (itemOf(work) != null) continue;
     for (final key in ['title', 'title_reading', 'original_title']) {
       final name = diaryFold(_text(work, key));
       if (name.isNotEmpty) names.add(name);

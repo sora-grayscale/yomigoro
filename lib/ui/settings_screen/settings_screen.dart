@@ -15,7 +15,10 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
 import 'package:openreads/logic/cubit/developer_mode_cubit.dart';
+import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/logic/diary/diary_lookup.dart';
+import 'package:openreads/ui/diary_screen/diary_cover.dart';
+import 'package:openreads/ui/settings_screen/widgets/tmdb_key_dialog.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart'
     show showDiarySnackBar;
 import 'package:openreads/main.dart';
@@ -435,6 +438,83 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  AbstractSettingsTile _buildDiaryCoversSetting() {
+    DiaryCovers.load();
+    return CustomSettingsTile(
+      child: ListenableBuilder(
+        listenable: Listenable.merge([DiaryCovers.loaded, DiaryCovers.enabled]),
+        builder: (context, _) => SettingsTile.switchTile(
+          title: Text(
+            LocaleKeys.diary_covers_setting.tr(),
+            style: const TextStyle(fontSize: 16),
+          ),
+          description: Text(LocaleKeys.diary_covers_setting_note.tr()),
+          leading: const Icon(Icons.image_outlined),
+          initialValue: DiaryCovers.enabled.value ?? false,
+          enabled: DiaryCovers.loaded.value,
+          onToggle: setDiaryCovers,
+        ),
+      ),
+    );
+  }
+
+  AbstractSettingsTile _buildTmdbKeySetting(BuildContext context) {
+    return CustomSettingsTile(
+      child: ValueListenableBuilder<String>(
+        valueListenable: DiaryCovers.ownKey,
+        builder: (context, key, _) => SettingsTile.navigation(
+          title: Text(
+            LocaleKeys.diary_tmdb_key.tr(),
+            style: const TextStyle(fontSize: 16),
+          ),
+          description: Text(key.isEmpty
+              ? LocaleKeys.diary_tmdb_key_note.tr()
+              : LocaleKeys.diary_tmdb_key_set.tr()),
+          leading: const Icon(Icons.key_outlined),
+          onPressed: (context) => showDialog<void>(
+            context: context,
+            builder: (_) => const TmdbKeyDialog(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  SettingsTile _buildCoverCredits(BuildContext context) {
+    return SettingsTile.navigation(
+      title: Text(
+        LocaleKeys.diary_covers_credit.tr(),
+        style: const TextStyle(fontSize: 16),
+      ),
+      description: const Text('TMDB, TVmaze, Wikimedia Commons'),
+      leading: const Icon(Icons.copyright_rounded),
+      onPressed: (context) => showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(LocaleKeys.diary_covers_credit.tr()),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // smaller than the app's own name, as TMDB asks
+                Image.asset('assets/images/tmdb.png',
+                    width: 72, semanticLabel: 'TMDB'),
+                const SizedBox(height: 12),
+                Text(LocaleKeys.diary_covers_credit_text.tr()),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(LocaleKeys.ok.tr()),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   SettingsTile _buildTrashSetting(BuildContext context) {
     return SettingsTile.navigation(
       title: Text(
@@ -730,6 +810,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           _buildAppearanceSetting(context),
                           _buildLanguageSetting(context),
                           _buildDiaryLookupSetting(),
+                          _buildDiaryCoversSetting(),
+                          _buildTmdbKeySetting(context),
+                          _buildCoverCredits(context),
                         ],
                       ),
                       SettingsSection(
