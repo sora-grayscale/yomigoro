@@ -26,6 +26,8 @@ class _Shelf extends Fake implements BookCubit {
     ),
   ];
 
+  Map<int, String> memos = {};
+
   final results = StreamController<List<ShelfMatch>>.broadcast();
 
   @override
@@ -33,7 +35,7 @@ class _Shelf extends Fake implements BookCubit {
 
   @override
   Future<void> getSearchBooks(String query) async {
-    results.add(searchShelf(allBooksNow, query));
+    results.add(searchShelf(allBooksNow, query, memos: memos));
   }
 }
 
@@ -63,6 +65,23 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('探して追加する'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await shelf.results.close();
+  });
+
+  forEachSize('books found, with where in the notes',
+      (tester, width, scale) async {
+    final shelf = _Shelf();
+    bookCubit = shelf;
+    await pumpAt(tester, const SearchPage(), width: width, scale: scale);
+    shelf.memos = {1: 'とても長いメモの一部。' * 6};
+    await tester.enterText(find.byType(TextField), 'メモの一部');
+    await tester.pump();
+    await tester.pump();
+    expect(find.byIcon(Icons.notes), findsOneWidget);
+    await tester.tap(find.byTooltip('消去').first);
+    await tester.pump();
+    expect(find.byIcon(Icons.notes), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await shelf.results.close();
   });

@@ -114,6 +114,8 @@ void main() {
     );
     final size = tester.getSize(find.byType(TitleCover));
     expect(size.height / size.width, closeTo(1.5, 0.02));
+    // two across where titles are large, three else
+    expect(size.width, scale > 1.5 ? greaterThan(140) : lessThan(140));
   });
 
   testWidgets('made covers tell volumes apart and keep clear of marks',
@@ -142,6 +144,36 @@ void main() {
     expect(covers.first.foot, '巻2 · 荒川 弘');
     expect(covers.first.top, greaterThan(0));
     expect(covers.last.top, 0);
+  });
+
+  testWidgets('a made title keeps clear of a pin and a format under it',
+      (tester) async {
+    await pumpAt(
+      tester,
+      BlocProvider(
+        create: (_) => SelectedBooksCubit(),
+        child: BooksGrid(
+          books: [
+            _book(title: 'Frankenstein', author: 'Mary Shelley')
+                .copyWith(pinned: true, bookFormat: BookFormat.ebook),
+          ],
+          listNumber: 0,
+          allBooksCount: 1,
+          gridType: DisplayType.grid,
+          gridSize: 3,
+          titleOverCover: true,
+        ),
+      ),
+      width: 360,
+      scale: 2.0,
+    );
+    final cover = tester.getTopLeft(find.byType(TitleCover)).dy;
+    final top = tester.widget<TitleCover>(find.byType(TitleCover)).top;
+    // the title starts a margin of the cover lower still
+    final title = cover + top + 13;
+    final format = find.byIcon(Icons.tablet_android_rounded);
+    expect(tester.getBottomLeft(format).dy, lessThan(title));
+    expect(tester.getBottomLeft(find.textContaining('%')).dy, lessThan(title));
   });
 
   testWidgets('a cover alone says its title and author', (tester) async {

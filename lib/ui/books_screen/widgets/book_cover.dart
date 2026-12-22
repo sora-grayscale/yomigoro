@@ -11,7 +11,7 @@ class BookCover extends StatelessWidget {
     super.key,
     required this.book,
     this.heroTag,
-    this.marked = false,
+    this.marks = 0,
     this.cacheWidth,
   });
 
@@ -20,9 +20,9 @@ class BookCover extends StatelessWidget {
   /// Flies to the cover on the screen of the book; made covers stay
   final String? heroTag;
 
-  /// Whether marks are over the top of the cover, which a made title is
-  /// kept clear of
-  final bool marked;
+  /// How many rows of marks are over the top of the cover, which a made
+  /// title is kept clear of
+  final int marks;
 
   /// For small covers, not to hold large pictures
   final int? cacheWidth;
@@ -44,7 +44,7 @@ class BookCover extends StatelessWidget {
         if (book.subtitle?.isNotEmpty == true) book.subtitle!,
         if (book.author.isNotEmpty) book.author,
       ].join(' · '),
-      top: marked ? 22 : 0,
+      top: marks == 0 ? 0 : 4 + marks * 20,
     );
     final radius = BorderRadius.circular(diaryCoverRadius);
     Widget cover = ClipRRect(

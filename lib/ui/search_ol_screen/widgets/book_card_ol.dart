@@ -1,12 +1,9 @@
-import 'dart:io';
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
+import 'package:openreads/ui/diary_screen/diary_cover.dart';
 
 class BookCardOL extends StatelessWidget {
   BookCardOL({
@@ -41,18 +38,47 @@ class BookCardOL extends StatelessWidget {
 
   static const String coverBaseUrl = 'https://covers.openlibrary.org/';
   late final String coverUrl =
-      customCoverUrl ?? '${coverBaseUrl}b/olid/$coverKey-M.jpg';
+      customCoverUrl ?? '${coverBaseUrl}b/olid/$coverKey-M.jpg?default=false';
 
-  Widget _buildNoCover(BuildContext context) {
-    return Container(
-      width: 100,
-      height: 120,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(cornerRadius),
-      ),
-      child: Center(
-        child: Text(LocaleKeys.no_cover.tr()),
+  /// The made cover is there at once, till a picture is, or when none is
+  Widget _buildCover(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width < 360 ? 72.0 : 85.0;
+    final radius = BorderRadius.circular(diaryCoverRadius);
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: width,
+        height: width * 1.5,
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Stack(fit: StackFit.expand, children: [
+            TitleCover(
+              title: title,
+              foot: [
+                if (subtitle?.isNotEmpty == true) subtitle!,
+                if (author.isNotEmpty) author,
+              ].join(' · '),
+            ),
+            if (coverKey != null || customCoverUrl != null)
+              CachedNetworkImage(
+                imageUrl: coverUrl,
+                fit: BoxFit.cover,
+                // e.g. no Hanmoto cover for the book
+                errorWidget: (_, __, ___) => const SizedBox(),
+              ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.12),
+                  width: 0.5,
+                ),
+              ),
+            ),
+          ]),
+        ),
       ),
     );
   }
@@ -71,7 +97,7 @@ class BookCardOL extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
       // the whole card adds the book, not only its small button
       child: Material(
-        color: Theme.of(context).colorScheme.secondaryContainer.withAlpha(120),
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(cornerRadius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -81,40 +107,9 @@ class BookCardOL extends StatelessWidget {
             child: IntrinsicHeight(
               child: Row(
                 children: [
-                  SizedBox(
-                    width: MediaQuery.sizeOf(context).width < 360 ? 72 : 100,
-                    child: (coverKey != null || customCoverUrl != null)
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(2),
-                            child: CachedNetworkImage(
-                              imageUrl: coverUrl,
-                              placeholder: (context, url) => Center(
-                                child: Container(
-                                  padding: const EdgeInsets.all(5),
-                                  child: Platform.isIOS
-                                      ? CupertinoActivityIndicator(
-                                          radius: 20,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                        )
-                                      : LoadingAnimationWidget
-                                          .threeArchedCircle(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                          size: 24,
-                                        ),
-                                ),
-                              ),
-                              // e.g. no Hanmoto cover for the book
-                              errorWidget: (context, url, error) =>
-                                  customCoverUrl != null
-                                      ? _buildNoCover(context)
-                                      : const Icon(Icons.error),
-                            ),
-                          )
-                        : _buildNoCover(context),
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: _buildCover(context),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

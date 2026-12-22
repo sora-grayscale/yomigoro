@@ -124,7 +124,10 @@ class DisplayPreview extends StatelessWidget {
         : 28.0;
     return LayoutBuilder(builder: (context, box) {
       final width = box.maxWidth;
-      final cell = (width - 16 - 4 * (state.gridSize - 1)) / state.gridSize;
+      final across = BooksGrid.across(context, state.gridSize,
+          titlesUnder: state.type == DisplayType.detailedGrid &&
+              !state.showTitleOverCover);
+      final cell = (width - 16 - 4 * (across - 1)) / across;
       final height = header +
           (state.type == DisplayType.detailedGrid
               ? BookCardGridDetailed.extent(context, cell,

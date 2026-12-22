@@ -11,7 +11,7 @@ class BookCardGrid extends StatelessWidget {
     required this.heroTag,
     required this.addBottomPadding,
     this.onLongPressed,
-    this.marked = false,
+    this.marks = 0,
   });
 
   final Book book;
@@ -20,8 +20,8 @@ class BookCardGrid extends StatelessWidget {
   final Function() onPressed;
   final Function()? onLongPressed;
 
-  /// Whether marks are over the top of the cover
-  final bool marked;
+  /// Rows of marks over the top of the cover
+  final int marks;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +34,7 @@ class BookCardGrid extends StatelessWidget {
         onTap: onPressed,
         onLongPress: onLongPressed,
         borderRadius: BorderRadius.circular(diaryCoverRadius),
-        child: BookCover(book: book, heroTag: heroTag, marked: marked),
+        child: BookCover(book: book, heroTag: heroTag, marks: marks),
       ),
     );
   }
