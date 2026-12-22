@@ -6488,5 +6488,55 @@
       "expect": null,
       "text": "{\"version\": 1, \"works\": [{\"kind\": \"movie\", \"title\": \"レオン\", \"wanted\": \"yes\"}]}"
     }
+  ],
+  "import_covers": [
+    {
+      "name": "a JPEG",
+      "head": "/9j/4EpGSUY=",
+      "length": 40000,
+      "expect": true
+    },
+    {
+      "name": "a PNG",
+      "head": "iVBORw0KGgo=",
+      "length": 40000,
+      "expect": true
+    },
+    {
+      "name": "a WebP",
+      "head": "UklGRgAAAABXRUJQVlA4IA==",
+      "length": 40000,
+      "expect": true
+    },
+    {
+      "name": "a GIF is not a cover",
+      "head": "R0lGODlh",
+      "length": 40000,
+      "expect": false
+    },
+    {
+      "name": "text is not a cover",
+      "head": "PHN2ZyB4bWxucw==",
+      "length": 400,
+      "expect": false
+    },
+    {
+      "name": "nothing is not a cover",
+      "head": "",
+      "length": 0,
+      "expect": false
+    },
+    {
+      "name": "just as large as allowed",
+      "head": "/9j/4A==",
+      "length": 2097152,
+      "expect": true
+    },
+    {
+      "name": "too large",
+      "head": "/9j/4A==",
+      "length": 2097153,
+      "expect": false
+    }
   ]
 }

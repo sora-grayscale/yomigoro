@@ -21,7 +21,8 @@ class DiaryImportFile {
   static const worksName = 'works.json';
 
   /// Reads [bytes], an archive or JSON. Throws a [DiaryError] for a file
-  /// that isn't one, a cover named that isn't there too.
+  /// that isn't one; for a cover named that isn't there, or isn't an
+  /// image a cover may be ([validDiaryCover]), too.
   static DiaryImportFile read(Uint8List bytes) {
     String text;
     final covers = <String, Uint8List>{};
@@ -51,8 +52,11 @@ class DiaryImportFile {
     final rows = parseDiaryImport(text);
     for (var i = 0; i < rows.length; i++) {
       final cover = rows[i]['cover'];
-      if (cover is String && !covers.containsKey(_plain(cover))) {
-        throw DiaryError(DiaryError.invalidCover, i);
+      if (cover is String) {
+        final image = covers[_plain(cover)];
+        if (image == null || !validDiaryCover(image)) {
+          throw DiaryError(DiaryError.invalidCover, i);
+        }
       }
     }
     return DiaryImportFile(rows, covers);

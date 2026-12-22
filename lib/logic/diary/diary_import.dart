@@ -39,8 +39,9 @@ List<DiaryRow> parseDiaryImport(String text) {
   final rows = <DiaryRow>[];
   for (var i = 0; i < list.length; i++) {
     final row = list[i];
-    if (row is! Map<String, Object?>)
+    if (row is! Map<String, Object?>) {
       throw DiaryError(DiaryError.invalidType, i);
+    }
     _check(row, i);
     rows.add(row);
   }
@@ -84,8 +85,9 @@ void _check(DiaryRow w, int i) {
   if (entries != null) {
     if (entries is! List) throw DiaryError(DiaryError.invalidType, i);
     for (final e in entries) {
-      if (e is! Map<String, Object?>)
+      if (e is! Map<String, Object?>) {
         throw DiaryError(DiaryError.invalidType, i);
+      }
       _checkTexts(e, _entryTexts, i);
       final date = _text(e, 'date');
       if (date.isNotEmpty && !validDiaryDate(date)) {
@@ -254,4 +256,26 @@ DiaryRow? _fillWork(DiaryRow known, DiaryRow row, String now) {
   }
   if (merged.length > have.length) change()['external_ids'] = merged;
   return filled;
+}
+
+/// The largest cover a file of works may carry: a poster of 600 pixels
+/// wide is well under it, and the grid shows them smaller
+const diaryMaxCoverBytes = 2 << 20;
+
+/// Whether [data] is an image a cover may be: a JPEG, a PNG or a WebP of
+/// at most [diaryMaxCoverBytes]. Other formats, and anything larger, are
+/// refused rather than kept on the phone for good.
+bool validDiaryCover(List<int> data) {
+  if (data.isEmpty || data.length > diaryMaxCoverBytes) return false;
+  bool starts(List<int> head, [int at = 0]) {
+    if (data.length < at + head.length) return false;
+    for (var i = 0; i < head.length; i++) {
+      if (data[at + i] != head[i]) return false;
+    }
+    return true;
+  }
+
+  return starts(const [0xff, 0xd8, 0xff]) ||
+      starts(const [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) ||
+      starts('RIFF'.codeUnits) && starts('WEBP'.codeUnits, 8);
 }

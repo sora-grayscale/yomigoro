@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/logic/diary/diary_import.dart';
@@ -15,6 +16,18 @@ List<DiaryRow> _rows(Object? list) =>
 void main() {
   test('the shared cases are there', () {
     expect(_cases['imports'], isNotEmpty);
+    expect(_cases['import_covers'], isNotEmpty);
+  });
+
+  group('validDiaryCover', () {
+    for (final c in _cases['import_covers'] as List) {
+      test(c['name'], () {
+        // the first bytes as given, the rest filled up to the length
+        final data = Uint8List(c['length'] as int);
+        data.setAll(0, base64Decode(c['head'] as String));
+        expect(validDiaryCover(data), c['expect']);
+      });
+    }
   });
 
   for (final c in _cases['imports'] as List) {

@@ -137,6 +137,12 @@ type cases struct {
 			Known   int               `json:"known"`
 		} `json:"expect"`
 	} `json:"imports"`
+	ImportCovers []struct {
+		Name   string `json:"name"`
+		Head   []byte `json:"head"`
+		Length int    `json:"length"`
+		Expect bool   `json:"expect"`
+	} `json:"import_covers"`
 }
 
 func load(t *testing.T) cases {
@@ -469,4 +475,15 @@ func dedupe(rows []Row) []Row {
 		}
 	}
 	return out
+}
+
+func TestValidCover(t *testing.T) {
+	for _, c := range load(t).ImportCovers {
+		// the first bytes as given, the rest filled up to the length
+		data := make([]byte, c.Length)
+		copy(data, c.Head)
+		if got := ValidCover(data); got != c.Expect {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
+		}
+	}
 }

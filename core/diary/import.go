@@ -305,3 +305,25 @@ func fillWork(known, row Row, now string) Row {
 	}
 	return filled
 }
+
+// MaxCoverBytes is the largest cover a file of works may carry: a poster
+// of 600 pixels wide is well under it, and the grid shows them smaller
+const MaxCoverBytes = 2 << 20
+
+// ValidCover tells if data is an image a cover may be: a JPEG, a PNG or a
+// WebP of at most MaxCoverBytes. Other formats, and anything larger, are
+// refused rather than kept on the phone for good.
+func ValidCover(data []byte) bool {
+	if len(data) == 0 || len(data) > MaxCoverBytes {
+		return false
+	}
+	switch {
+	case len(data) >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff:
+		return true // JPEG
+	case len(data) >= 8 && string(data[:8]) == "\x89PNG\r\n\x1a\n":
+		return true
+	case len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP":
+		return true
+	}
+	return false
+}
