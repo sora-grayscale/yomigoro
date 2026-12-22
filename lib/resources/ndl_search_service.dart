@@ -168,6 +168,22 @@ class NDLSearchService {
   static bool isJapaneseISBN(String isbn) =>
       normalizeISBN(isbn)?.startsWith('9784') ?? false;
 
+  /// The cover of a Japanese book as NDL Search shows it, 195 x 285 px:
+  /// smaller than Hanmoto's and Open Library's, but there for most books
+  /// of the last decades. 404 when there is none.
+  static String thumbnailUrl(String isbn) =>
+      '$baseUrl/thumbnail/${normalizeISBN(isbn) ?? isbn}.jpg';
+
+  /// NDL Search sends its thumbnails only to a page of its own: a request
+  /// without this header gets 403
+  static const thumbnailReferer = '$baseUrl/';
+
+  /// The headers a cover at [url] is got with
+  static Map<String, String> coverHeaders(String url) =>
+      url.startsWith('$baseUrl/thumbnail/')
+          ? const {'Referer': thumbnailReferer}
+          : const {};
+
   /// Whether the text has Japanese characters (kana or kanji),
   /// so it's searched in NDL Search instead of Open Library.
   static bool isJapaneseQuery(String text) =>
