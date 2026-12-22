@@ -67,6 +67,11 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
   Future<void> _find() async {
     // only the latest asked for counts: a row may be of another work by now
     final finding = ++_finding;
+    // one of the user's own taken away goes at once, not when another is found
+    final known = DiaryCovers.known(widget.work);
+    if (_cover?.source == coverOwn && known?.source != coverOwn) {
+      setState(() => _cover = known);
+    }
     final cover = await DiaryCovers.of(widget.work);
     if (!mounted || finding != _finding) return;
     if (cover?.file.path != _cover?.file.path ||
