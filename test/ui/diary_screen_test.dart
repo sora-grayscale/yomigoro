@@ -216,7 +216,9 @@ void main() {
 
   Future<http.Response> found(http.Request request) async {
     final body = request.url.host == 'query.wikidata.org'
-        ? File('test/fixtures/wikidata/sparql.json').readAsStringSync()
+        ? File('test/fixtures/wikidata/sparql.json')
+            .readAsStringSync()
+            .replaceAll('"シュレック2"', '"千と二"')
         : jsonEncode({
             'query': {
               'search': [
@@ -247,7 +249,7 @@ void main() {
     final before = above(tester, 'Wikidataで探しています');
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
-    expect(find.text('PERFECT DAYS'), findsOneWidget);
+    expect(find.text('千と二'), findsOneWidget);
     expect(above(tester, 'Wikidataから'), before);
   });
 
@@ -865,7 +867,7 @@ void main() {
         await typeTitle(tester, 'パーフェクト');
         expect(find.text('パーフェクト・デイズ'), findsOneWidget);
         expect(find.text('PERFECT DAYS'), findsNothing);
-        expect(find.text('シュレック2'), findsOneWidget);
+        expect(find.text('Wikidataにはほかに見つかりません'), findsOneWidget);
       });
 
       testWidgets('what was found for another title goes at once',
@@ -920,7 +922,7 @@ void main() {
         await pumpHome(tester);
         await tester.tap(find.byType(FloatingActionButton));
         await tester.pumpAndSettle();
-        expect(find.text('題名を打つと、題名だけをWikidataに送って作品を探します。'), findsOneWidget);
+        expect(find.text('題名を打つと、題名だけをWikidataとWikipediaに送って作品を探します。'), findsOneWidget);
         expect(asked, isEmpty);
         await tester.tap(find.widgetWithText(TextButton, '調べない'));
         await tester.pumpAndSettle();

@@ -8,7 +8,8 @@ class DiaryLookup {
   DiaryLookup._();
 
   static const _key = 'diary_wikidata_lookup';
-  static const _noticedKey = 'diary_wikidata_noticed';
+  // told again since titles go to Wikipedia too
+  static const _noticedKey = 'diary_wikidata_noticed_2';
 
   /// Whether a title was sent before, after the line under the title field
   /// told what is sent. False till read from the settings.

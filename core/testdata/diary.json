@@ -3650,10 +3650,7 @@
           "title": "千と千尋の神隠し",
           "created": "2026-12-01T00:00:00Z",
           "updated": "2026-12-01T00:00:00Z",
-          "original_title": "Spirited Away",
-          "external_ids": {
-            "wikidata": "Q155653"
-          }
+          "original_title": "Spirited Away"
         },
         {
           "id": "00000000-0000-4000-8000-000000000002",
@@ -3797,6 +3794,61 @@
           "names": [
             "",
             " "
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "found": 0
+        }
+      ]
+    },
+    {
+      "name": "a remake of a work shown of another item is listed",
+      "works": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "千と千尋の神隠し",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "original_title": "Spirited Away",
+          "external_ids": {
+            "wikidata": "Q155653"
+          }
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "movie",
+          "title": "パーフェクトデイズ",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "kind": "movie",
+          "title": "怪物",
+          "created": "2026-12-01T00:00:00Z",
+          "updated": "2026-12-01T00:00:00Z",
+          "external_ids": {
+            "wikidata": "Q116687945"
+          }
+        }
+      ],
+      "shown": [
+        "00000000-0000-4000-8000-000000000003"
+      ],
+      "found": [
+        {
+          "work": {
+            "kind": "drama",
+            "title": "怪物",
+            "external_ids": {
+              "wikidata": "Q4"
+            }
+          },
+          "names": [
+            "怪物"
           ]
         }
       ],

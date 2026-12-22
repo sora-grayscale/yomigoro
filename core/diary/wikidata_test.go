@@ -18,8 +18,15 @@ type wikidataCases struct {
 		Name   string   `json:"name"`
 		Typed  string   `json:"typed"`
 		Found  []string `json:"found"`
+		Hints  []string `json:"hints"`
 		Expect []string `json:"expect"`
 	} `json:"rank"`
+	Hints []struct {
+		Name   string     `json:"name"`
+		Typed  string     `json:"typed"`
+		Pages  []WikiPage `json:"pages"`
+		Expect []int      `json:"expect"`
+	} `json:"hints"`
 	Works []struct {
 		Name   string `json:"name"`
 		Item   string `json:"item"`
@@ -59,7 +66,7 @@ func TestRankWikidata(t *testing.T) {
 		for _, id := range r.Found {
 			items = append(items, c.Items[id])
 		}
-		got := RankWikidata(r.Typed, items)
+		got := RankWikidata(r.Typed, items, r.Hints)
 		if len(got) == 0 && len(r.Expect) == 0 {
 			continue
 		}
@@ -100,5 +107,13 @@ func TestWikidataNames(t *testing.T) {
 func TestWikidataKinds(t *testing.T) {
 	if c := loadWikidata(t); !reflect.DeepEqual(WikidataKinds, c.Kinds) {
 		t.Errorf("got %v, want %v", WikidataKinds, c.Kinds)
+	}
+}
+
+func TestWikipediaHints(t *testing.T) {
+	for _, c := range loadWikidata(t).Hints {
+		if got := WikipediaHints(c.Typed, c.Pages); !reflect.DeepEqual(got, c.Expect) {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
+		}
 	}
 }

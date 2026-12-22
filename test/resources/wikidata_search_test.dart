@@ -49,12 +49,17 @@ class _Server {
   _Server({
     this.ids = const ['Q117663112', 'Q155653', 'Q485983'],
     this.byStart = const [],
+    this.articles = const {},
     this.sparql,
   });
 
   List<String> ids;
   // found by the start of their names
   List<String> byStart;
+  // the query of the answer of Japanese Wikipedia
+  Map<String, Object?> articles;
+  // hosts out of reach
+  Set<String> down = const {};
   String? sparql;
   final requests = <http.Request>[];
   int status = 200;
@@ -64,10 +69,13 @@ class _Server {
   late final client = MockClient((request) async {
     requests.add(request);
     await hold?.future;
+    if (down.contains(request.url.host)) throw const SocketException('off');
     if (status != 200) return http.Response('', status, headers: headers);
     final String body;
     if (request.url.host == 'query.wikidata.org') {
       body = sparql ?? _sparql;
+    } else if (request.url.host == 'ja.wikipedia.org') {
+      body = jsonEncode({'batchcomplete': true, 'query': articles});
     } else if (request.url.queryParameters['action'] == 'wbsearchentities') {
       body = jsonEncode({
         'search': [
@@ -108,11 +116,11 @@ void main() {
 
   test('a long text pasted is cut', () async {
     final server = _Server();
-    await WikidataSearch(client: server.client).search('あ' * 300);
+    await WikidataSearch(client: server.client).search('亜' * 300);
     final words = server.requests.first.url.queryParameters['srsearch']!
         .split(' haswbstatement')
         .first;
-    expect(words, 'あ' * 100);
+    expect(words, '亜' * 100);
   });
 
   test('the SPARQL rows make the works wbgetentities makes', () async {
@@ -137,8 +145,8 @@ void main() {
     final server = _Server(ids: ['Q485983', 'Q117663112', 'Q999']);
     final works =
         await WikidataSearch(client: server.client).search('パーフェクトデイズ');
-    expect(
-        [for (final w in works!) w.work['title']], ['PERFECT DAYS', 'シュレック2']);
+    // the other has nothing of what was typed
+    expect([for (final w in works!) w.work['title']], ['PERFECT DAYS']);
     expect(works.first.names, ['PERFECT DAYS', 'パーフェクトデイズ', 'Perfect Days']);
     expect(works.first.id, 'Q117663112');
   });
@@ -151,39 +159,83 @@ void main() {
     expect(server.requests, isEmpty);
   });
 
-  test('the same title folded is asked once', () async {
+  test('the same title is asked once, in other kana again', () async {
     final server = _Server();
     final search = WikidataSearch(client: server.client);
-    await search.search('パーフェクトデイズ');
-    final works = await search.search('ぱーふぇくと でいず');
-    expect(server.requests, hasLength(2));
+    await search.search('Perfect Days');
+    final works = await search.search(' perfect days ');
+    expect(server.requests, hasLength(4));
     expect(works!.first.work['title'], 'PERFECT DAYS');
+    await search.search('ぱーふぇくとでいず');
+    await search.search('パーフェクトデイズ');
+    expect(server.requests, hasLength(12));
+  });
+
+  test('a word in hiragana is looked for in katakana too', () async {
+    final server = _Server();
+    await WikidataSearch(client: server.client).search('しゅれっく 2');
+    final words = server.requests
+        .firstWhere((r) => r.url.queryParameters.containsKey('srsearch'));
+    expect(words.url.queryParameters['srsearch'],
+        startsWith('(しゅれっく OR シュレック) 2 haswbstatement:'));
+    final articles =
+        server.requests.firstWhere((r) => r.url.host == 'ja.wikipedia.org');
+    expect(articles.url.queryParameters['gpssearch'], 'シュレック 2');
+    expect(articles.headers['User-Agent'], WikidataSearch.userAgent);
   });
 
   test('nothing found asks no details', () async {
     final server = _Server(ids: []);
     expect(await WikidataSearch(client: server.client).search('ない映画'), isEmpty);
-    // the names by their start, then nothing more
-    expect(server.requests, hasLength(2));
-    expect(
-        server.requests.last.url.queryParameters['action'], 'wbsearchentities');
+    expect(server.requests, hasLength(3));
+    expect(server.requests.where((r) => r.url.host == 'query.wikidata.org'),
+        isEmpty);
   });
 
   test('a title begun finds works by the start of their names', () async {
     final server = _Server(ids: ['Q485983'], byStart: ['Q155653', 'Q485983']);
     final works = await WikidataSearch(client: server.client).search('千と千');
-    expect([for (final w in works!) w.work['title']], ['千と千尋の神隠し', 'シュレック2']);
+    expect([for (final w in works!) w.work['title']], ['千と千尋の神隠し']);
     expect(server.requests.last.url.queryParameters['query'],
         contains('VALUES ?item { wd:Q485983 wd:Q155653 }'));
   });
 
-  test('enough found asks nothing by the start', () async {
-    final server = _Server();
-    await WikidataSearch(client: server.client).search('千と千');
-    expect(
-        server.requests.where(
-            (r) => r.url.queryParameters['action'] == 'wbsearchentities'),
-        isEmpty);
+  test('a short name by a redirect of Wikipedia, with what is made from it',
+      () async {
+    final server = _Server(ids: [], articles: {
+      'redirects': [
+        {'index': 2, 'from': 'せんちひ', 'to': '千と千尋の神隠し'},
+      ],
+      'pages': [
+        {
+          'index': 1,
+          'title': '戦地',
+          'pageprops': {'wikibase_item': 'Q1'},
+        },
+        {
+          'index': 2,
+          'title': '千と千尋の神隠し',
+          'pageprops': {'wikibase_item': 'Q155653'},
+        },
+      ],
+    });
+    final works = await WikidataSearch(client: server.client).search('せんちひ');
+    expect(works!.first.work['title'], '千と千尋の神隠し');
+    final query = server.requests.last.url.queryParameters['query']!;
+    // 戦地 has nothing to do with it
+    expect(query, contains('VALUES ?source { wd:Q155653 }'));
+    expect(query, contains('INCLUDE %items'));
+  });
+
+  test('Wikipedia out of reach leaves what Wikidata finds, for now', () async {
+    final server = _Server()..down = {'ja.wikipedia.org'};
+    final search = WikidataSearch(client: server.client);
+    expect(await search.search('千と千'), isNotEmpty);
+    expect(server.requests, hasLength(4));
+    server.down = const {};
+    // asked again, as it lacked something
+    expect(await search.search('千と千'), isNotEmpty);
+    expect(server.requests, hasLength(8));
   });
 
   test('unknown values are no values; a series by its start', () async {
@@ -236,7 +288,7 @@ void main() {
     server.status = 200;
     now = now.add(const Duration(seconds: 29));
     expect(await search.search('夜明けのすべて'), isNull);
-    expect(server.requests, hasLength(1));
+    expect(server.requests, hasLength(3));
     now = now.add(const Duration(seconds: 2));
     expect(await search.search('夜明けのすべて'), isNotEmpty);
   });
@@ -275,7 +327,7 @@ void main() {
     server.status = 200;
     now = now.add(const Duration(seconds: 9));
     expect(await search.search('怪物'), isNull);
-    expect(server.requests, hasLength(1));
+    expect(server.requests, hasLength(3));
     now = now.add(const Duration(seconds: 2));
     expect(await search.search('怪物'), isNotEmpty);
   });

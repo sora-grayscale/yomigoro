@@ -108,7 +108,7 @@ class _EntrySheetState extends State<EntrySheet> {
   _LookUp _lookUp = _LookUp.idle;
   // the line saying what is sent, shown till the sheet closes
   bool _explaining = false;
-  // the title (folded) looked up or being looked up
+  // the title looked up or being looked up
   String? _looked;
   Timer? _wait;
   // what the sheet opened with, to tell whether anything was changed
@@ -879,7 +879,7 @@ class _EntrySheetState extends State<EntrySheet> {
   void _lookUpLater() {
     if (_work != null || _found != null) return;
     final value = _title.value;
-    final key = diaryFold(value.text);
+    final key = WikidataSearch.keyOf(value.text);
     final composing = _composingJapanese(value);
     // a selection moved, or the same title again
     if (key == _looked && !composing) return;
@@ -887,7 +887,7 @@ class _EntrySheetState extends State<EntrySheet> {
     final on = DiaryLookup.enabled.value == true;
     setState(() {
       _results = const [];
-      _lookUp = key.runes.length < 2 || !on || composing
+      _lookUp = diaryFold(key).runes.length < 2 || !on || composing
           ? _LookUp.idle
           : _LookUp.waiting;
     });
@@ -977,7 +977,11 @@ class _EntrySheetState extends State<EntrySheet> {
         break;
       default:
         text = _results.isEmpty
-            ? LocaleKeys.diary_wikidata_none.tr()
+            // readings aren't searched: きみのなは isn't 君の名は
+            ? (_title.text.split(' ').every((w) => diaryKatakana(w) != null)
+                    ? LocaleKeys.diary_wikidata_none_kana
+                    : LocaleKeys.diary_wikidata_none)
+                .tr()
             : fresh == 0
                 ? LocaleKeys.diary_wikidata_no_more.tr()
                 : LocaleKeys.diary_from_wikidata.tr();

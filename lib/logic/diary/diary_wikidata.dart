@@ -51,6 +51,7 @@ const wikidataIds = [
   ['P8055', 'prime_video'],
   ['P9586', 'apple_tv'],
   ['P4086', 'mal'],
+  ['P8600', 'tvmaze'],
 ];
 
 /// The languages of labels read, in order: Japanese, English, and 'mul',
@@ -302,19 +303,81 @@ String _otherTitle(DiaryRow item, String typed) {
 }
 
 class _Ranked {
-  _Ranked(this.id, this.tier, this.links, this.year, this.order);
+  _Ranked(this.id, this.tier, this.links, this.year, this.order, this.season,
+      this.title);
 
   final String id;
   final int tier, links, year, order;
+  final bool season;
+  final String title;
+}
+
+/// An article found on Japanese Wikipedia for a title typed: its title,
+/// and the redirects to it that were found
+class DiaryWikiPage {
+  const DiaryWikiPage(this.title, [this.from = const []]);
+
+  final String title;
+  final List<String> from;
+}
+
+/// What parts words, for searches and for [wikipediaHints]
+final diaryNotWord = RegExp(r'[^\p{L}\p{N}\p{M}]+', unicode: true);
+final _disambiguator = RegExp(r'\s*[(（][^()（）]*[)）]\s*$');
+
+List<String> _foldedWords(String typed) => [
+      for (final word in typed.split(diaryNotWord))
+        if (diaryFold(word).isNotEmpty) diaryFold(word),
+    ];
+
+/// If a folded name has every one of [words], and there are any
+bool _holdsAll(String folded, List<String> words) =>
+    words.isNotEmpty && words.every(folded.contains);
+
+/// If an item is only a season of a series
+bool _isSeason(DiaryRow item) {
+  const seasons = {'Q3464665', 'Q100269041'};
+  final classes = {
+    for (final value in _values(item, 'P31'))
+      if (wikidataKinds.containsKey(_entityId(value))) _entityId(value),
+  };
+  return classes.isNotEmpty && classes.every(seasons.contains);
+}
+
+/// The indexes of the pages that may be about the work typed: whose title,
+/// or a redirect to it, has every word typed. The rest only mention it, or
+/// are what the search fell back to.
+List<int> wikipediaHints(String typed, List<DiaryWikiPage> pages) {
+  final words = _foldedWords(typed);
+  return [
+    for (var i = 0; i < pages.length; i++)
+      if ([pages[i].title, ...pages[i].from]
+          .any((name) => _holdsAll(diaryFold(name), words)))
+        i,
+  ];
 }
 
 /// The items found for a title typed, by Q-id, leaving out those that
-/// aren't works: items with a label or alias (ja or en) that is the title
-/// typed first, then those with one starting with it, then the rest;
-/// within each, the more Wikipedia articles first, then the newer, then as
-/// they came.
-List<String> rankWikidata(String typed, List<DiaryRow> items) {
+/// aren't works. First those with a name (label or alias) that is the
+/// title typed; then those with one that is a title of [hints], the
+/// articles of Wikipedia about what was typed (see [wikipediaHints]), in
+/// their order and without what is in brackets at the end, as in "国宝
+/// (映画)"; then those with one starting with the title typed; then those
+/// with one that has every word typed. The rest, which the search found by
+/// something else, only when there are no others. Within each, seasons of a
+/// series last, then the more Wikipedia articles first, then the newer,
+/// then as they came. A season named only as another item is left out, as
+/// nothing would tell them apart.
+List<String> rankWikidata(String typed, List<DiaryRow> items,
+    [List<String> hints = const []]) {
   final query = diaryFold(typed);
+  final hinted = <String, int>{};
+  for (final hint in hints) {
+    final folded = diaryFold(hint.replaceFirst(_disambiguator, ''));
+    if (folded.isNotEmpty) hinted.putIfAbsent(folded, () => hinted.length);
+  }
+  final begun = hinted.length, holds = begun + 1, rest = begun + 2;
+  final words = _foldedWords(typed);
   final list = <_Ranked>[];
   final seen = <String>{};
   for (var i = 0; i < items.length; i++) {
@@ -323,7 +386,7 @@ List<String> rankWikidata(String typed, List<DiaryRow> items) {
     if (id is! String || id.isEmpty || seen.contains(id)) continue;
     if (wikidataKind(item).isEmpty) continue;
     seen.add(id);
-    var tier = 2;
+    var tier = rest;
     for (final lang in wikidataLanguages) {
       for (final name in [
         _label(item['labels'], lang),
@@ -331,20 +394,35 @@ List<String> rankWikidata(String typed, List<DiaryRow> items) {
       ]) {
         final folded = diaryFold(name);
         if (folded.isEmpty) continue;
-        if (folded == query) {
-          tier = 0;
-        } else if (folded.startsWith(query) && tier > 1) {
-          tier = 1;
-        }
+        final at = folded == query
+            ? -1
+            : hinted[folded] ??
+                (folded.startsWith(query)
+                    ? begun
+                    : _holdsAll(folded, words)
+                        ? holds
+                        : rest);
+        if (at < tier) tier = at;
       }
     }
-    list.add(_Ranked(id, tier, _sitelinks(item), wikidataYear(item), i));
+    list.add(_Ranked(id, tier, _sitelinks(item), wikidataYear(item), i,
+        _isSeason(item), diaryFold(_label(item['labels'], 'ja'))));
   }
   list.sort((a, b) {
     if (a.tier != b.tier) return a.tier - b.tier;
+    if (a.season != b.season) return a.season ? 1 : -1;
     if (a.links != b.links) return b.links - a.links;
     if (a.year != b.year) return b.year - a.year;
     return a.order - b.order;
   });
-  return [for (final ranked in list) ranked.id];
+  final titles = {
+    for (final ranked in list)
+      if (!ranked.season && ranked.title.isNotEmpty) ranked.title,
+  };
+  return [
+    for (final ranked in list)
+      if (!(ranked.tier == rest && list.first.tier < rest) &&
+          !(ranked.season && titles.contains(ranked.title)))
+        ranked.id,
+  ];
 }

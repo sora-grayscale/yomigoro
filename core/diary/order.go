@@ -282,6 +282,13 @@ type FoundWork struct {
 	Names []string `json:"names"`
 }
 
+// itemOf is the item of Wikidata a work is of, "" if none
+func itemOf(work Row) string {
+	ids, _ := work["external_ids"].(map[string]any)
+	item, _ := ids["wikidata"].(string)
+	return item
+}
+
 // FreshRow is a row of works found to list: Found, the index of one of
 // them, or, when Found is -1, Work, the ID of the work in the diary of
 // the same item
@@ -295,12 +302,12 @@ type FreshRow struct {
 // "wikidata" of external_ids) is that work, left out when shown or
 // listed already. One with a name (its own, its title, original title or
 // reading) written alike a title, reading or original title of a work
-// shown is left out, as it may be that work.
+// shown is left out, as it may be that work, unless that one is of an item
+// of its own.
 func Fresh(works []Row, shown []string, found []FoundWork) []FreshRow {
 	byItem := map[string]string{}
 	for _, w := range works {
-		ids, _ := w["external_ids"].(map[string]any)
-		if item, _ := ids["wikidata"].(string); item != "" {
+		if item := itemOf(w); item != "" {
 			if _, ok := byItem[item]; !ok {
 				byItem[item] = text(w, "id")
 			}
@@ -314,6 +321,10 @@ func Fresh(works []Row, shown []string, found []FoundWork) []FreshRow {
 	names := map[string]bool{}
 	for _, id := range shown {
 		listed[id] = true
+		// of an item, it is only that: another of its name is a remake
+		if itemOf(byID[id]) != "" {
+			continue
+		}
 		for _, key := range []string{"title", "title_reading", "original_title"} {
 			if name := Fold(text(byID[id], key)); name != "" {
 				names[name] = true
@@ -322,8 +333,7 @@ func Fresh(works []Row, shown []string, found []FoundWork) []FreshRow {
 	}
 	rows := []FreshRow{}
 	for i, f := range found {
-		ids, _ := f.Work["external_ids"].(map[string]any)
-		item, _ := ids["wikidata"].(string)
+		item := itemOf(f.Work)
 		if id, ok := byItem[item]; ok && item != "" {
 			if !listed[id] {
 				listed[id] = true

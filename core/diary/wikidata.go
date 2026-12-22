@@ -2,6 +2,7 @@ package diary
 
 import (
 	"encoding/json"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -55,6 +56,7 @@ var WikidataIDs = []struct{ Property, Key string }{
 	{"P8055", "prime_video"},
 	{"P9586", "apple_tv"},
 	{"P4086", "mal"},
+	{"P8600", "tvmaze"},
 }
 
 // The languages of labels read, in order: Japanese, English, and "mul",
@@ -344,17 +346,97 @@ func WikidataNames(item Row) []string {
 	return names
 }
 
+// WikiPage is an article found on Japanese Wikipedia for a title typed:
+// its title, and the redirects to it that were found
+type WikiPage struct {
+	Title string   `json:"title"`
+	From  []string `json:"from"`
+}
+
+var (
+	notWord       = regexp.MustCompile(`[^\p{L}\p{N}\p{M}]+`)
+	disambiguator = regexp.MustCompile(`\s*[(（][^()（）]*[)）]\s*$`)
+)
+
+func foldedWords(typed string) []string {
+	var words []string
+	for _, word := range notWord.Split(typed, -1) {
+		if folded := Fold(word); folded != "" {
+			words = append(words, folded)
+		}
+	}
+	return words
+}
+
+// holdsAll tells if a folded name has every one of words, and there are any
+func holdsAll(folded string, words []string) bool {
+	for _, word := range words {
+		if !strings.Contains(folded, word) {
+			return false
+		}
+	}
+	return len(words) > 0
+}
+
+// isSeason tells if an item is only a season of a series
+func isSeason(item Row) bool {
+	season := false
+	for _, value := range values(item, "P31") {
+		class := entityID(value)
+		if class == "Q3464665" || class == "Q100269041" {
+			season = true
+		} else if WikidataKinds[class] != "" {
+			return false
+		}
+	}
+	return season
+}
+
+// WikipediaHints gives the indexes of the pages that may be about the work
+// typed: whose title, or a redirect to it, has every word typed. The rest
+// only mention it, or are what the search fell back to.
+func WikipediaHints(typed string, pages []WikiPage) []int {
+	words := foldedWords(typed)
+	hints := []int{}
+	for i, page := range pages {
+		for _, name := range append([]string{page.Title}, page.From...) {
+			if holdsAll(Fold(name), words) {
+				hints = append(hints, i)
+				break
+			}
+		}
+	}
+	return hints
+}
+
 // RankWikidata orders the items found for a title typed, by Q-id, leaving
-// out those that aren't works: items with a label or alias (ja or en) that
-// is the title typed first, then those with one starting with it, then the
-// rest; within each, the more Wikipedia articles first, then the newer,
-// then as they came.
-func RankWikidata(typed string, items []Row) []string {
+// out those that aren't works. First those with a name (label or alias)
+// that is the title typed; then those with one that is a title of hints,
+// the articles of Wikipedia about what was typed (see WikipediaHints), in
+// their order and without what is in brackets at the end, as in "国宝
+// (映画)"; then those with one starting with the title typed; then those
+// with one that has every word typed. The rest, which the search found by
+// something else, only when there are no others. Within each, seasons of a
+// series last, then the more Wikipedia articles first, then the newer,
+// then as they came. A season named only as another item is left out, as
+// nothing would tell them apart.
+func RankWikidata(typed string, items []Row, hints []string) []string {
 	query := Fold(typed)
+	hinted := map[string]int{}
+	for _, hint := range hints {
+		folded := Fold(disambiguator.ReplaceAllString(hint, ""))
+		if _, ok := hinted[folded]; !ok && folded != "" {
+			hinted[folded] = len(hinted)
+		}
+	}
+	exact, begun, holds, rest := -1, len(hinted), len(hinted)+1, len(hinted)+2
+	words := foldedWords(typed)
 	type ranked struct {
 		id          string
 		tier, links int
 		year, order int
+		season      bool
+		title       string
 	}
 	var list []ranked
 	seen := map[string]bool{}
@@ -364,25 +446,38 @@ func RankWikidata(typed string, items []Row) []string {
 			continue
 		}
 		seen[id] = true
-		tier := 2
+		tier := rest
 		for _, lang := range wikidataLanguages {
 			for _, name := range append([]string{label(item, "labels", lang)}, aliases(item, lang)...) {
 				folded := Fold(name)
-				switch {
-				case folded == "":
-				case folded == query:
-					tier = 0
-				case strings.HasPrefix(folded, query) && tier > 1:
-					tier = 1
+				if folded == "" {
+					continue
+				}
+				at := rest
+				if folded == query {
+					at = exact
+				} else if hint, ok := hinted[folded]; ok {
+					at = hint
+				} else if strings.HasPrefix(folded, query) {
+					at = begun
+				} else if holdsAll(folded, words) {
+					at = holds
+				}
+				if at < tier {
+					tier = at
 				}
 			}
 		}
-		list = append(list, ranked{id, tier, sitelinks(item), wikidataYear(item), i})
+		list = append(list, ranked{id, tier, sitelinks(item), wikidataYear(item), i,
+			isSeason(item), Fold(label(item, "labels", "ja"))})
 	}
 	sort.SliceStable(list, func(i, j int) bool {
 		a, b := list[i], list[j]
 		if a.tier != b.tier {
 			return a.tier < b.tier
+		}
+		if a.season != b.season {
+			return b.season
 		}
 		if a.links != b.links {
 			return a.links > b.links
@@ -392,9 +487,18 @@ func RankWikidata(typed string, items []Row) []string {
 		}
 		return a.order < b.order
 	})
-	ids := make([]string, len(list))
-	for i, r := range list {
-		ids[i] = r.id
+	titles := map[string]bool{}
+	for _, r := range list {
+		if !r.season && r.title != "" {
+			titles[r.title] = true
+		}
+	}
+	ids := []string{}
+	for _, r := range list {
+		if r.tier == rest && list[0].tier < rest || r.season && titles[r.title] {
+			continue
+		}
+		ids = append(ids, r.id)
 	}
 	return ids
 }
