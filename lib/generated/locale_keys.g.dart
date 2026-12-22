@@ -698,6 +698,14 @@ abstract class LocaleKeys {
   static const diary_covers_credit = 'diary_covers_credit';
   static const diary_covers_credit_text = 'diary_covers_credit_text';
   static const diary_cover_from = 'diary_cover_from';
+  static const diary_import = 'diary_import';
+  static const diary_import_added = 'diary_import_added';
+  static const diary_import_added_known = 'diary_import_added_known';
+  static const diary_import_nothing = 'diary_import_nothing';
+  static const diary_import_invalid = 'diary_import_invalid';
+  static const diary_import_invalid_work = 'diary_import_invalid_work';
+  static const diary_import_unreadable = 'diary_import_unreadable';
+  static const diary_cover_own = 'diary_cover_own';
   static const diary_cover_open = 'diary_cover_open';
   static const diary_tmdb_key = 'diary_tmdb_key';
   static const diary_tmdb_key_note = 'diary_tmdb_key_note';

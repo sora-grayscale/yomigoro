@@ -9,6 +9,7 @@ import 'package:archive/archive_io.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/cubit/backup_progress_cubit.dart';
 import 'package:openreads/ui/home_screen/home_screen.dart';
@@ -52,6 +53,7 @@ class BackupImport {
     List<ReadingLogEntry> log = const [],
     List<BookMemo> memos = const [],
     DiaryFile? diary,
+    Map<String, Uint8List> diaryCovers = const {},
   }) async {
     if (books.isEmpty && (diary?.works.isEmpty ?? true)) {
       throw Exception(LocaleKeys.backup_not_valid.tr());
@@ -67,6 +69,8 @@ class BackupImport {
         memos: memos.where((e) => ids.contains(e.bookId)).toList(),
         diary: diary,
       );
+      // the covers of the diary restored, of the works it has
+      if (diary != null) await DiaryCovers.replaceOwn(diaryCovers);
     } finally {
       // read again even if a cover couldn't be saved after the books were
       await ReadingLog.load();
@@ -224,7 +228,10 @@ class BackupImport {
       return false;
     }
     await _replaceLibrary(plan.books, plan.covers, 0,
-        log: plan.log, memos: plan.memos, diary: plan.diary);
+        log: plan.log,
+        memos: plan.memos,
+        diary: plan.diary,
+        diaryCovers: plan.diaryCovers);
     if (context.mounted) await _restoreChallengeTargetsV4(context, tmpPath);
     return true;
   }

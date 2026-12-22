@@ -140,6 +140,32 @@ class DiaryStore {
     });
   }
 
+  /// Adds works and entries at once, e.g. from a file of works: none is
+  /// saved if one can't be. A work with the ID of one there replaces it.
+  Future<void> addAll(List<DiaryRow> works, List<DiaryRow> entries) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      final had = await txn.query('diary_work');
+      final byId = {for (final row in had) row['id']: workFromTable(row)};
+      for (final work in works) {
+        byId[work['id']] = work;
+      }
+      validateDiary(byId.values.toList(), entries);
+      final batch = txn.batch();
+      for (final work in works) {
+        await _checkIdIsFree(txn, 'diary_entry', work['id']);
+        batch.insert('diary_work', workToTable(work),
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      for (final entry in entries) {
+        await _checkIdIsFree(txn, 'diary_work', entry['id']);
+        await _checkIdIsFree(txn, 'diary_entry', entry['id']);
+        batch.insert('diary_entry', entryToTable(entry));
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
   // works and entries share their IDs: one used by both would make the
   // diary, and so every backup, invalid
   static Future<void> _checkIdIsFree(

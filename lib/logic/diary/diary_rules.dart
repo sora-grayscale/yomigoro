@@ -16,6 +16,10 @@ typedef DiaryRow = Map<String, Object?>;
 /// The diary in a v5 backup archive
 const diaryFileName = 'diary.backup';
 
+/// The folder of the user's own covers in a v5 backup archive, one
+/// `<work id>.jpg` each
+const diaryCoversFolder = 'diary_covers';
+
 /// Version of the diary file this app reads and writes
 const diaryVersion = 1;
 
@@ -77,6 +81,8 @@ class DiaryError implements Exception {
   static const invalidDate = 'invalid_date';
   static const invalidRating = 'invalid_rating';
   static const emptyEntry = 'empty_entry';
+  // of a file of works to add (diary_import.dart)
+  static const invalidCover = 'invalid_cover';
 
   final String code;
   final Object? id;

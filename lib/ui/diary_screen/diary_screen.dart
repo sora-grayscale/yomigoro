@@ -7,6 +7,7 @@ import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_going.dart';
+import 'package:openreads/ui/diary_screen/diary_import_action.dart';
 import 'package:openreads/ui/diary_screen/diary_items.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/diary_works.dart';
@@ -204,6 +205,11 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   onPressed: _toggleFilter,
                 ),
               ],
+              IconButton(
+                tooltip: LocaleKeys.diary_import.tr(),
+                icon: const Icon(Icons.file_open_outlined),
+                onPressed: () => importDiaryWorks(context),
+              ),
             ],
           ),
         ),
@@ -363,6 +369,11 @@ class _DiaryScreenState extends State<DiaryScreen> {
             icon: const Icon(Icons.bookmark_rounded, size: 18),
             label: Text(LocaleKeys.diary_want_see.tr(args: ['$wanted'])),
           ),
+        TextButton.icon(
+          onPressed: () => importDiaryWorks(context),
+          icon: const Icon(Icons.file_open_outlined, size: 18),
+          label: Text(LocaleKeys.diary_import.tr()),
+        ),
       ],
     );
   }
