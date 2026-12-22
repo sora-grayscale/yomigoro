@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/series_volumes.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/model/ndl_search_result.dart';
 
 Book _book(String title, {String? subtitle, String? tags}) => Book(
       title: title,
@@ -49,6 +50,40 @@ void main() {
     expect(book.label, 'ジャンプ・コミックス');
     expect(book.titleReading, 'キメツ ノ ヤイバ');
     expect(book.dateAdded, now);
+  });
+
+  test('a volume found in NDL Search brings its ISBN and details', () {
+    final books = volumesToAdd(
+      series,
+      from: 2,
+      to: 4,
+      status: BookStatus.read,
+      wanted: false,
+      now: now,
+      found: {
+        2.0: NDLSearchResult(
+          title: '鬼滅の刃',
+          subtitle: '巻2',
+          authors: ['吾峠呼世晴'],
+          isbn: '9784088807225',
+          publisher: '集英社',
+          pages: 192,
+          publicationYear: 2016,
+          publicationDate: '2016-08-04',
+        ),
+      },
+    );
+
+    expect(books.map((e) => e.title), ['鬼滅の刃 2', '鬼滅の刃 4']);
+    final found = books.first;
+    expect(found.isbn, '9784088807225');
+    expect(found.pages, 192);
+    expect(found.publicationYear, 2016);
+    expect(found.publicationDate, '2016-08-04');
+    expect(found.hasCover, false);
+    // the title stays the series' own, so the volume is grouped with it
+    expect(found.seriesInfo.seriesKey, series.first.seriesInfo.seriesKey);
+    expect(books.last.isbn, null);
   });
 
   test('without the tag ほしい', () {

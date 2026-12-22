@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/book_sorting.dart';
+import 'package:openreads/core/helpers/cover_fetcher.dart';
 import 'package:openreads/core/helpers/series_grouping.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
@@ -188,10 +191,21 @@ class SeriesScreen extends StatelessWidget {
     );
     if (added == null || added.isEmpty) return;
 
-    await bookCubit.importAdditionalBooks(added);
+    final ids = await bookCubit.importAdditionalBooks(added);
     messenger.showSnackBar(SnackBar(
       content: Text(LocaleKeys.volumes_added.tr(args: ['${added.length}'])),
     ));
+    unawaited(_fetchCovers(ids, added));
+  }
+
+  // the covers of the volumes found come after, one at a time: the shelf
+  // shows the volumes at once and the cover servers get no burst
+  Future<void> _fetchCovers(List<int> ids, List<Book> books) async {
+    for (var i = 0; i < ids.length && i < books.length; i++) {
+      final isbn = books[i].isbn;
+      if (isbn == null) continue;
+      await CoverFetcher.instance.fetch(ids[i], CoverFetcher.urlsForISBN(isbn));
+    }
   }
 
   // kept as a tag on the newest volume, so it's in backups
