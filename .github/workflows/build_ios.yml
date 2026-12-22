@@ -2,18 +2,27 @@ name: Build iOS
 
 # Builds an unsigned IPA of the app (よみごろ, software.mdev.bookstracker.ja)
 # for sideloading with SideStore or AltStore, which sign it with the user's
-# own Apple ID. When a release is published (by release_apk.yml) the IPA is
-# added to it, so the APKs are out even if the macOS runner is slow or
-# fails; a manual run only keeps it as a workflow artifact. There is no
-# signed iPhone version.
+# own Apple ID. On a release tag the IPA and a SideStore source are added to
+# the release that release_apk.yml publishes for the same tag (this job waits
+# for it), so the APKs are out even if the macOS runner is slow or fails.
+# A release made by a workflow with GITHUB_TOKEN raises no `release` event,
+# which is why this runs on the tag push and not on the release. A manual
+# run builds the given tag, or the branch as a dev build kept only as a
+# workflow artifact. There is no signed iPhone version.
 
 on:
-  release:
-    types: [published]
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and attach the IPA to (empty: a dev build of this branch)'
+        required: false
+        type: string
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ inputs.tag || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -28,20 +37,29 @@ jobs:
   ipa:
     name: Build an unsigned IPA
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Check out code
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Set the version
         id: version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           UPSTREAM_VERSION="$(grep '^version:' pubspec.yaml | sed -E 's/version: *([^+]+)\+.*/\1/')"
           UPSTREAM_BUILD="$(grep '^version:' pubspec.yaml | cut -d '+' -f2)"
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            FORK_RELEASE="${GITHUB_REF_NAME##*-ja.}"
-            echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-            echo "file=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          TAG="$INPUT_TAG"
+          if [[ -z "$TAG" && "$GITHUB_REF_TYPE" == "tag" ]]; then
+            TAG="$GITHUB_REF_NAME"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if [[ -n "$TAG" ]]; then
+            FORK_RELEASE="${TAG##*-ja.}"
+            echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
+            echo "file=$TAG" >> "$GITHUB_OUTPUT"
           else
             # a build of a branch counts as release 0 of its version
             FORK_RELEASE=0
@@ -139,14 +157,25 @@ jobs:
           rm info.json
           cat sidestore.json
 
+      # release_apk.yml publishes the release for the same tag; it is usually
+      # done before the iOS build is, but wait for it rather than race it
       - name: Add the IPA and the source to the release
-        if: github.event_name == 'release'
+        if: steps.version.outputs.tag != ''
         working-directory: build/ipa
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          gh release upload "$TAG" ./*.ipa sidestore.json --clobber
+          for i in $(seq 1 40); do
+            if gh release view "$TAG" --json tagName >/dev/null 2>&1; then
+              gh release upload "$TAG" ./*.ipa sidestore.json --clobber
+              exit 0
+            fi
+            echo "release $TAG not published yet ($i/40), waiting"
+            sleep 60
+          done
+          echo "::error::release $TAG was not published within 40 minutes"
+          exit 1
 
       - name: Upload the IPA
         uses: actions/upload-artifact@v7
