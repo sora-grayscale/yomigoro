@@ -13,7 +13,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:xdg_directories/xdg_directories.dart';
 import 'package:openreads/logic/diary/diary.dart';
-import 'package:openreads/logic/diary/own_covers.dart';
+import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/logic/ja/book_memos.dart';
 import 'package:openreads/logic/ja/new_volumes_checker.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
@@ -81,9 +81,9 @@ void main() async {
   } else {
     appDocumentsDirectory = await getApplicationDocumentsDirectory();
   }
-  OwnCovers.directory =
-      Directory('${appDocumentsDirectory.path}/${OwnCovers.folder}');
   appTempDirectory = await getTemporaryDirectory();
+  DiaryCovers.ownDirectory =
+      Directory('${appDocumentsDirectory.path}/diary_covers');
   HydratedBloc.storage = await HydratedStorage.build(
     storageDirectory: HydratedStorageDirectory(
       (appDocumentsDirectory).path,
@@ -97,7 +97,6 @@ void main() async {
   ReadingLog.load();
   BookMemos.load();
   Diary.load();
-  Diary.loaded.then((_) => OwnCovers.sweep());
   ScanInbox.load();
   NewVolumesChecker.instance.load();
 

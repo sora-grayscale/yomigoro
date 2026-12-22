@@ -9,8 +9,8 @@ import 'package:archive/archive_io.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
-import 'package:openreads/logic/diary/own_covers.dart';
 import 'package:openreads/logic/cubit/backup_progress_cubit.dart';
 import 'package:openreads/ui/home_screen/home_screen.dart';
 import 'package:saf_stream/saf_stream.dart';
@@ -59,12 +59,6 @@ class BackupImport {
       throw Exception(LocaleKeys.backup_not_valid.tr());
     }
 
-    // before the works that have them: their names are new, so nothing of
-    // the diary there is now is written over
-    for (final cover in diaryCovers.entries) {
-      await OwnCovers.write(cover.key, cover.value);
-    }
-
     // the log of the books there are
     final ids = books.map((e) => e.id).whereType<int>().toSet();
     try {
@@ -75,6 +69,8 @@ class BackupImport {
         memos: memos.where((e) => ids.contains(e.bookId)).toList(),
         diary: diary,
       );
+      // the covers of the diary restored, of the works it has
+      if (diary != null) await DiaryCovers.replaceOwn(diaryCovers);
     } finally {
       // read again even if a cover couldn't be saved after the books were
       await ReadingLog.load();

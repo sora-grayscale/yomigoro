@@ -16,6 +16,10 @@ typedef DiaryRow = Map<String, Object?>;
 /// The diary in a v5 backup archive
 const diaryFileName = 'diary.backup';
 
+/// The folder of the user's own covers in a v5 backup archive, one
+/// `<work id>.jpg` each
+const diaryCoversFolder = 'diary_covers';
+
 /// Version of the diary file this app reads and writes
 const diaryVersion = 1;
 
@@ -53,16 +57,6 @@ bool diaryEpisodic(DiaryRow work) {
   return kind == diaryDrama || kind == diaryAnime;
 }
 
-final _coverName = RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$');
-
-/// The name of the picture the user chose as the cover of a work, '' if
-/// there is none. A name of another form is taken for none: it would be a
-/// path to a file that isn't a cover.
-String diaryOwnCover(DiaryRow work) {
-  final name = work['cover'];
-  return name is String && _coverName.hasMatch(name) ? name : '';
-}
-
 /// Entry types this version knows. Other types are kept, and are neither
 /// viewings nor notes.
 const diaryViewing = 'viewing';
@@ -87,6 +81,8 @@ class DiaryError implements Exception {
   static const invalidDate = 'invalid_date';
   static const invalidRating = 'invalid_rating';
   static const emptyEntry = 'empty_entry';
+  // of a file of works to add (diary_import.dart)
+  static const invalidCover = 'invalid_cover';
 
   final String code;
   final Object? id;

@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:openreads/database/database_provider.dart';
+import 'package:openreads/logic/diary/diary_covers.dart';
+import 'package:openreads/logic/diary/diary_import.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_store.dart';
 
@@ -43,11 +45,6 @@ class Diary {
   static Future<void> get loaded => _loaded.future;
 
   static bool get isLoaded => _loaded.isCompleted;
-
-  @visibleForTesting
-  static void markLoaded() {
-    if (!_loaded.isCompleted) _loaded.complete();
-  }
 
   static final _random = Random.secure();
 
@@ -95,14 +92,6 @@ class Diary {
     await load();
   }
 
-  /// Changes only the cover of a work, see [DiaryStore.setCover]
-  static Future<String?> setCover(String id, String cover,
-      {String? expected}) async {
-    final before = await _db.setCover(id, cover, now(), expected: expected);
-    await load();
-    return before;
-  }
-
   /// Deletes an entry, returns it to be put back with [save]
   static Future<DiaryRow?> deleteEntry(String id) async {
     DiaryRow? deleted;
@@ -120,6 +109,7 @@ class Diary {
     final deleted = work(id);
     final entries = entriesOf(id);
     await _db.deleteWork(id);
+    await DiaryCovers.deleteOwn(id);
     await load();
     return deleted == null ? null : DiaryFile([deleted], entries);
   }
@@ -131,6 +121,20 @@ class Diary {
     }
     for (final entry in deleted.entries) {
       await _db.saveEntry(entry);
+    }
+    for (final work in deleted.works) {
+      await DiaryCovers.restoreOwn(work['id'] as String);
+    }
+    await load();
+  }
+
+  /// Adds works from a file (docs/media-diary.md, 取り込み): the works and
+  /// entries [mergeDiaryImport] gave, then their covers
+  static Future<void> add(
+      DiaryImport import, Map<String, List<int>> covers) async {
+    await _db.addAll(import.works, import.entries);
+    for (final entry in covers.entries) {
+      await DiaryCovers.setOwn(entry.key, entry.value);
     }
     await load();
   }

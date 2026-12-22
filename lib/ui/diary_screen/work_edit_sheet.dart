@@ -107,10 +107,6 @@ class _WorkEditSheetState extends State<_WorkEditSheet> {
     }
     // fields this version doesn't know are kept
     final work = <String, Object?>{...widget.work, 'updated': Diary.now()};
-    // a cover chosen while the sheet was open stays
-    final cover = Diary.work(work['id'] as String?)?['cover'];
-    work.remove('cover');
-    if (cover != null) work['cover'] = cover;
     // "series" of v2.13.0-ja.39 becomes the kind it is shown as; a kind of
     // a later version stays unless another is chosen
     if (_kind != _openKind || widget.work['kind'] == diaryOldSeries) {
