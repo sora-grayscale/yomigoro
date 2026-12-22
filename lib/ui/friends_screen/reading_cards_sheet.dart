@@ -202,7 +202,6 @@ class _ShareNowButtonState extends State<ShareNowButton> {
 
   Future<void> _share() async {
     final cubit = context.read<CardSyncCubit>();
-    setState(() => _well = null);
     widget.before?.call();
     await syncCardsNow(context);
     if (mounted) setState(() => _well = cubit.state.lastError == null);
@@ -210,12 +209,14 @@ class _ShareNowButtonState extends State<ShareNowButton> {
 
   @override
   Widget build(BuildContext context) =>
-      BlocBuilder<CardSyncCubit, CardSyncState>(
-        buildWhen: (a, b) =>
-            a.running != b.running || a.changedAt != b.changedAt,
+      BlocConsumer<CardSyncCubit, CardSyncState>(
+        // how the last one went is not told of the next
+        listenWhen: (a, b) => !a.running && b.running,
+        listener: (_, __) => setState(() => _well = null),
+        buildWhen: (a, b) => a.running != b.running,
         builder: (context, sync) {
           // told in place: a snack bar would be behind the sheet
-          final well = sync.changedAt == null || _well == false ? _well : null;
+          final well = _well;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

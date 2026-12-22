@@ -17,6 +17,7 @@ class CardSyncState {
     this.lastError,
     this.running = false,
     this.changedAt,
+    this.choosing = false,
   });
 
   final bool enabled;
@@ -58,6 +59,10 @@ class CardSyncState {
   /// When what friends see last changed, until that is sent
   final DateTime? changedAt;
 
+  /// Whether what friends see is being chosen: kept, so that a choice cut
+  /// short with the app isn't taken for made
+  final bool choosing;
+
   /// A run is going on, not kept
   final bool running;
 
@@ -79,6 +84,7 @@ class CardSyncState {
     bool? running,
     DateTime? changedAt,
     bool clearChanged = false,
+    bool? choosing,
   }) {
     return CardSyncState(
       enabled: enabled ?? this.enabled,
@@ -96,6 +102,7 @@ class CardSyncState {
       lastError: clearError ? null : lastError ?? this.lastError,
       running: running ?? this.running,
       changedAt: clearChanged ? null : changedAt ?? this.changedAt,
+      choosing: choosing ?? this.choosing,
     );
   }
 
@@ -107,7 +114,22 @@ class CardSyncState {
         cardChangedAt: cardChangedAt,
         running: running,
         changedAt: changedAt,
+        choosing: choosing,
       );
+
+  /// Whether each friend who can get my card was sent the one of [hash], by
+  /// any relay. While none can yet, it is when nothing went wrong.
+  bool delivered(String hash, Iterable<String> friendKeys) {
+    final able = friendKeys
+        .where((e) => friendPrekeys[e]?.publicKey.isNotEmpty == true)
+        .toList();
+    if (able.isEmpty) return lastError == null;
+    final got = {
+      for (final entry in sent.entries)
+        if (entry.value.cardHash == hash) entry.key.split('|').first,
+    };
+    return able.every(got.contains);
+  }
 
   Map<String, dynamic> toJson() => {
         'enabled': enabled,
@@ -123,6 +145,7 @@ class CardSyncState {
         if (identityKey != null) 'identity': identityKey,
         'seen_wraps': _times(seenWraps),
         'fetched_friends': fetchedFriends,
+        if (choosing) 'choosing': true,
         if (changedAt != null) 'changed_at': _time(changedAt!),
         if (lastRun != null) 'last_run': _time(lastRun!),
         if (lastError != null) 'last_error': lastError,
@@ -153,6 +176,7 @@ class CardSyncState {
       fetchedFriends: json['fetched_friends'] is List
           ? (json['fetched_friends'] as List).whereType<String>().toList()
           : const [],
+      choosing: json['choosing'] == true,
       changedAt: _parse(json['changed_at']),
       lastRun: _parse(json['last_run']),
       lastError: json['last_error'] is String ? json['last_error'] : null,

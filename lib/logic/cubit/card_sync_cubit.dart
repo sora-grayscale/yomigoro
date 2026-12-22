@@ -51,15 +51,33 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
   /// before, and the card goes [changedCardInterval] after the last change
   void cardChanged() {
     _changes++;
-    if (state.enabled) emit(state.copyWith(changedAt: _clock()));
+    _wait();
   }
 
   /// Nothing goes on its own while choosing, only after it is [release]d
-  void hold() => _held++;
+  void hold() {
+    _held++;
+    emit(state.copyWith(choosing: true));
+  }
 
   void release() {
     _held--;
-    if (!held && state.changedAt != null) cardChanged();
+    if (!held) _chosen();
+  }
+
+  void _chosen() {
+    emit(state.copyWith(choosing: false));
+    // not a change itself: what was asked to go at once still does
+    if (state.changedAt != null) _wait();
+  }
+
+  void _wait() {
+    if (state.enabled) emit(state.copyWith(changedAt: _clock()));
+  }
+
+  /// When the app starts: a choice cut short has its time again
+  void started() {
+    if (!held && state.choosing) _chosen();
   }
 
   /// When the changed card is sent, null when nothing was changed
@@ -202,11 +220,12 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
       emit(result.copyWith(
         enabled: state.enabled,
         changedAt: state.changedAt,
-        // sent, but for a relay that failed: then it's tried again
+        choosing: state.choosing,
+        // sent to all, or it's tried again
         clearChanged: read &&
             !changed() &&
             (atOnce || (!held && _settled)) &&
-            result.lastError == null,
+            result.delivered(hash, friendsState.friendKeys),
         lastError: read ? null : 'local: the diary was not read',
       ));
     } catch (error) {

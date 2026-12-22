@@ -6,6 +6,7 @@ import 'package:hydrated_bloc/hydrated_bloc.dart' show HydratedBloc;
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/helpers/friends.dart';
+import 'package:openreads/core/nostr/event.dart';
 import 'package:openreads/core/nostr/keys.dart';
 import 'package:openreads/core/nostr/prekeys.dart';
 import 'package:openreads/logic/cubit/card_sync_cubit.dart';
@@ -227,6 +228,47 @@ void main() {
         ..hold()
         ..release();
       expect(sync.dueAt, isNull);
+    });
+
+    test('leaving the page leaves alone what was asked to go at once',
+        () async {
+      sync
+        ..hold()
+        ..cardChanged();
+      engine.meanwhile = sync.release;
+      await run(atOnce: true);
+      expect(engine.sent, hasLength(1));
+    });
+
+    test('a choice cut short with the app has its time again', () async {
+      sync
+        ..hold()
+        ..cardChanged();
+      final kept = sync.toJson(sync.state)!;
+      now = now.add(const Duration(hours: 1));
+      final again = CardSyncCubit(engine: engine, clock: () => now);
+      addTearDown(again.close);
+      again
+        ..emit(again.fromJson(kept)!)
+        ..started();
+      expect(again.state.choosing, isFalse);
+      expect(again.dueAt, now.add(const Duration(minutes: 5)));
+    });
+
+    test('a change is due till each friend was sent it by a relay', () {
+      final far = unixSeconds(now) + 1000;
+      final state = CardSyncState(friendPrekeys: {
+        'a': FriendPrekey('k', 1, far),
+        'b': FriendPrekey('k', 1, far),
+        'off': FriendPrekey('', 1, far),
+      }, sent: {
+        'a|one': SentCard('new', 'k', now),
+        'a|two': SentCard('old', 'k', now),
+        'b|one': SentCard('old', 'k', now),
+      });
+      expect(state.delivered('new', ['a', 'off']), isTrue);
+      // blocked relays were passed over without an error
+      expect(state.delivered('new', ['a', 'b']), isFalse);
     });
 
     test('one that failed is tried again, not on and on', () async {

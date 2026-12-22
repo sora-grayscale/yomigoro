@@ -47,7 +47,7 @@ class FriendsScreen extends StatelessWidget {
             return sync.enabled
                 ? RefreshIndicator(
                     edgeOffset: MediaQuery.of(context).padding.top,
-                    onRefresh: () => syncCardsNow(context),
+                    onRefresh: () => fetchCards(context),
                     child: view,
                   )
                 : view;

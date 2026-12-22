@@ -20,6 +20,14 @@ class CardSyncTrigger extends StatefulWidget {
   State<CardSyncTrigger> createState() => _CardSyncTriggerState();
 }
 
+/// Looks for the cards of friends, pulled to refresh: mine waits its time
+Future<void> fetchCards(BuildContext context) =>
+    context.read<CardSyncCubit>().sync(
+          friends: context.read<FriendsCubit>(),
+          books: () => bookCubit.allBooks.first,
+          minInterval: const Duration(seconds: 30),
+        );
+
 /// A run now, as asked for: my card goes though it was just changed
 Future<void> syncCardsNow(BuildContext context) =>
     context.read<CardSyncCubit>().sync(
@@ -49,7 +57,9 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<CardSyncCubit>().prune();
+      context.read<CardSyncCubit>()
+        ..started()
+        ..prune();
       _sync();
       // a change that waited when the app was closed
       _whenDue();
@@ -62,6 +72,8 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
   }
 
   void _onDiary() {
+    // read for the first time, not changed
+    if (!Diary.isLoaded) return;
     if (context.read<FriendsCubit>().state.scope.works) {
       context.read<CardSyncCubit>().cardChanged();
     }
