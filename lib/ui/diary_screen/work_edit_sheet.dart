@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
@@ -44,11 +45,14 @@ class _WorkEditSheetState extends State<_WorkEditSheet> {
   late final Map<String, String> _open;
   late String _kind = diaryKind(widget.work);
   late final String _openKind = _kind;
+  late bool _hidden = diaryHidden(widget.work);
+  late final bool _openHidden = _hidden;
   String? _error;
   bool _saving = false;
 
   bool get _changed =>
       _kind != _openKind ||
+      _hidden != _openHidden ||
       _fields.entries.any((field) => field.value.text != _open[field.key]);
 
   @override
@@ -107,6 +111,10 @@ class _WorkEditSheetState extends State<_WorkEditSheet> {
     // a later version stays unless another is chosen
     if (_kind != _openKind || widget.work['kind'] == diaryOldSeries) {
       work['kind'] = _kind;
+    }
+    if (_hidden != _openHidden) {
+      work.remove('private');
+      if (_hidden) work['private'] = true;
     }
     _fields.forEach((key, controller) {
       final text = controller.text.trim();
@@ -179,6 +187,11 @@ class _WorkEditSheetState extends State<_WorkEditSheet> {
                     decoration: diaryField(context, label: labels[entry.key]),
                   ),
                 ),
+              DiaryHiddenSwitch(
+                value: _hidden,
+                onChanged: (hidden) => setState(() => _hidden = hidden),
+              ),
+              const SizedBox(height: 8),
               if (_error != null)
                 Text(_error!,
                     style:

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
+import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/model/reading_card.dart';
 import 'package:openreads/ui/friends_screen/friend_book_jacket.dart';
 import 'package:openreads/ui/friends_screen/friends_view.dart';
@@ -46,6 +47,8 @@ Widget _view({
   int friends = 3,
   int events = 30,
   int recommendations = 5,
+  int together = 0,
+  int works = 0,
   bool cards = true,
   String? nudge = '前回カードを送ってから3冊読み終えました',
 }) {
@@ -56,7 +59,26 @@ Widget _view({
       if (cards)
         for (var i = 0; i < friends; i++) 'f$i': _card(i)
     },
+    together: [
+      for (var i = 0; i < together; i++)
+        WantedTogether(
+            {'id': '$i', 'title': _longTitle, 'kind': 'movie', 'year': 2021},
+            const [_longName, '友1']),
+    ],
     events: [
+      for (var i = 0; i < works; i++)
+        FriendEvent(
+          friendId: 'f0',
+          name: _longName,
+          work: SharedWork(
+              title: '$_longTitle $i',
+              kind: 'movie',
+              year: 2021,
+              viewed: true,
+              rating: 45),
+          kind: FriendEventKind.watched,
+          date: _now,
+        ),
       for (var i = 0; i < events; i++)
         FriendEvent(
           friendId: 'f0',
@@ -109,6 +131,15 @@ void main() {
   forEachSize('12 friends with long names, 30 events and picks',
       (tester, width, scale) async {
     await pumpAt(tester, _view(friends: 12), width: width, scale: scale);
+  });
+
+  forEachSize('works watched and wanted together',
+      (tester, width, scale) async {
+    await pumpAt(tester, _view(together: 4, works: 3, events: 2),
+        width: width, scale: scale, height: 2400);
+    expect(find.text('一緒に観たい'), findsOneWidget);
+    expect(find.textContaining('さんが観ました'), findsNWidgets(3));
+    expect(find.text('映画 · 2021 · ★4.5'), findsNWidgets(3));
   });
 
   testWidgets('8 events first, all of them on more', (tester) async {

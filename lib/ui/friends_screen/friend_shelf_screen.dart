@@ -5,18 +5,36 @@ import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
+import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/ui/friends_screen/friends_screen.dart';
 import 'package:openreads/ui/friends_screen/friend_widgets.dart';
+import 'package:openreads/ui/friends_screen/friend_works.dart';
 
-/// The books on a friend's card, apart from mine
-class FriendShelfScreen extends StatelessWidget {
+/// The books and works on a friend's card, apart from mine
+class FriendShelfScreen extends StatefulWidget {
   const FriendShelfScreen({super.key, required this.friendId});
 
   final String friendId;
+
+  @override
+  State<FriendShelfScreen> createState() => _FriendShelfScreenState();
+}
+
+class _FriendShelfScreenState extends State<FriendShelfScreen> {
+  String get friendId => widget.friendId;
+
+  // null until chosen: the books, unless there are only works
+  bool? _works;
+
+  @override
+  void initState() {
+    super.initState();
+    DiaryCovers.load();
+  }
 
   // the latest first
   static int _byDate(CardBook a, CardBook b) =>
@@ -54,6 +72,50 @@ class FriendShelfScreen extends StatelessWidget {
           ),
           body: card == null
               ? const SizedBox.shrink()
+              : _buildBody(context, state, card),
+        );
+      },
+    );
+  }
+
+  Widget _buildBody(
+      BuildContext context, FriendsState state, ReadingCard card) {
+    final works = card.works.isNotEmpty && (_works ?? card.books.isEmpty);
+    return Column(
+      children: [
+        // a card without works is as it was
+        if (card.works.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final works in [false, true])
+                    ButtonSegment(
+                      value: works,
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          works
+                              ? LocaleKeys.friend_works.tr()
+                              : LocaleKeys.friend_books.tr(),
+                          maxLines: 1,
+                          softWrap: false,
+                        ),
+                      ),
+                    ),
+                ],
+                selected: {works},
+                onSelectionChanged: (chosen) =>
+                    setState(() => _works = chosen.first),
+              ),
+            ),
+          ),
+        Expanded(
+          child: works
+              ? FriendWorks(name: card.fromName, works: card.works)
               : StreamBuilder<List<Book>>(
                   stream: bookCubit.allBooks,
                   builder: (context, snapshot) {
@@ -63,8 +125,8 @@ class FriendShelfScreen extends StatelessWidget {
                     return _buildList(context, state, card, snapshot.data!);
                   },
                 ),
-        );
-      },
+        ),
+      ],
     );
   }
 

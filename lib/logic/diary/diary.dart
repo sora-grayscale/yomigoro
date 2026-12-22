@@ -32,6 +32,10 @@ class Diary {
     if (!_loaded.isCompleted) _loaded.complete();
   }
 
+  /// Whether friends are told of works, for the sheet to offer to keep one
+  /// from them
+  static final shared = ValueNotifier<bool>(false);
+
   static final _loaded = Completer<void>();
 
   /// Done once the diary was read, so that an empty one isn't taken for it

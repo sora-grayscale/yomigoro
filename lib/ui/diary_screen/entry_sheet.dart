@@ -65,6 +65,9 @@ Future<void> wantDiaryWork(DiaryRow work) async {
   if (_changing) return;
   _changing = true;
   final now = Diary.now();
+  final id = work['id'] as String;
+  // one of a friend, not in the diary yet
+  final added = Diary.work(id) == null;
   try {
     await Diary.save(work: {...work, 'wanted': now, 'updated': now});
   } catch (error) {
@@ -73,7 +76,11 @@ Future<void> wantDiaryWork(DiaryRow work) async {
   } finally {
     _changing = false;
   }
-  _saidWanted(work, () => _unwant(work));
+  _saidWanted(
+      work,
+      () => added && Diary.entriesOf(id).isEmpty
+          ? Diary.deleteWork(id)
+          : _unwant(work));
 }
 
 /// Takes a work out of the queue to see. One with nothing written about it
@@ -220,6 +227,8 @@ class _EntrySheetState extends State<EntrySheet> {
   late DiaryRow? _work = widget.work;
   // the kind of a new work typed: that of the work made last, else a movie
   late String _kind = _lastKind();
+  // whether friends aren't told of the new work
+  bool _hidden = false;
   late final String _openKind = _kind;
   // a work found on Wikidata and picked, made when saved
   WikidataWork? _found;
@@ -315,7 +324,7 @@ class _EntrySheetState extends State<EntrySheet> {
 
   // a field focused or a selection moved is no change
   bool get _changed {
-    if (_date != _openDate || _rating != _openRating) return true;
+    if (_date != _openDate || _rating != _openRating || _hidden) return true;
     // the kind is of a new work only
     if (_kind != _openKind && _work == null && _found == null) return true;
     if (_work != widget.work || _found != null) return true;
@@ -547,6 +556,7 @@ class _EntrySheetState extends State<EntrySheet> {
       _set(newWork, 'original_title', _original.text);
       work = newWork;
     }
+    if (newWork != null && _hidden) newWork['private'] = true;
     return _Resolved(work, newWork: newWork, filled: filled, before: before);
   }
 
@@ -844,6 +854,14 @@ class _EntrySheetState extends State<EntrySheet> {
                                   _withWhom, LocaleKeys.diary_with_whom.tr()),
                               if (!_episodes)
                                 _field(_part, LocaleKeys.diary_part.tr()),
+                              // before friends are told of a new work; of
+                              // one there it is where it's edited
+                              if (work == null && Diary.shared.value)
+                                DiaryHiddenSwitch(
+                                  value: _hidden,
+                                  onChanged: (hidden) =>
+                                      setState(() => _hidden = hidden),
+                                ),
                             ],
                           ),
                         ],

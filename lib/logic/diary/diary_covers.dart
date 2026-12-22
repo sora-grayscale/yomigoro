@@ -33,6 +33,7 @@ class DiaryCovers {
   DiaryCovers._();
 
   static const _key = 'diary_covers';
+  static const _friendsKey = 'diary_covers_friends';
   static const _tmdbKeyKey = 'tmdb_key';
   static const _secrets = FlutterSecureStorage(
     aOptions: AndroidOptions(resetOnError: false),
@@ -48,6 +49,10 @@ class DiaryCovers {
 
   /// Whether covers are shown: null until the user says. See [loaded].
   static final enabled = ValueNotifier<bool?>(null);
+
+  /// Whether covers of friends' works are looked for too, which tells the
+  /// sites asked of what they watched: null until the user says
+  static final friends = ValueNotifier<bool?>(null);
 
   /// Whether [enabled] was read from the settings
   static final loaded = ValueNotifier<bool>(false);
@@ -90,6 +95,7 @@ class DiaryCovers {
     try {
       final prefs = await SharedPreferences.getInstance();
       enabled.value ??= prefs.getBool(_key);
+      friends.value ??= prefs.getBool(_friendsKey);
     } catch (_) {
       // a setting that can't be read may be off
       enabled.value ??= false;
@@ -109,6 +115,14 @@ class DiaryCovers {
     enabled.value = on;
     final prefs = await SharedPreferences.getInstance();
     if (!await prefs.setBool(_key, on)) {
+      throw StateError('The setting was not saved');
+    }
+  }
+
+  static Future<void> setFriends(bool on) async {
+    friends.value = on;
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setBool(_friendsKey, on)) {
       throw StateError('The setting was not saved');
     }
   }

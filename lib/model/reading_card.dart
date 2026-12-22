@@ -303,7 +303,7 @@ SharedWork? _workFromJson(Object? json) {
     // only an item, its poster is looked for with it
     wikidata: diaryItem(json['q']),
     viewed: viewed,
-    date: viewed && date is String && diaryValidDate(date) ? date : null,
+    date: viewed && date is String && validDiaryDate(date) ? date : null,
     rating: viewed ? _int(json['r'], 1, 50) : null,
     wanted: wanted,
   );

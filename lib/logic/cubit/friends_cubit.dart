@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:openreads/core/helpers/friends.dart';
+import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/reading_card.dart';
 
@@ -211,6 +212,7 @@ CardImportProblem? checkCardImport(
 class FriendsCubit extends HydratedCubit<FriendsState> {
   FriendsCubit() : super(const FriendsState()) {
     if (state.myId.isEmpty) emit(state.copyWith(myId: randomId()));
+    Diary.shared.value = state.scope.works;
     _loadCards();
   }
 
@@ -254,7 +256,10 @@ class FriendsCubit extends HydratedCubit<FriendsState> {
     return known != null && state.friendKeys.isNotEmpty;
   }
 
-  void setScope(ShareScope scope) => emit(state.copyWith(scope: scope));
+  void setScope(ShareScope scope) {
+    emit(state.copyWith(scope: scope));
+    Diary.shared.value = scope.works;
+  }
 
   void markShared(DateTime now, int finishedCount) => emit(state.copyWith(
         lastSharedAt: now,

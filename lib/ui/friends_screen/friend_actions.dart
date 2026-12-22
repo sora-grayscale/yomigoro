@@ -14,6 +14,7 @@ import 'package:openreads/core/helpers/incoming_cards.dart';
 import 'package:openreads/core/helpers/sealed_card.dart';
 import 'package:openreads/logic/ja/identity.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
+import 'package:openreads/logic/cubit/card_sync_cubit.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
 import 'package:openreads/logic/cubit/default_book_tags_cubit.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
@@ -39,13 +40,20 @@ String ratingText(int rating) {
 Future<void> shareMyCard(BuildContext context, {Rect? origin}) async {
   final cubit = context.read<FriendsCubit>();
   final books = await bookCubit.allBooks.first;
-  await Diary.loaded;
+  // the counts of what is shared are of the diary read
+  await Diary.loaded.timeout(const Duration(seconds: 5), onTimeout: () {});
   if (!context.mounted) return;
+  final automatic = context.read<CardSyncCubit>().state.enabled;
 
   // whether to seal it for the friends with a key
   final seal = await showDialog<bool>(
     context: context,
-    builder: (_) => ShareCardDialog(cubit: cubit, books: books),
+    builder: (_) => ShareCardDialog(
+      cubit: cubit,
+      books: books,
+      diary: Diary.current.value,
+      automatic: automatic,
+    ),
   );
   if (seal == null) return;
 

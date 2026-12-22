@@ -4,6 +4,7 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_next.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_going.dart';
@@ -98,6 +99,8 @@ class WorkScreen extends StatelessWidget {
           else
             LocaleKeys.diary_times.tr(args: ['${summary.times}']),
           if (summary.rating != null) diaryRatingText(summary.rating!),
+          if (Diary.shared.value && diaryHidden(work))
+            LocaleKeys.diary_hidden.tr(),
         ].join(' · ');
         // kinds are told only when there are works of more than one
         final credits = diaryWorkLine(work,

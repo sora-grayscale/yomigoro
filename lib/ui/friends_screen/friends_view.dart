@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
+import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/model/reading_card.dart';
+import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/ui/friends_screen/friend_book_jacket.dart';
 import 'package:openreads/ui/friends_screen/friend_widgets.dart';
+import 'package:openreads/ui/friends_screen/friend_works.dart';
 
 /// The 友達 tab: friends, what they read lately and the books they liked.
 /// Only data in and callbacks out, the screen wires it to the app.
@@ -17,6 +20,8 @@ class FriendsView extends StatefulWidget {
     required this.cards,
     required this.events,
     required this.recommendations,
+    this.together = const [],
+    this.isMine = _none,
     required this.covers,
     this.waitingForKey = const {},
     this.nudge,
@@ -28,12 +33,22 @@ class FriendsView extends StatefulWidget {
     required this.onFriendOptions,
     required this.onAddToWanted,
     required this.onHide,
+    this.onOpenMyWork,
+    this.onOpenWork,
   });
+
+  static bool _none(SharedWork work) => false;
 
   final List<Friend> friends;
   final Map<String, ReadingCard> cards;
   final List<FriendEvent> events;
   final List<Recommendation> recommendations;
+
+  /// What friends and I all want to see
+  final List<WantedTogether> together;
+
+  /// Whether a friend's work is in my diary too
+  final bool Function(SharedWork work) isMine;
   final LibraryCovers covers;
 
   /// Friends whose key to receive cards isn't found
@@ -50,6 +65,12 @@ class FriendsView extends StatefulWidget {
   final void Function(Friend friend) onFriendOptions;
   final void Function(CardBook book) onAddToWanted;
   final void Function(Recommendation recommendation) onHide;
+
+  /// With the ID of a work in my diary
+  final void Function(String id)? onOpenMyWork;
+
+  /// With the name of the friend
+  final void Function(String name, SharedWork work)? onOpenWork;
 
   @override
   State<FriendsView> createState() => _FriendsViewState();
@@ -99,6 +120,10 @@ class _FriendsViewState extends State<FriendsView> {
             onOpen: widget.onOpenFriend,
             onOptions: widget.onFriendOptions,
           ),
+          WantedTogetherRow(
+            together: widget.together,
+            onOpen: (id) => widget.onOpenMyWork?.call(id),
+          ),
           header(LocaleKeys.friends_activity.tr()),
           if (events.isEmpty)
             Padding(
@@ -113,10 +138,13 @@ class _FriendsViewState extends State<FriendsView> {
           for (final event in events)
             _EventTile(
               key: ValueKey(
-                  '${event.friendId}/${event.kind}/${event.book.title}'),
+                  '${event.friendId}/${event.kind}/${event.title}/${event.date}'),
               event: event,
               covers: widget.covers,
-              onTap: () => widget.onOpenFriend(event.friendId),
+              mine: event.work != null && widget.isMine(event.work!),
+              onTap: () => event.work == null
+                  ? widget.onOpenFriend(event.friendId)
+                  : widget.onOpenWork?.call(event.name, event.work!),
             ),
           if (!_allEvents && widget.events.length > _events)
             more(LocaleKeys.show_more.tr(),
@@ -345,26 +373,40 @@ class _FriendRow extends StatelessWidget {
   }
 }
 
-/// A friend started or finished a book: who first, then the book
+/// A friend started or finished a book, or watched a work: who first, then
+/// what
 class _EventTile extends StatelessWidget {
   const _EventTile({
     super.key,
     required this.event,
     required this.covers,
+    required this.mine,
     required this.onTap,
   });
 
   final FriendEvent event;
   final LibraryCovers covers;
+  final bool mine;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final book = event.book;
-    final action = event.kind == FriendEventKind.finished
-        ? LocaleKeys.friend_finished.tr(args: [event.name])
-        : LocaleKeys.friend_started.tr(args: [event.name]);
+    final work = event.work;
+    final action = {
+      FriendEventKind.finished: LocaleKeys.friend_finished,
+      FriendEventKind.started: LocaleKeys.friend_started,
+      FriendEventKind.watched: LocaleKeys.friend_watched,
+    }[event.kind]!
+        .tr(args: [event.name]);
+    final line = book != null
+        ? book.author
+        : [
+            diaryKindText(work!.kind),
+            if (work.year != null) '${work.year}',
+            if (work.rating != null) diaryRatingText(work.rating!),
+          ].join(' · ');
 
     return InkWell(
       onTap: onTap,
@@ -373,7 +415,10 @@ class _EventTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FriendBookJacket(book: book, covers: covers),
+            if (book != null)
+              FriendBookJacket(book: book, covers: covers)
+            else
+              FriendPoster(work: work!, width: 40, mine: mine),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -387,14 +432,14 @@ class _EventTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    cardBookTitle(book),
+                    book != null ? cardBookTitle(book) : work!.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall,
                   ),
-                  if (book.author.isNotEmpty)
+                  if (line.isNotEmpty)
                     Text(
-                      book.author,
+                      line,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(

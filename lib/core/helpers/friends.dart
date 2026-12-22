@@ -303,6 +303,8 @@ class FriendEvent {
   final SharedWork? work;
   final FriendEventKind kind;
   final DateTime date;
+
+  String get title => book?.title ?? work!.title;
 }
 
 /// What friends started, finished or watched in the last [days] days, the latest
@@ -421,44 +423,68 @@ List<FriendBook> friendsWithBook(Book book, Iterable<FriendCard> friends) {
   return found..sort((a, b) => order(a.book).compareTo(order(b.book)));
 }
 
+/// The works of my diary, to look for those of friends in
+class MyWorks {
+  MyWorks(DiaryFile diary)
+      : _works = {
+          for (final work in diary.works) work: sharedWorkOf(work),
+        },
+        _wanted = diaryWanted(diary.works, diary.entries).toSet();
+
+  final Map<DiaryRow, SharedWork> _works;
+  final Set<String> _wanted;
+  final _found = <SharedWork, DiaryRow?>{};
+
+  /// The one surely the same as [theirs], null when there is none
+  DiaryRow? like(SharedWork theirs) => _found.putIfAbsent(theirs, () {
+        DiaryRow? found;
+        for (final mine in _works.entries) {
+          if (!sameSharedWork(mine.value, theirs)) continue;
+          // of two alike the one in the queue
+          if (_wanted.contains(mine.key['id'])) return mine.key;
+          found ??= mine.key;
+        }
+        return found;
+      });
+
+  bool wants(SharedWork theirs) => _wanted.contains(like(theirs)?['id']);
+}
+
 /// A work friends and I all want to see (一緒に観たい)
 class WantedTogether {
-  const WantedTogether(this.id, this.friends);
+  const WantedTogether(this.work, this.friends);
 
   /// The work in my diary
-  final String id;
+  final DiaryRow work;
 
   /// The names of the friends who want to see it
   final List<String> friends;
 }
 
-/// The queue of mine that friends have on theirs too, those most want first,
-/// then in my order
+/// The works of my queue that are in that of friends too, those most want
+/// first, then in my order
 List<WantedTogether> wantedTogether(
     DiaryFile diary, Iterable<FriendCard> friends) {
+  final mine = MyWorks(diary);
+  final names = <Object?, List<String>>{};
+  for (final friend in friends) {
+    for (final work in friend.card.works) {
+      if (!work.wanted || !mine.wants(work)) continue;
+      final list = names.putIfAbsent(mine.like(work)!['id'], () => []);
+      if (!list.contains(friend.name)) list.add(friend.name);
+    }
+  }
   final byId = {for (final work in diary.works) work['id']: work};
-  final wants = [
+  final order = [
     for (final id in diaryWanted(diary.works, diary.entries))
-      WantedTogether(id, [
-        for (final friend in friends)
-          if (friend.card.works.any((theirs) =>
-              theirs.wanted &&
-              sameSharedWork(theirs, sharedWorkOf(byId[id]!))))
-            friend.name,
-      ]),
+      if (names[id] != null) id,
   ];
-  final order = {for (var i = 0; i < wants.length; i++) wants[i].id: i};
-  return wants.where((want) => want.friends.isNotEmpty).toList()
+  return [for (final id in order) WantedTogether(byId[id]!, names[id]!)]
     ..sort((a, b) {
       final more = b.friends.length.compareTo(a.friends.length);
-      return more != 0 ? more : order[a.id]!.compareTo(order[b.id]!);
+      return more != 0
+          ? more
+          : order.indexOf(a.work['id'] as String) -
+              order.indexOf(b.work['id'] as String);
     });
-}
-
-/// The work of my diary that a friend's is, null when there is none
-DiaryRow? myWorkLike(DiaryFile diary, SharedWork theirs) {
-  for (final work in diary.works) {
-    if (sameSharedWork(sharedWorkOf(work), theirs)) return work;
-  }
-  return null;
 }
