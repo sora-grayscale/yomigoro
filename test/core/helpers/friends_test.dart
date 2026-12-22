@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/friends.dart';
+import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading.dart';
 import 'package:openreads/model/reading_card.dart';
@@ -74,6 +78,7 @@ void main() {
       ];
       List<String> titles(ShareScope scope) => buildCard(
             books,
+            diary: const DiaryFile([], []),
             scope: scope,
             id: 'id',
             name: 'me',
@@ -86,6 +91,155 @@ void main() {
         ['読了', '読書中', '積読', 'ほしい', '中断'],
       );
       expect(titles(const ShareScope(wanted: true)), ['読了', '読書中', 'ほしい']);
+    });
+  });
+
+  group('works of the diary', () {
+    const id = '00000000-0000-4000-8000-00000000000';
+    DiaryRow work(int n, String title,
+            [Map<String, Object?> more = const {}]) =>
+        {
+          'id': '$id$n',
+          'kind': 'movie',
+          'title': title,
+          'created': '2026-12-01T00:00:00Z',
+          'updated': '2026-12-01T00:00:00Z',
+          ...more,
+        };
+    final diary = DiaryFile([
+      work(1, '怪物', {
+        'year': 2023,
+        'creators': '秘密の監督',
+        'original_title': '秘密の原題',
+        'external_ids': {'wikidata': 'Q1', 'netflix': '秘密の番号'},
+      }),
+      work(2, '秘密の作品', {'private': true, 'wanted': '2026-12-02T00:00:00Z'}),
+      work(3, '観たい映画', {'year': 2024, 'wanted': '2026-12-02T00:00:00Z'}),
+    ], [
+      for (final n in [1, 2])
+        {
+          'id': '${id.substring(0, 34)}2$n',
+          'work_id': '$id$n',
+          'type': 'viewing',
+          'date': '2026-12-10',
+          'rating': 40,
+          'text': '秘密の感想',
+          'place': '秘密の場所',
+          'with_whom': '秘密の人',
+          'part': '秘密の話',
+          'created': '2026-12-10T00:00:00Z',
+          'updated': '2026-12-10T00:00:00Z',
+        },
+    ]);
+    ReadingCard card(ShareScope scope) => buildCard(
+          [_mine('読了')],
+          scope: scope,
+          diary: diary,
+          id: '0' * 32,
+          name: 'me',
+          now: DateTime(2026, 12, 22),
+        );
+
+    test('nothing until it is chosen, the card as it was before', () {
+      expect(card(const ShareScope()).toJson().containsKey('works'), isFalse);
+    });
+
+    test('nothing that was not told of is anywhere in the card', () {
+      final all = card(const ShareScope(seenWorks: true, wantedWorks: true));
+      final text = utf8.decode(all.encode());
+      expect(text, isNot(contains('秘密')));
+      expect(text, contains('怪物'));
+      final read = ReadingCard.decode(all.encode());
+      expect([for (final e in read.works) e.toJson()],
+          [for (final e in all.works) e.toJson()]);
+      expect(read.works.map((e) => e.title), ['怪物', '観たい映画']);
+      // the time it is sent doesn't lose them
+      expect(read.at(DateTime(2027)).works, read.works);
+    });
+
+    test('works of a broken or strange card are cut or left out', () {
+      final json = card(const ShareScope()).toJson();
+      ReadingCard read(Object works) => ReadingCard.decode(
+          utf8.encode(jsonEncode({...json, 'works': works})));
+      expect(read('x').works, isEmpty);
+      final works = read([
+        {'t': '', 'k': 'movie', 'v': true},
+        {'t': 'a', 'k': 'other', 'v': true},
+        {'t': 'b', 'k': 'movie'},
+        {'t': 'c', 'k': 'movie', 'w': true, 'r': 40, 'd': '2026-12-01'},
+        {
+          't': 'd' * 900,
+          'k': 'anime',
+          'v': true,
+          'q': '../../x',
+          'd': '2026-02-31',
+          'r': 99,
+          'y': 0,
+        },
+      ]).works;
+      expect(works.map((e) => e.title.substring(0, 1)), ['c', 'd']);
+      // of one only wanted, nothing of seeing it
+      expect(
+          works[0].toJson(), {'title': 'c', 'kind': 'movie', 'wanted': true});
+      expect(works[1].title.length, lessThanOrEqualTo(300));
+      expect(works[1].wikidata, isNull);
+      expect(works[1].date, isNull);
+      expect(works[1].rating, isNull);
+      expect(works[1].year, isNull);
+      expect(
+          read([
+            for (var i = 0; i < 3000; i++) {'t': '$i', 'k': 'movie', 'v': true}
+          ]).works,
+          hasLength(maxCardWorks));
+    });
+
+    FriendCard friend(String name, List<SharedWork> works) => FriendCard(
+          friendId: name,
+          card: ReadingCard(
+              fromId: name,
+              fromName: name,
+              updatedAt: DateTime(2026, 12, 22),
+              books: const [],
+              works: works),
+        );
+
+    test('what friends and I want to see, those most want first', () {
+      final mine = DiaryFile([
+        work(4, 'A', {'year': 2020, 'wanted': '2026-12-02T00:00:00Z'}),
+        work(5, 'B', {'year': 2021, 'wanted': '2026-12-01T00:00:00Z'}),
+        work(6, 'C', {'year': 2022}),
+      ], const []);
+      SharedWork want(String title, int year, [bool wanted = true]) =>
+          SharedWork(
+              title: title,
+              kind: 'movie',
+              year: year,
+              wanted: wanted,
+              viewed: !wanted);
+      final together = wantedTogether(mine, [
+        friend('春', [want('A', 2020), want('B', 2021), want('C', 2022)]),
+        friend('夏', [want('B', 2021), want('A', 2020, false), want('A', 1990)]),
+      ]);
+      expect(together.map((e) => e.work['title']), ['B', 'A']);
+      expect(together.map((e) => e.friends), [
+        ['春', '夏'],
+        ['春'],
+      ]);
+    });
+
+    test('works watched are in the feed, by day, only of known days', () {
+      SharedWork seen(String title, String? date) =>
+          SharedWork(title: title, kind: 'movie', viewed: true, date: date);
+      final events = friendEvents([
+        friend('春', [
+          seen('古い', '2026-10-01'),
+          seen('月だけ', '2026-12'),
+          seen('なし', null),
+          seen('新しい', '2026-12-20'),
+        ]),
+      ], DateTime(2026, 12, 22));
+      expect(events.map((e) => e.title), ['新しい']);
+      expect(events.single.kind, FriendEventKind.watched);
     });
   });
 
@@ -198,7 +352,7 @@ void main() {
             status: BookStatus.forLater, start: DateTime(2026, 12, 6)),
       ]);
       final events = friendEvents([friend], DateTime(2026, 12, 9, 12));
-      expect(events.map((e) => e.book.title), ['読書中', '読了']);
+      expect(events.map((e) => e.title), ['読書中', '読了']);
       expect(events.first.kind, FriendEventKind.started);
       expect(events.last.kind, FriendEventKind.finished);
     });

@@ -1,9 +1,13 @@
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/helpers/series_parser.dart';
+import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/ndl_search_result.dart';
+import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/model/reading_card.dart';
+import 'package:openreads/model/reading_log_entry.dart';
 
 /// The books put on my reading card besides the read ones and the ones
 /// being read
@@ -12,6 +16,8 @@ class ShareScope {
     this.toRead = false,
     this.unfinished = false,
     this.wanted = false,
+    this.seenWorks = false,
+    this.wantedWorks = false,
   });
 
   /// 積読: for later and not wanted
@@ -20,6 +26,40 @@ class ShareScope {
 
   /// ほしい: for later and wanted
   final bool wanted;
+
+  /// 観た作品 and 観たい of the diary, off until they are chosen
+  final bool seenWorks;
+  final bool wantedWorks;
+
+  bool get works => seenWorks || wantedWorks;
+
+  ShareScope copyWith({
+    bool? toRead,
+    bool? unfinished,
+    bool? wanted,
+    bool? seenWorks,
+    bool? wantedWorks,
+  }) =>
+      ShareScope(
+        toRead: toRead ?? this.toRead,
+        unfinished: unfinished ?? this.unfinished,
+        wanted: wanted ?? this.wanted,
+        seenWorks: seenWorks ?? this.seenWorks,
+        wantedWorks: wantedWorks ?? this.wantedWorks,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShareScope &&
+      other.toRead == toRead &&
+      other.unfinished == unfinished &&
+      other.wanted == wanted &&
+      other.seenWorks == seenWorks &&
+      other.wantedWorks == wantedWorks;
+
+  @override
+  int get hashCode =>
+      Object.hash(toRead, unfinished, wanted, seenWorks, wantedWorks);
 
   bool includes(Book book) {
     if (book.deleted || hasTag(book, privateTag)) return false;
@@ -35,20 +75,32 @@ class ShareScope {
   }
 }
 
-/// My reading card with the books in the scope
+/// My reading card with the books and works in the scope
 ReadingCard buildCard(
   Iterable<Book> books, {
   required ShareScope scope,
+  required DiaryFile diary,
   required String id,
   required String name,
   required DateTime now,
 }) {
-  return ReadingCard(
+  final card = ReadingCard(
     fromId: id,
     fromName: name,
     updatedAt: now,
     books: books.where(scope.includes).map(CardBook.fromBook).toList(),
+    works: diaryShare(
+      diary,
+      ReadingLogEntry.dayKey(now.toLocal()),
+      seen: scope.seenWorks,
+      wanted: scope.wantedWorks,
+    ).take(maxCardWorks).toList(),
   );
+  // a card too big isn't sent at all, so the books go without the works
+  return card.works.isEmpty || card.encode().length <= maxCardBytes
+      ? card
+      : ReadingCard(
+          fromId: id, fromName: name, updatedAt: now, books: card.books);
 }
 
 /// Keys of a book to find the same book of a friend: the ISBN, and the
@@ -246,26 +298,30 @@ Map<String, CardBook> _firstVolumes(List<CardBook> books) {
   return first;
 }
 
-enum FriendEventKind { started, finished }
+enum FriendEventKind { started, finished, watched }
 
-/// A friend started or finished a book
+/// A friend started or finished a book, or watched a work
 class FriendEvent {
   const FriendEvent({
     required this.friendId,
     required this.name,
-    required this.book,
+    this.book,
+    this.work,
     required this.kind,
     required this.date,
-  });
+  }) : assert((book == null) != (work == null));
 
   final String friendId;
   final String name;
-  final CardBook book;
+  final CardBook? book;
+  final SharedWork? work;
   final FriendEventKind kind;
   final DateTime date;
+
+  String get title => book?.title ?? work!.title;
 }
 
-/// What friends started or finished in the last [days] days, the latest
+/// What friends started, finished or watched in the last [days] days, the latest
 /// first. It's from the dates on the cards, so it's right from the first
 /// card of a friend.
 List<FriendEvent> friendEvents(
@@ -297,6 +353,19 @@ List<FriendEvent> friendEvents(
           book: book,
           kind: FriendEventKind.started,
           date: book.startDate!,
+        ));
+      }
+    }
+    for (final work in friend.card.works) {
+      // a month or a year isn't of a day
+      final date = work.date?.length == 10 ? DateTime.parse(work.date!) : null;
+      if (recent(date)) {
+        events.add(FriendEvent(
+          friendId: friend.friendId,
+          name: friend.name,
+          work: work,
+          kind: FriendEventKind.watched,
+          date: date!,
         ));
       }
     }
@@ -366,4 +435,84 @@ List<FriendBook> friendsWithBook(Book book, Iterable<FriendCard> friends) {
     }
   }
   return found..sort((a, b) => order(a.book).compareTo(order(b.book)));
+}
+
+/// The works of my diary, to look for those of friends in
+class MyWorks {
+  MyWorks(DiaryFile diary)
+      : _wanted = diaryWanted(diary.works, diary.entries).toSet() {
+    for (final row in diary.works) {
+      final work = sharedWorkOf(row);
+      final mine = MapEntry(row, work);
+      if (work.wikidata != null) {
+        (_byItem[work.wikidata!] ??= []).add(mine);
+      }
+      if (work.year != null) (_byTitle[_title(work)] ??= []).add(mine);
+    }
+  }
+
+  // looked up rather than gone through: cards may have thousands
+  final _byItem = <String, List<MapEntry<DiaryRow, SharedWork>>>{};
+  final _byTitle = <String, List<MapEntry<DiaryRow, SharedWork>>>{};
+  static String _title(SharedWork work) =>
+      '${work.year} ${diaryFold(work.title)}';
+
+  final Set<String> _wanted;
+  final _found = <SharedWork, DiaryRow?>{};
+
+  /// The one surely the same as [theirs], null when there is none
+  DiaryRow? like(SharedWork theirs) => _found.putIfAbsent(theirs, () {
+        DiaryRow? found;
+        for (final mine in [
+          ...?_byItem[theirs.wikidata],
+          if (theirs.year != null) ...?_byTitle[_title(theirs)],
+        ]) {
+          if (!sameSharedWork(mine.value, theirs)) continue;
+          // of two alike the one in the queue
+          if (_wanted.contains(mine.key['id'])) return mine.key;
+          found ??= mine.key;
+        }
+        return found;
+      });
+
+  bool wants(SharedWork theirs) => _wanted.contains(like(theirs)?['id']);
+}
+
+/// A work friends and I all want to see (一緒に観たい)
+class WantedTogether {
+  const WantedTogether(this.work, this.friends);
+
+  /// The work in my diary
+  final DiaryRow work;
+
+  /// The names of the friends who want to see it
+  final List<String> friends;
+}
+
+/// The works of my queue that are in that of friends too, those most want
+/// first, then in my order
+List<WantedTogether> wantedTogether(
+    DiaryFile diary, Iterable<FriendCard> friends) {
+  final mine = MyWorks(diary);
+  final names = <Object?, List<String>>{};
+  for (final friend in friends) {
+    for (final work in friend.card.works) {
+      if (!work.wanted || !mine.wants(work)) continue;
+      final list = names.putIfAbsent(mine.like(work)!['id'], () => []);
+      if (!list.contains(friend.name)) list.add(friend.name);
+    }
+  }
+  final byId = {for (final work in diary.works) work['id']: work};
+  final order = [
+    for (final id in diaryWanted(diary.works, diary.entries))
+      if (names[id] != null) id,
+  ];
+  return [for (final id in order) WantedTogether(byId[id]!, names[id]!)]
+    ..sort((a, b) {
+      final more = b.friends.length.compareTo(a.friends.length);
+      return more != 0
+          ? more
+          : order.indexOf(a.work['id'] as String) -
+              order.indexOf(b.work['id'] as String);
+    });
 }

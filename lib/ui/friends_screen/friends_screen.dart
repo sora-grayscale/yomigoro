@@ -5,14 +5,19 @@ import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/card_sync_cubit.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
+import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_covers.dart';
+import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/ja/card_sync_state.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/diary_screen/work_screen.dart';
 import 'package:openreads/ui/friends_screen/card_sync_trigger.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/ui/friends_screen/friend_book_jacket.dart';
 import 'package:openreads/ui/friends_screen/friend_qr_screen.dart';
 import 'package:openreads/ui/friends_screen/friend_shelf_screen.dart';
+import 'package:openreads/ui/friends_screen/friend_works.dart';
 import 'package:openreads/ui/friends_screen/friends_view.dart';
 
 /// Friends' reading: what they read lately and the books they liked (#32)
@@ -21,6 +26,8 @@ class FriendsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // the settings of the posters
+    DiaryCovers.load();
     return BlocBuilder<CardSyncCubit, CardSyncState>(
       // the hourglasses and pull-to-refresh: not every step of a sync
       buildWhen: (a, b) =>
@@ -32,11 +39,15 @@ class FriendsScreen extends StatelessWidget {
             if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
-            final view = _buildView(context, state, sync, snapshot.data!);
+            final view = ValueListenableBuilder<DiaryFile>(
+              valueListenable: Diary.current,
+              builder: (context, diary, _) =>
+                  _buildView(context, state, sync, snapshot.data!, diary),
+            );
             return sync.enabled
                 ? RefreshIndicator(
                     edgeOffset: MediaQuery.of(context).padding.top,
-                    onRefresh: () => syncCardsNow(context),
+                    onRefresh: () => fetchCards(context),
                     child: view,
                   )
                 : view;
@@ -47,14 +58,17 @@ class FriendsScreen extends StatelessWidget {
   }
 
   Widget _buildView(BuildContext context, FriendsState state,
-      CardSyncState sync, List<Book> books) {
+      CardSyncState sync, List<Book> books, DiaryFile diary) {
     final friends = state.friendCards;
+    final mine = MyWorks(diary);
 
     return FriendsView(
       friends: state.friends,
       cards: state.cards,
       events: friendEvents(friends, DateTime.now()),
       recommendations: recommendationsFor(friends, books, hidden: state.hidden),
+      together: wantedTogether(diary, friends),
+      mine: mine.like,
       covers: LibraryCovers(books),
       waitingForKey: waitingForKey(state, sync),
       nudge: _nudge(state, books),
@@ -76,6 +90,11 @@ class FriendsScreen extends StatelessWidget {
       onAddToWanted: (book) => addFriendBookToWanted(context, book),
       onHide: (recommendation) =>
           context.read<FriendsCubit>().hide(recommendation.keys),
+      onOpenMyWork: (id) => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => WorkScreen(workId: id)),
+      ),
+      onOpenWork: (name, work) => showFriendWork(context, name, work),
     );
   }
 

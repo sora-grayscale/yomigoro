@@ -205,3 +205,24 @@ class DiaryText {
   TextStyle? get heading => _theme.textTheme.titleLarge
       ?.copyWith(color: colors.onSurface, fontWeight: FontWeight.w700);
 }
+
+/// Keeps a work from friends (友達に見せない)
+class DiaryHiddenSwitch extends StatelessWidget {
+  const DiaryHiddenSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(LocaleKeys.diary_hidden.tr()),
+        subtitle: Text(LocaleKeys.diary_hidden_note.tr()),
+        value: value,
+        onChanged: onChanged,
+      );
+}

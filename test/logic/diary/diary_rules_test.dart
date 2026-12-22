@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/logic/diary/diary_next.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
 
 // the same cases as core/diary in Go
@@ -30,6 +31,8 @@ void main() {
       'fresh',
       'months',
       'wanted',
+      'share',
+      'same_shared',
       'next_part',
       'continuing',
     ]) {
@@ -180,6 +183,38 @@ void main() {
         expect(diaryKind(work), c['kind']);
         expect(diaryEpisodic(work), c['episodic']);
       });
+    }
+  });
+
+  test('what friends are told', () {
+    for (final c in _cases['share'] as List) {
+      final shared = diaryShare(
+        DiaryFile(_rows(c['works']), _rows(c['entries'])),
+        c['today'] as String,
+        seen: c['seen'] as bool,
+        wanted: c['wanted'] as bool,
+      );
+      expect([for (final work in shared) work.toJson()], c['expect'],
+          reason: c['name'] as String);
+    }
+  });
+
+  test('the same work of two diaries', () {
+    SharedWork work(Map json) => SharedWork(
+          title: json['title'] as String,
+          kind: json['kind'] as String,
+          year: json['year'] as int?,
+          wikidata: json['wikidata'] as String?,
+        );
+    for (final c in _cases['same_shared'] as List) {
+      final a = work(c['a'] as Map), b = work(c['b'] as Map);
+      expect([
+        sameSharedWork(a, b),
+        sameSharedWork(b, a)
+      ], [
+        c['expect'],
+        c['expect']
+      ], reason: c['name'] as String);
     }
   });
 

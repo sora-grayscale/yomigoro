@@ -456,3 +456,12 @@ Future<void> setDiaryCovers(bool on) async {
     showDiarySnackBar(LocaleKeys.diary_covers_not_saved.tr());
   }
 }
+
+/// As [setDiaryCovers], for the works of friends
+Future<void> setFriendPosters(bool on) async {
+  try {
+    await DiaryCovers.setFriends(on);
+  } catch (_) {
+    showDiarySnackBar(LocaleKeys.diary_covers_not_saved.tr());
+  }
+}

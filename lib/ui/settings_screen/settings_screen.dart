@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/friends_screen/share_settings_screen.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
@@ -458,6 +459,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  AbstractSettingsTile _buildShareSettings(BuildContext context) {
+    return SettingsTile(
+      title: Text(
+        LocaleKeys.share_settings.tr(),
+        style: const TextStyle(fontSize: 16),
+      ),
+      leading: const Icon(Icons.tune_rounded),
+      onPressed: (_) => openShareSettings(context),
+    );
+  }
+
+  AbstractSettingsTile _buildFriendPostersSetting() {
+    return CustomSettingsTile(
+      child: ListenableBuilder(
+        listenable: Listenable.merge(
+            [DiaryCovers.loaded, DiaryCovers.enabled, DiaryCovers.friends]),
+        builder: (context, _) => SettingsTile.switchTile(
+          title: Text(
+            LocaleKeys.friend_posters_setting.tr(),
+            style: const TextStyle(fontSize: 16),
+          ),
+          description: Text(LocaleKeys.friend_posters_setting_note.tr()),
+          leading: const Icon(Icons.group_outlined),
+          initialValue: DiaryCovers.enabled.value == true &&
+              DiaryCovers.friends.value == true,
+          enabled:
+              DiaryCovers.loaded.value && DiaryCovers.enabled.value == true,
+          onToggle: setFriendPosters,
+        ),
+      ),
+    );
+  }
+
   AbstractSettingsTile _buildTmdbKeySetting(BuildContext context) {
     return CustomSettingsTile(
       child: ValueListenableBuilder<String>(
@@ -811,6 +845,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           _buildLanguageSetting(context),
                           _buildDiaryLookupSetting(),
                           _buildDiaryCoversSetting(),
+                          _buildFriendPostersSetting(),
+                          _buildShareSettings(context),
                           _buildTmdbKeySetting(context),
                           _buildCoverCredits(context),
                         ],

@@ -5,7 +5,9 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/card_sync_cubit.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
 import 'package:openreads/logic/ja/card_sync_state.dart';
+import 'package:openreads/ui/friends_screen/card_sync_trigger.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
+import 'package:openreads/ui/friends_screen/share_settings_screen.dart';
 
 /// Sending and importing reading cards and the automatic exchange, used
 /// now and then, so in a sheet from the app bar of 友達
@@ -45,6 +47,14 @@ Future<void> showReadingCardsSheet(BuildContext context, {Rect? origin}) =>
                       importFriendCard(context);
                     },
                   ),
+                  ListTile(
+                    leading: const Icon(Icons.tune_rounded),
+                    title: Text(LocaleKeys.share_settings.tr()),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      openShareSettings(context);
+                    },
+                  ),
                   const Divider(indent: 16, endIndent: 16),
                   AutoExchangeSection(
                     sync: sync,
@@ -73,11 +83,16 @@ class AutoExchangeSection extends StatelessWidget {
       cubit.setEnabled(false);
       return;
     }
+    // chosen for a file sent once, perhaps
+    final works = context.read<FriendsCubit>().state.scope.works;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         content: SingleChildScrollView(
-          child: Text(LocaleKeys.auto_exchange_consent.tr()),
+          child: Text([
+            LocaleKeys.auto_exchange_consent.tr(),
+            if (works) LocaleKeys.auto_exchange_works.tr(),
+          ].join('\n\n')),
         ),
         actions: [
           TextButton(
@@ -94,7 +109,7 @@ class AutoExchangeSection extends StatelessWidget {
     if (confirmed == true) cubit.setEnabled(true);
   }
 
-  String? get _status {
+  String? _status(DateTime? due) {
     if (!sync.enabled) return null;
     if (sync.running) return LocaleKeys.auto_exchange_running.tr();
     if (!hasKeys) {
@@ -110,6 +125,8 @@ class AutoExchangeSection extends StatelessWidget {
       LocaleKeys.auto_exchange_last.tr(args: [
         '${shortDate(last)} ${DateFormat.Hm().format(last.toLocal())}',
       ]),
+      if (due != null)
+        LocaleKeys.share_due.tr(args: [DateFormat.Hm().format(due.toLocal())]),
       if (sync.lastError != null) LocaleKeys.auto_exchange_failed.tr(),
     ].join('\n');
   }
@@ -129,7 +146,8 @@ class AutoExchangeSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = _status;
+    final due = context.read<CardSyncCubit>().dueAt;
+    final status = _status(due);
     return Material(
       type: MaterialType.transparency,
       child: Column(
@@ -156,8 +174,79 @@ class AutoExchangeSection extends StatelessWidget {
                   ? () => _showError(context)
                   : null,
             ),
+          if (sync.enabled && hasKeys)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: ShareNowButton(),
+            ),
         ],
       ),
     );
   }
+}
+
+/// Exchanges cards at once, without waiting for the time to
+class ShareNowButton extends StatefulWidget {
+  const ShareNowButton({super.key, this.before});
+
+  /// What is still to be kept
+  final VoidCallback? before;
+
+  @override
+  State<ShareNowButton> createState() => _ShareNowButtonState();
+}
+
+class _ShareNowButtonState extends State<ShareNowButton> {
+  // null before it was pressed, then whether it went well
+  bool? _well;
+
+  Future<void> _share() async {
+    final cubit = context.read<CardSyncCubit>();
+    widget.before?.call();
+    await syncCardsNow(context);
+    if (mounted) {
+      // a change still due was not sent, though nothing went wrong now
+      setState(() => _well =
+          cubit.state.lastError == null && cubit.state.changedAt == null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocConsumer<CardSyncCubit, CardSyncState>(
+        // how the last one went is not told of the next
+        listenWhen: (a, b) => !a.running && b.running,
+        listener: (_, __) => setState(() => _well = null),
+        buildWhen: (a, b) => a.running != b.running,
+        builder: (context, sync) {
+          // told in place: a snack bar would be behind the sheet
+          final well = _well;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: sync.running ? null : _share,
+                icon: const Icon(Icons.sync_rounded),
+                label: Text(sync.running
+                    ? LocaleKeys.auto_exchange_running.tr()
+                    : LocaleKeys.share_now.tr()),
+              ),
+              if (well != null && !sync.running)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      well
+                          ? LocaleKeys.share_now_done.tr()
+                          : LocaleKeys.share_now_failed.tr(),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      );
 }

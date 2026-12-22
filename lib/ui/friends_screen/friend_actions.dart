@@ -17,6 +17,7 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
 import 'package:openreads/logic/cubit/default_book_tags_cubit.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
+import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
@@ -38,24 +39,31 @@ String ratingText(int rating) {
 Future<void> shareMyCard(BuildContext context, {Rect? origin}) async {
   final cubit = context.read<FriendsCubit>();
   final books = await bookCubit.allBooks.first;
+  // the counts of what is shared are of the diary read
+  var read = true;
+  await Diary.loaded
+      .timeout(const Duration(seconds: 5), onTimeout: () => read = false);
   if (!context.mounted) return;
+  if (!read && cubit.state.scope.works) {
+    // a card without them would take them back from friends
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(LocaleKeys.share_works_unread.tr())));
+    return;
+  }
 
   // whether to seal it for the friends with a key
-  final seal = await showDialog<bool>(
+  final choice = await showDialog<CardToShare>(
     context: context,
-    builder: (_) => ShareCardDialog(cubit: cubit, books: books),
+    builder: (_) => ShareCardDialog(
+      cubit: cubit,
+      books: books,
+    ),
   );
-  if (seal == null) return;
+  if (choice == null) return;
 
   final state = cubit.state;
   final now = DateTime.now();
-  final card = buildCard(
-    books,
-    scope: state.scope,
-    id: state.myId,
-    name: state.myName,
-    now: now,
-  );
+  final card = choice.card.at(now);
 
   final name =
       state.myName.replaceAll(RegExp(r'[^\p{L}\p{N}_-]', unicode: true), '_');
@@ -64,7 +72,7 @@ Future<void> shareMyCard(BuildContext context, {Rect? origin}) async {
 
   try {
     final Uint8List bytes;
-    if (seal) {
+    if (choice.seal) {
       final identity = await Identity.load();
       warnIfKeyChanged(cubit, identity);
       // the keys take a while on a phone

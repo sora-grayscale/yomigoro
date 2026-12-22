@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -27,8 +28,21 @@ class Diary {
   static Future<void> load() async {
     final load = ++_loads;
     final file = await _db.read();
-    if (load == _loads) current.value = file;
+    if (load != _loads) return;
+    current.value = file;
+    if (!_loaded.isCompleted) _loaded.complete();
   }
+
+  /// Whether friends are told of works, for the sheet to offer to keep one
+  /// from them
+  static final shared = ValueNotifier<bool>(false);
+
+  static final _loaded = Completer<void>();
+
+  /// Done once the diary was read, so that an empty one isn't taken for it
+  static Future<void> get loaded => _loaded.future;
+
+  static bool get isLoaded => _loaded.isCompleted;
 
   static final _random = Random.secure();
 

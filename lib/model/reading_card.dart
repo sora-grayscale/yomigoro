@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
+import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/ndl_search_result.dart';
 import 'package:openreads/model/reading.dart';
@@ -18,6 +20,7 @@ class CardFormatException implements Exception {}
 // cards come from other people, so they are checked and cut
 const maxCardBytes = 1024 * 1024;
 const maxCardBooks = 5000;
+const maxCardWorks = 2000;
 const _maxText = 300;
 const _maxName = 50;
 
@@ -169,6 +172,7 @@ class ReadingCard {
     required this.fromName,
     required this.updatedAt,
     required this.books,
+    this.works = const [],
   });
 
   static const format = 'openreads-ja-card';
@@ -181,12 +185,27 @@ class ReadingCard {
   final DateTime updatedAt;
   final List<CardBook> books;
 
+  /// Films and series, when chosen to be shared. Older versions of the app
+  /// don't know of them and skip them.
+  final List<SharedWork> works;
+
+  ReadingCard at(DateTime updatedAt) => ReadingCard(
+        fromId: fromId,
+        fromName: fromName,
+        updatedAt: updatedAt,
+        books: books,
+        works: works,
+      );
+
   Map<String, dynamic> toJson() => {
         'format': format,
         'v': version,
         'from': {'id': fromId, 'name': fromName},
         'updatedAt': updatedAt.toUtc().toIso8601String(),
         'books': [for (final book in books) book.toJson()],
+        // without any the card is the same as before there were works
+        if (works.isNotEmpty)
+          'works': [for (final work in works) _workToJson(work)],
       };
 
   Uint8List encode() => Uint8List.fromList(utf8.encode(jsonEncode(toJson())));
@@ -229,6 +248,7 @@ class ReadingCard {
     final updatedAt = updated is String ? DateTime.tryParse(updated) : null;
     if (updatedAt == null) throw CardFormatException();
 
+    final works = json['works'];
     final books = json['books'];
     if (books is! List || books.length > maxCardBooks) {
       throw CardFormatException();
@@ -239,8 +259,54 @@ class ReadingCard {
       fromName: name != null && name.isNotEmpty ? name : '?',
       updatedAt: updatedAt,
       books: books.map(CardBook.fromJson).whereType<CardBook>().toList(),
+      works: works is List
+          ? works
+              .take(maxCardWorks)
+              .map(_workFromJson)
+              .whereType<SharedWork>()
+              .toList()
+          : const [],
     );
   }
+}
+
+Map<String, dynamic> _workToJson(SharedWork work) => {
+      't': work.title,
+      'k': work.kind,
+      if (work.year != null) 'y': work.year,
+      if (work.wikidata != null) 'q': work.wikidata,
+      if (work.viewed) 'v': true,
+      if (work.date != null) 'd': work.date,
+      if (work.rating != null) 'r': work.rating,
+      if (work.wanted) 'w': true,
+    };
+
+/// null for an entry that isn't a work, or of a kind that isn't shared
+SharedWork? _workFromJson(Object? json) {
+  if (json is! Map) return null;
+  final title = _text(json['t'], _maxText);
+  final kind = json['k'];
+  final viewed = json['v'] == true, wanted = json['w'] == true;
+  if (title == null ||
+      title.isEmpty ||
+      kind is! String ||
+      kind == diaryOther ||
+      !diaryKinds.contains(kind) ||
+      !viewed && !wanted) {
+    return null;
+  }
+  final date = json['d'];
+  return SharedWork(
+    title: title,
+    kind: kind,
+    year: _int(json['y'], 1, 9999),
+    // only an item, its poster is looked for with it
+    wikidata: diaryItem(json['q']),
+    viewed: viewed,
+    date: viewed && date is String && validDiaryDate(date) ? date : null,
+    rating: viewed ? _int(json['r'], 1, 50) : null,
+    wanted: wanted,
+  );
 }
 
 String? _isbn(Object? value) {

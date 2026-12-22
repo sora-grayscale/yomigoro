@@ -3,9 +3,23 @@ import 'package:flutter/material.dart';
 import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
+import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/model/reading_card.dart';
+import 'package:openreads/ui/friends_screen/share_settings_screen.dart';
 
-/// My name and what to share, before my card is sent
+/// What was chosen to send: the very card that was told of
+class CardToShare {
+  const CardToShare(this.card, {required this.seal});
+
+  final ReadingCard card;
+
+  /// For the friends with a key only
+  final bool seal;
+}
+
+/// My name and what goes, before my card is sent
 class ShareCardDialog extends StatefulWidget {
   const ShareCardDialog({super.key, required this.cubit, required this.books});
 
@@ -18,7 +32,6 @@ class ShareCardDialog extends StatefulWidget {
 
 class _ShareCardDialogState extends State<ShareCardDialog> {
   late final _name = TextEditingController(text: widget.cubit.state.myName);
-  late ShareScope _scope = widget.cubit.state.scope;
 
   // the friends added with their QR code can get a sealed card
   late final int _keys = widget.cubit.state.friendKeys.length;
@@ -33,32 +46,60 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
     super.dispose();
   }
 
-  void _send() {
-    widget.cubit.setMyName(_name.text);
-    widget.cubit.setScope(_scope);
-    Navigator.pop(context, _seal && _keys > 0);
+  Future<void> _change() async {
+    // the name typed is there too
+    if (_name.text.trim().isNotEmpty) widget.cubit.setMyName(_name.text);
+    await openShareSettings(context, cubit: widget.cubit, books: widget.books);
+    if (mounted) setState(() => _name.text = widget.cubit.state.myName);
   }
 
-  Widget _switch(String label, bool value, ShareScope Function(bool) change) {
-    return SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(label),
-      value: value,
-      onChanged: (value) => setState(() => _scope = change(value)),
-    );
+  void _send(ReadingCard card) {
+    widget.cubit.setMyName(_name.text);
+    Navigator.pop(context, CardToShare(card, seal: _seal && _keys > 0));
   }
 
   @override
-  Widget build(BuildContext context) {
-    final count = widget.books.where(_scope.includes).length;
-    final scope = _scope;
+  Widget build(BuildContext context) => ValueListenableBuilder<DiaryFile>(
+        valueListenable: Diary.current,
+        builder: (context, diary, _) => _build(
+          context,
+          buildCard(
+            widget.books,
+            diary: diary,
+            scope: widget.cubit.state.scope,
+            id: widget.cubit.state.myId,
+            name: _name.text.trim(),
+            now: DateTime.now(),
+          ),
+          diary,
+        ),
+      );
+
+  Widget _build(BuildContext context, ReadingCard card, DiaryFile diary) {
+    final theme = Theme.of(context);
+    final scope = widget.cubit.state.scope;
+    final cut = worksCut(card, diary, scope);
+
+    Widget row(String what, String how) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 16,
+            children: [
+              Text(what, style: theme.textTheme.bodyLarge),
+              Text(how,
+                  style: theme.textTheme.bodyLarge
+                      ?.copyWith(fontWeight: FontWeight.w600)),
+            ],
+          ),
+        );
 
     return AlertDialog(
       title: Text(LocaleKeys.my_card_title.tr()),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TextField(
               controller: _name,
@@ -68,41 +109,31 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
               ),
               onChanged: (_) => setState(() {}),
             ),
-            Text(
-              LocaleKeys.share_also.tr(),
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            _switch(
-              LocaleKeys.books_for_later.tr(),
-              scope.toRead,
-              (value) => ShareScope(
-                toRead: value,
-                unfinished: scope.unfinished,
-                wanted: scope.wanted,
-              ),
-            ),
-            _switch(
-              LocaleKeys.books_unfinished.tr(),
-              scope.unfinished,
-              (value) => ShareScope(
-                toRead: scope.toRead,
-                unfinished: value,
-                wanted: scope.wanted,
-              ),
-            ),
-            _switch(
-              LocaleKeys.wanted_books.tr(),
-              scope.wanted,
-              (value) => ShareScope(
-                toRead: scope.toRead,
-                unfinished: scope.unfinished,
-                wanted: value,
-              ),
-            ),
             const SizedBox(height: 8),
-            Text(
-              LocaleKeys.share_scope_note.tr(),
-              style: Theme.of(context).textTheme.bodySmall,
+            row(
+                LocaleKeys.friend_books.tr(),
+                LocaleKeys.share_books_count
+                    .tr(args: ['${card.books.length}'])),
+            if (diary.works.isNotEmpty || scope.works)
+              row(
+                  LocaleKeys.share_works.tr(),
+                  scope.works
+                      ? LocaleKeys.share_works_count
+                          .tr(args: ['${card.works.length}'])
+                      : LocaleKeys.share_none.tr()),
+            if (cut) ...[
+              const SizedBox(height: 4),
+              Text(
+                  LocaleKeys.share_works_cut.tr(args: ['${card.works.length}']),
+                  style: theme.textTheme.bodySmall),
+            ],
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: _change,
+                child: Text(LocaleKeys.share_change.tr()),
+              ),
             ),
             if (_keys > 0)
               SwitchListTile(
@@ -118,7 +149,8 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
                 onChanged: (value) => setState(() => _seal = value),
               ),
             const SizedBox(height: 8),
-            Text(LocaleKeys.share_book_count.tr(args: ['$count'])),
+            Text(LocaleKeys.share_no_recall.tr(),
+                style: theme.textTheme.bodySmall),
           ],
         ),
       ),
@@ -128,7 +160,7 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
           child: Text(LocaleKeys.cancel.tr()),
         ),
         FilledButton(
-          onPressed: _name.text.trim().isEmpty ? null : _send,
+          onPressed: _name.text.trim().isEmpty ? null : () => _send(card),
           child: Text(LocaleKeys.send.tr()),
         ),
       ],

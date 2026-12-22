@@ -72,17 +72,21 @@ class DiaryItem {
 
 /// A month, a year or none, and how many viewings it has
 class DiaryHeading extends StatelessWidget {
-  const DiaryHeading(this.text, {super.key, this.count, this.episodes = false});
+  const DiaryHeading(this.text,
+      {super.key, this.count, this.episodes = false, this.indent = 20});
 
   final String text;
   final int? count;
   final bool episodes;
 
+  /// where the text below or the covers begin
+  final double indent;
+
   @override
   Widget build(BuildContext context) {
     final style = DiaryText(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
+      padding: EdgeInsets.fromLTRB(indent, 24, indent, 8),
       child: Wrap(
         spacing: 12,
         crossAxisAlignment: WrapCrossAlignment.end,

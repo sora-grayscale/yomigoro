@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:openreads/core/helpers/friends.dart';
+import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/reading_card.dart';
 
@@ -211,6 +212,7 @@ CardImportProblem? checkCardImport(
 class FriendsCubit extends HydratedCubit<FriendsState> {
   FriendsCubit() : super(const FriendsState()) {
     if (state.myId.isEmpty) emit(state.copyWith(myId: randomId()));
+    Diary.shared.value = state.scope.works;
     _loadCards();
   }
 
@@ -254,7 +256,10 @@ class FriendsCubit extends HydratedCubit<FriendsState> {
     return known != null && state.friendKeys.isNotEmpty;
   }
 
-  void setScope(ShareScope scope) => emit(state.copyWith(scope: scope));
+  void setScope(ShareScope scope) {
+    emit(state.copyWith(scope: scope));
+    Diary.shared.value = scope.works;
+  }
 
   void markShared(DateTime now, int finishedCount) => emit(state.copyWith(
         lastSharedAt: now,
@@ -357,6 +362,8 @@ class FriendsCubit extends HydratedCubit<FriendsState> {
               toRead: scope['to_read'] == true,
               unfinished: scope['unfinished'] == true,
               wanted: scope['wanted'] == true,
+              seenWorks: scope['seen_works'] == true,
+              wantedWorks: scope['wanted_works'] == true,
             )
           : const ShareScope(),
       lastSharedAt: json['last_shared_at'] is String
@@ -381,6 +388,8 @@ class FriendsCubit extends HydratedCubit<FriendsState> {
           'to_read': state.scope.toRead,
           'unfinished': state.scope.unfinished,
           'wanted': state.scope.wanted,
+          'seen_works': state.scope.seenWorks,
+          'wanted_works': state.scope.wantedWorks,
         },
         if (state.lastSharedAt != null)
           'last_shared_at': state.lastSharedAt!.toUtc().toIso8601String(),

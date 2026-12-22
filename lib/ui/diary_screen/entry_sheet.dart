@@ -9,6 +9,7 @@ import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_lookup.dart';
 import 'package:openreads/logic/diary/diary_next.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/resources/wikidata_search.dart';
@@ -65,6 +66,9 @@ Future<void> wantDiaryWork(DiaryRow work) async {
   if (_changing) return;
   _changing = true;
   final now = Diary.now();
+  final id = work['id'] as String;
+  // one of a friend, not in the diary yet
+  final added = Diary.work(id) == null;
   try {
     await Diary.save(work: {...work, 'wanted': now, 'updated': now});
   } catch (error) {
@@ -73,7 +77,13 @@ Future<void> wantDiaryWork(DiaryRow work) async {
   } finally {
     _changing = false;
   }
-  _saidWanted(work, () => _unwant(work));
+  _saidWanted(
+      work,
+      () => added &&
+              Diary.work(id)?['updated'] == now &&
+              Diary.entriesOf(id).isEmpty
+          ? Diary.deleteWork(id)
+          : _unwant(work));
 }
 
 /// Takes a work out of the queue to see. One with nothing written about it
@@ -220,6 +230,8 @@ class _EntrySheetState extends State<EntrySheet> {
   late DiaryRow? _work = widget.work;
   // the kind of a new work typed: that of the work made last, else a movie
   late String _kind = _lastKind();
+  // whether friends aren't told of the new work
+  bool _hidden = false;
   late final String _openKind = _kind;
   // a work found on Wikidata and picked, made when saved
   WikidataWork? _found;
@@ -315,7 +327,7 @@ class _EntrySheetState extends State<EntrySheet> {
 
   // a field focused or a selection moved is no change
   bool get _changed {
-    if (_date != _openDate || _rating != _openRating) return true;
+    if (_date != _openDate || _rating != _openRating || _hidden) return true;
     // the kind is of a new work only
     if (_kind != _openKind && _work == null && _found == null) return true;
     if (_work != widget.work || _found != null) return true;
@@ -547,6 +559,14 @@ class _EntrySheetState extends State<EntrySheet> {
       _set(newWork, 'original_title', _original.text);
       work = newWork;
     }
+    if (_hidden) {
+      if (newWork != null) {
+        newWork['private'] = true;
+      } else if (!diaryHidden(filled ?? work)) {
+        // one there already was chosen after all: it's kept from friends too
+        filled = {...filled ?? work, 'private': true, 'updated': now};
+      }
+    }
     return _Resolved(work, newWork: newWork, filled: filled, before: before);
   }
 
@@ -562,9 +582,13 @@ class _EntrySheetState extends State<EntrySheet> {
     }
     final work = resolved.filled ?? resolved.work;
     final already = _wanted(work);
-    if (!already) {
+    if (!already || (_hidden && resolved.filled != null)) {
       try {
-        await Diary.save(work: {...work, 'wanted': now, 'updated': now});
+        await Diary.save(work: {
+          ...work,
+          if (!already) 'wanted': now,
+          'updated': now,
+        });
       } catch (error) {
         if (mounted) {
           setState(() {
@@ -654,11 +678,16 @@ class _EntrySheetState extends State<EntrySheet> {
         return;
       }
       await Diary.deleteEntry(entryId);
-      // the work made with it goes too, unless logged again since
-      if (newWork != null && Diary.entriesOf(workId).isEmpty) {
+      // the work made with it goes too, unless logged again or edited since
+      if (newWork != null &&
+          Diary.work(workId)?['updated'] == now &&
+          Diary.entriesOf(workId).isEmpty) {
         await Diary.deleteWork(workId);
       }
-      if (filled != null) await Diary.save(work: before);
+      // unless it was changed since, e.g. hidden from friends
+      if (filled != null && Diary.work(workId)?['updated'] == now) {
+        await Diary.save(work: before);
+      }
     });
   }
 
@@ -844,6 +873,14 @@ class _EntrySheetState extends State<EntrySheet> {
                                   _withWhom, LocaleKeys.diary_with_whom.tr()),
                               if (!_episodes)
                                 _field(_part, LocaleKeys.diary_part.tr()),
+                              // before friends are told of a new work; of
+                              // one there it is where it's edited
+                              if (work == null && Diary.shared.value)
+                                DiaryHiddenSwitch(
+                                  value: _hidden,
+                                  onChanged: (hidden) =>
+                                      setState(() => _hidden = hidden),
+                                ),
                             ],
                           ),
                         ],

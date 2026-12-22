@@ -33,6 +33,7 @@ class DiaryCovers {
   DiaryCovers._();
 
   static const _key = 'diary_covers';
+  static const _friendsKey = 'diary_covers_friends';
   static const _tmdbKeyKey = 'tmdb_key';
   static const _secrets = FlutterSecureStorage(
     aOptions: AndroidOptions(resetOnError: false),
@@ -48,6 +49,10 @@ class DiaryCovers {
 
   /// Whether covers are shown: null until the user says. See [loaded].
   static final enabled = ValueNotifier<bool?>(null);
+
+  /// Whether covers of friends' works are looked for too, which tells the
+  /// sites asked of what they watched: null until the user says
+  static final friends = ValueNotifier<bool?>(null);
 
   /// Whether [enabled] was read from the settings
   static final loaded = ValueNotifier<bool>(false);
@@ -90,6 +95,7 @@ class DiaryCovers {
     try {
       final prefs = await SharedPreferences.getInstance();
       enabled.value ??= prefs.getBool(_key);
+      friends.value ??= prefs.getBool(_friendsKey);
     } catch (_) {
       // a setting that can't be read may be off
       enabled.value ??= false;
@@ -113,6 +119,14 @@ class DiaryCovers {
     }
   }
 
+  static Future<void> setFriends(bool on) async {
+    friends.value = on;
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setBool(_friendsKey, on)) {
+      throw StateError('The setting was not saved');
+    }
+  }
+
   /// Keeps the user's key for TMDb, and looks again for covers there
   static Future<void> setOwnKey(String key) async {
     final trimmed = key.trim();
@@ -131,6 +145,14 @@ class DiaryCovers {
     round.value++;
   }
 
+  /// In a row whose item only a friend's card tells: looked for while
+  /// [friends] allows it
+  static const ofFriend = 'of_friend';
+
+  static bool _allowed(DiaryRow work) =>
+      enabled.value == true &&
+      (work[ofFriend] != true || friends.value == true);
+
   static String? _item(DiaryRow work) {
     final ids = work['external_ids'];
     final item = ids is Map ? ids['wikidata'] : null;
@@ -141,12 +163,12 @@ class DiaryCovers {
 
   /// The cover of [work] if it was read already, to show at once
   static DiaryCover? known(DiaryRow work) =>
-      enabled.value == true ? _known[_item(work)] : null;
+      _allowed(work) ? _known[_item(work)] : null;
 
   /// The cover of [work], from the cache or found now; null when there is
   /// none, covers are off, or it couldn't be found out now
   static Future<DiaryCover?> of(DiaryRow work) async {
-    if (enabled.value != true) return null;
+    if (!_allowed(work)) return null;
     final item = _item(work);
     if (item == null) return null;
     if (_known.containsKey(item)) {
@@ -202,7 +224,7 @@ class DiaryCovers {
       }
 
       final ids = work['external_ids'] as Map;
-      bool stale() => enabled.value != true || generation != _generation;
+      bool stale() => !_allowed(work) || generation != _generation;
       final found = await _inTurn(() async {
         // turned off, or a key given, while waiting for its turn
         if (stale()) return null;
