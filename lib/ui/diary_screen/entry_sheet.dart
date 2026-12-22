@@ -18,12 +18,14 @@ import 'package:openreads/ui/diary_screen/diary_style.dart';
 
 /// Opens the sheet to log a viewing or a note. With [entry] it's edited;
 /// with [work] a new entry of that work is added (seen again, a note);
-/// with neither the title is typed, of a work there is or a new one.
+/// with neither the title is typed, of a work there is or a new one. A new
+/// entry is of [date], else of today.
 Future<void> showEntrySheet(
   BuildContext context, {
   DiaryRow? entry,
   DiaryRow? work,
   String type = diaryViewing,
+  String? date,
 }) {
   return showModalBottomSheet(
     context: context,
@@ -36,6 +38,7 @@ Future<void> showEntrySheet(
       entry: entry,
       work: work ?? Diary.work(entry?['work_id'] as String?),
       type: entry?['type'] as String? ?? type,
+      date: date,
     ),
   );
 }
@@ -73,11 +76,13 @@ String diaryErrorText(Object error) {
 }
 
 class EntrySheet extends StatefulWidget {
-  const EntrySheet({super.key, this.entry, this.work, required this.type});
+  const EntrySheet(
+      {super.key, this.entry, this.work, required this.type, this.date});
 
   final DiaryRow? entry;
   final DiaryRow? work;
   final String type;
+  final String? date;
 
   @override
   State<EntrySheet> createState() => _EntrySheetState();
@@ -97,7 +102,8 @@ class _EntrySheetState extends State<EntrySheet> {
   late final _place = TextEditingController(text: _old('place'));
   late final _withWhom = TextEditingController(text: _old('with_whom'));
   late final _part = TextEditingController(text: _old('part'));
-  late String _date = widget.entry == null ? Diary.today() : _old('date');
+  late String _date =
+      widget.entry == null ? widget.date ?? Diary.today() : _old('date');
   late int? _rating = widget.entry?['rating'] as int?;
   late DiaryRow? _work = widget.work;
   // the kind of a new work typed: that of the work made last, else a movie

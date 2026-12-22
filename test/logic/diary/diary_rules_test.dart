@@ -27,6 +27,7 @@ void main() {
       'folded_notes',
       'kinds',
       'fresh',
+      'months',
     ]) {
       expect(_cases[key], isNotEmpty, reason: key);
     }
@@ -174,6 +175,16 @@ void main() {
         final work = (c['work'] as Map).cast<String, Object?>();
         expect(diaryKind(work), c['kind']);
         expect(diaryEpisodic(work), c['episodic']);
+      });
+    }
+  });
+
+  group('diaryMonths', () {
+    for (final c in _cases['months'] as List) {
+      test(c['name'], () {
+        final entries = _rows(c['entries']);
+        expect(diaryMonths(entries), c['months']);
+        expect(diaryMonth(entries, c['month'] as String), c['days']);
       });
     }
   });

@@ -79,8 +79,11 @@ Future<String?> chooseDiaryDate(BuildContext context, String current) {
               );
               return day == null ? null : diaryDay(day);
             }),
-            option(Icons.date_range_rounded, LocaleKeys.diary_month_only.tr(),
-                () => _pickMonth(sheetContext, current)),
+            option(
+                Icons.date_range_rounded,
+                LocaleKeys.diary_month_only.tr(),
+                () => pickDiaryMonth(
+                    sheetContext, current, LocaleKeys.diary_month_only.tr())),
             option(
                 Icons.event_note_rounded,
                 LocaleKeys.diary_year_only.tr(),
@@ -126,9 +129,10 @@ Future<String?> _pickYear(BuildContext context, String current, String title) {
   );
 }
 
-Future<String?> _pickMonth(BuildContext context, String current) async {
-  final year =
-      await _pickYear(context, current, LocaleKeys.diary_month_only.tr());
+/// Lets any month up to this one be chosen, its year first
+Future<String?> pickDiaryMonth(
+    BuildContext context, String current, String title) async {
+  final year = await _pickYear(context, current, title);
   if (year == null || !context.mounted) return null;
   final now = DateTime.now();
   final locale = Localizations.localeOf(context).toString();
