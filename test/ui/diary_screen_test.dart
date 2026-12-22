@@ -14,13 +14,10 @@ import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_store.dart';
 import 'package:openreads/main.dart' show snackbarKey;
 import 'package:openreads/resources/wikidata_search.dart';
-import 'package:openreads/ui/diary_screen/diary_calendar.dart';
 import 'package:openreads/ui/diary_screen/diary_items.dart';
-import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_screen.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
-import 'package:openreads/ui/diary_screen/diary_wanted.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:openreads/ui/diary_screen/work_screen.dart';
 import 'package:path/path.dart';
@@ -89,7 +86,12 @@ final _list = find.byWidgetPredicate(
 
 void main() {
   setUpAll(setUpUi);
-  setUp(() => Diary.current.value = _diary);
+  setUp(() {
+    Diary.current.value = _diary;
+    DiaryScreen.queue.value = false;
+    DiaryScreen.wall.value = false;
+    SharedPreferences.setMockInitialValues({});
+  });
   tearDown(
       () => Diary.current.value = const DiaryFile(<DiaryRow>[], <DiaryRow>[]));
 
@@ -100,14 +102,14 @@ void main() {
 
   forEachSize('the works fit', (tester, width, scale) async {
     await pumpAt(tester, const DiaryScreen(), width: width, scale: scale);
-    await tester.tap(find.text('作品'));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byTooltip('作品ごとに表示'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('まだ観ていない映画'), 200,
         scrollable: _list);
     expect(find.text('まだ観ていない映画'), findsOneWidget);
-    // back to the timeline for the next test
-    await tester.tap(find.text('記録'));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byTooltip('時系列で表示'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('湯屋の階段'), findsOneWidget);
   });
 
   final queue = DiaryFile([
@@ -116,22 +118,69 @@ void main() {
     {..._diary.works[2], 'wanted': '2026-12-22T01:00:00Z'},
   ], _diary.entries);
 
-  forEachSize('the queue to see fits above the works',
-      (tester, width, scale) async {
+  forEachSize('the queue to see fits', (tester, width, scale) async {
     Diary.current.value = queue;
     await pumpAt(tester, const DiaryScreen(), width: width, scale: scale);
-    await tester.tap(find.text('作品'));
+    await tester.tap(find.text('観たい 2'));
     await tester.pumpAndSettle();
-    expect(find.text('まだ観ていない映画'), findsOneWidget);
-    // told once, not under まだ観ていない again
-    expect(find.text('まだ観ていない'), findsNothing);
-    await tester.tap(find.text('すべて見る'));
-    await tester.pumpAndSettle();
+    expect(DiaryScreen.queue.value, isTrue);
     expect(find.byType(DiaryCoverImage), findsNWidgets(2));
-    Navigator.of(tester.element(find.byType(WantedScreen))).pop();
-    await tester.pumpAndSettle();
+    // the button that has nothing to switch can't be pressed
+    expect(find.byTooltip('作品ごとに表示').hitTestable(), findsNothing);
     await tester.tap(find.text('記録'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('作品ごとに表示'));
+    await tester.pumpAndSettle();
+    // told once, not under まだ観ていない again
+    expect(find.text('まだ観ていない'), findsNothing);
+    expect(find.text('まだ観ていない映画'), findsNothing);
+  });
+
+  testWidgets('what is written of a work to see is with the records',
+      (tester) async {
+    Diary.current.value = DiaryFile(queue.works, [
+      _e(1, _unseen, {'type': 'note', 'text': '予告編がよかった'}),
+    ]);
+    await pumpAt(tester, const DiaryScreen(), width: 412, scale: 1);
+    expect(find.text('予告編がよかった'), findsOneWidget);
+    await tester.tap(find.byTooltip('作品ごとに表示'));
+    await tester.pumpAndSettle();
+    expect(find.text('まだ観ていない映画'), findsOneWidget);
+  });
+
+  testWidgets('works to see and no records lead to the queue', (tester) async {
+    Diary.current.value = DiaryFile([queue.works[2]], const []);
+    await pumpAt(tester, const DiaryScreen(), width: 412, scale: 1);
+    await tester.tap(find.text('観たい作品を見る（1件）'));
+    await tester.pumpAndSettle();
+    expect(find.text('まだ観ていない映画'), findsOneWidget);
+  });
+
+  testWidgets('a title typed filters the records, the wall and the queue',
+      (tester) async {
+    Diary.current.value = queue;
+    await pumpAt(tester, const DiaryScreen(), width: 412, scale: 1);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byTooltip('絞り込む'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '千と');
+    await tester.pumpAndSettle();
+    final items =
+        tester.widgetList<DiaryEntryItem>(find.byType(DiaryEntryItem));
+    expect(items.map((e) => e.item.work!['id']).toSet(), {_spirited});
+    await tester.tap(find.byTooltip('作品ごとに表示'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DiaryCoverImage), findsOneWidget);
+    await tester.tap(find.text('観たい 2'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DiaryCoverImage), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'ない題名');
+    await tester.pumpAndSettle();
+    expect(find.text('条件に合う作品がありません'), findsOneWidget);
+    // closed, it filters nothing
+    await tester.tap(find.byTooltip('絞り込みをやめる'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DiaryCoverImage), findsNWidgets(2));
   });
 
   final going = DiaryFile([
@@ -328,169 +377,6 @@ void main() {
     expect(above(tester, 'Wikidataにつながりません'), before);
   });
 
-  group('the calendar', () {
-    final today = Diary.today();
-
-    Future<void> showCalendar(WidgetTester tester,
-        {double width = 412, double scale = 1}) async {
-      await pumpAt(tester, const DiaryScreen(), width: width, scale: scale);
-      await tester.tap(find.text('カレンダー'));
-      await tester.pumpAndSettle();
-    }
-
-    Future<void> leave(WidgetTester tester) async {
-      tester
-          .state<NavigatorState>(find.byType(Navigator).first)
-          .popUntil((route) => route.isFirst);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('記録'));
-      await tester.pumpAndSettle();
-    }
-
-    forEachSize('fits', (tester, width, scale) async {
-      Diary.current.value = DiaryFile(_diary.works, [
-        _e(1, _spirited, {'date': today}),
-        _e(2, _long, {'date': today}),
-        _e(3, _long, {'date': today.substring(0, 7)}),
-      ]);
-      await showCalendar(tester, width: width, scale: scale);
-      expect(find.text('+1'), findsOneWidget);
-      await leave(tester);
-    });
-
-    testWidgets('a day opens what was felt on it', (tester) async {
-      Diary.current.value = DiaryFile(_diary.works, [
-        _e(1, _spirited, {'date': today, 'text': '湯気の向こう'}),
-        _e(2, _spirited, {'date': '2001-07-20', 'text': '初めて'}),
-      ]);
-      await showCalendar(tester);
-      await tester.tap(find.bySemanticsLabel(RegExp('千と千尋の神隠し')).first);
-      await tester.pumpAndSettle();
-      expect(find.text('湯気の向こう'), findsOneWidget);
-      expect(find.text('初めて'), findsNothing);
-      await leave(tester);
-    });
-
-    testWidgets('a day without entries starts one of that day', (tester) async {
-      Diary.current.value = DiaryFile(_diary.works, [
-        _e(1, _spirited, {'date': '2001-07-20'}),
-      ]);
-      await showCalendar(tester);
-      await tester.tap(find.byTooltip('前の月'));
-      await tester.pumpAndSettle();
-      final now = DateTime.parse(today);
-      final day = DateTime(now.year, now.month - 1, 5);
-      await tester.tap(
-          find.bySemanticsLabel(RegExp('${day.year}年${day.month}月5日、記録なし')));
-      await tester.pumpAndSettle();
-      expect(tester.widget<EntrySheet>(find.byType(EntrySheet)).date,
-          diaryDay(day));
-      expect(
-          find.textContaining('${day.month}月5日',
-              findRichText: true, skipOffstage: false),
-          findsWidgets);
-      Navigator.of(tester.element(find.byType(EntrySheet))).pop();
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('次の月'));
-      await tester.pumpAndSettle();
-      await leave(tester);
-    });
-
-    testWidgets('days can be opened by screen readers', (tester) async {
-      final handle = tester.ensureSemantics();
-      Diary.current.value = DiaryFile(_diary.works, [
-        _e(1, _spirited, {'date': today, 'text': '湯気の向こう'}),
-      ]);
-      await showCalendar(tester);
-      final day =
-          tester.getSemantics(find.bySemanticsLabel(RegExp('千と千尋の神隠し')).first);
-      expect(day.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-      day.owner!.performAction(day.id, SemanticsAction.tap);
-      await tester.pumpAndSettle();
-      expect(find.text('湯気の向こう'), findsOneWidget);
-      handle.dispose();
-      await leave(tester);
-    });
-
-    testWidgets('nothing can be logged on a day ahead', (tester) async {
-      final now = DateTime.parse(today);
-      final ahead = DateTime(now.year, now.month + 1, 5);
-      Diary.current.value = DiaryFile(_diary.works, [
-        _e(1, _spirited, {'date': diaryDay(ahead)}),
-      ]);
-      await showCalendar(tester);
-      await tester.tap(find.byTooltip('次の月'));
-      await tester.pumpAndSettle();
-      final date = '${ahead.year}年${ahead.month}月';
-      await tester.tap(find.bySemanticsLabel(RegExp('${date}6日、記録なし')));
-      await tester.pumpAndSettle();
-      expect(find.byType(EntrySheet), findsNothing);
-      await tester.tap(find.bySemanticsLabel(RegExp('${date}5日、千と')));
-      await tester.pumpAndSettle();
-      expect(find.byType(DiaryEntryItem), findsOneWidget);
-      expect(find.text('この日に観た作品を記録'), findsNothing);
-      await leave(tester);
-      // back to this month for the tests after
-      await tester.tap(find.text('カレンダー'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('前の月'));
-      await tester.pumpAndSettle();
-      await leave(tester);
-    });
-
-    testWidgets('a month long ago is two taps away', (tester) async {
-      Diary.current.value = DiaryFile(_diary.works, [
-        _e(1, _spirited, {'date': '2001-07-20'}),
-      ]);
-      await showCalendar(tester);
-      await tester.tap(find.byTooltip('月を選ぶ'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ListTile, '2001年7月'));
-      await tester.pumpAndSettle();
-      expect(
-          find.bySemanticsLabel(RegExp('2001年7月20日、千と千尋の神隠し')), findsOneWidget);
-      // kept while looking at the works
-      await tester.tap(find.text('作品'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('カレンダー'));
-      await tester.pumpAndSettle();
-      expect(find.text('2001年7月'), findsOneWidget);
-      // a slow drag goes on a month, or back before the first entry
-      Future<void> drag(double by) async {
-        await tester.timedDrag(find.byType(DiaryCalendar), Offset(by, 0),
-            const Duration(seconds: 2));
-        await tester.pumpAndSettle();
-      }
-
-      await drag(150);
-      expect(find.text('2001年6月'), findsOneWidget);
-      await drag(-150);
-      expect(find.text('2001年7月'), findsOneWidget);
-      await tester.tap(find.byTooltip('月を選ぶ'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('今月'));
-      await tester.pumpAndSettle();
-      expect(
-          tester
-              .widget<IconButton>(find.ancestor(
-                  of: find.byIcon(Icons.chevron_right_rounded),
-                  matching: find.byType(IconButton)))
-              .onPressed,
-          isNull);
-      await leave(tester);
-    });
-  });
-
-  forEachSize('the wall of covers', (tester, width, scale) async {
-    await pumpAt(tester, const DiaryScreen(), width: width, scale: scale);
-    await tester.tap(find.text('作品'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SliverGrid), findsWidgets);
-    expect(find.byTooltip('一覧で並べる'), findsOneWidget);
-    await tester.tap(find.text('記録'));
-    await tester.pumpAndSettle();
-  });
-
   forEachSize('asking whether to show posters', (tester, width, scale) async {
     SharedPreferences.setMockInitialValues({});
     DiaryCovers.enabled.value = null;
@@ -516,10 +402,6 @@ void main() {
   });
 
   group('kinds', () {
-    // the list says more of each work than the wall of covers
-    setUp(() => DiaryScreen.showGrid.value = false);
-    tearDown(() => DiaryScreen.showGrid.value = true);
-
     const anime = 'a1b2c3d4-0000-4000-8000-000000000004';
     final mixed = DiaryFile([
       ..._diary.works,
@@ -536,43 +418,41 @@ void main() {
 
     Future<void> showWorks(WidgetTester tester) async {
       await pumpAt(tester, const DiaryScreen(), width: 412, scale: 1.0);
-      await tester.tap(find.text('作品'));
+      await tester.tap(find.byTooltip('作品ごとに表示'));
       await tester.pumpAndSettle();
     }
 
-    // back to the timeline for the tests after
-    Future<void> showTimeline(WidgetTester tester) async {
-      await tester.tap(find.text('記録'));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('one kind is not told, nor filtered by', (tester) async {
+    testWidgets('one kind is not filtered by', (tester) async {
       await showWorks(tester);
+      await tester.tap(find.byTooltip('絞り込む'));
+      await tester.pumpAndSettle();
       expect(find.text('すべて'), findsNothing);
-      expect(find.text('2001 · 宮崎駿'), findsOneWidget);
-      await showTimeline(tester);
     });
 
-    testWidgets('works of kinds are told and filtered by', (tester) async {
+    testWidgets('records of kinds are filtered by', (tester) async {
       Diary.current.value = mixed;
       await showWorks(tester);
+      await tester.tap(find.byTooltip('絞り込む'));
+      await tester.pumpAndSettle();
       expect(find.text('すべて'), findsOneWidget);
       // only the kinds there are
       expect(find.widgetWithText(ChoiceChip, 'ドラマ'), findsNothing);
-      expect(find.text('アニメ · 2023'), findsOneWidget);
-      expect(find.text('映画 · 2001 · 宮崎駿'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(ChoiceChip, 'アニメ'));
       await tester.pumpAndSettle();
       expect(find.text('葬送のフリーレン'), findsOneWidget);
       expect(find.text('千と千尋の神隠し'), findsNothing);
-      // the kind goes without saying
-      expect(find.text('2023'), findsOneWidget);
+
+      // the timeline too, with the counts of what is shown
+      await tester.tap(find.byTooltip('時系列で表示'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DiaryEntryItem), findsNWidgets(2));
+      expect(find.text('2件'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(ChoiceChip, 'すべて'));
       await tester.pumpAndSettle();
-      expect(find.text('千と千尋の神隠し'), findsOneWidget);
-      await showTimeline(tester);
+      expect(find.byType(DiaryEntryItem), findsWidgets);
+      expect(find.text('2件'), findsNothing);
     });
 
     testWidgets('episodes are counted, not seen again', (tester) async {
@@ -580,9 +460,10 @@ void main() {
       await showWorks(tester);
       expect(find.text('2件'), findsOneWidget);
       // a movie seen twice still is
-      expect(find.text('★4.5 · 2回'), findsOneWidget);
+      expect(find.text('★4.5  2回'), findsOneWidget);
 
-      await showTimeline(tester);
+      await tester.tap(find.byTooltip('時系列で表示'));
+      await tester.pumpAndSettle();
       final frieren = find.textContaining('葬送のフリーレン', findRichText: true);
       expect(frieren, findsNWidgets(2));
       // only the movie seen again is said to be
@@ -929,7 +810,8 @@ void main() {
         expect(find.byType(EntrySheet), findsNothing);
         expect(Diary.current.value.entries, isEmpty);
         // shown where it was put
-        expect(find.text('すべて見る'), findsOneWidget);
+        expect(find.text('観たい 1'), findsOneWidget);
+        expect(DiaryScreen.queue.value, isTrue);
         await undo(tester, () => Diary.current.value.works.isEmpty);
         Diary.save(work: _diary.works.last, entry: _e(1, _unseen));
         await settle(tester, () => Diary.current.value.works.isNotEmpty);

@@ -472,11 +472,17 @@ class _HomeScreenState extends State<HomeScreen> {
     List<int> multiSelectList,
   ) {
     if (currentPageIndex == _diaryPage) {
-      return FloatingActionButton.extended(
-        heroTag: 'diary_record',
-        onPressed: () => showEntrySheet(context),
-        icon: const Icon(Icons.edit_rounded),
-        label: Text(LocaleKeys.diary_record.tr()),
+      return ValueListenableBuilder<bool>(
+        valueListenable: DiaryScreen.queue,
+        builder: (context, queue, _) => FloatingActionButton.extended(
+          heroTag: 'diary_record',
+          onPressed: () =>
+              queue ? showWantSheet(context) : showEntrySheet(context),
+          icon: Icon(queue ? Icons.bookmark_add_outlined : Icons.edit_rounded),
+          label: Text(queue
+              ? LocaleKeys.diary_want_add.tr()
+              : LocaleKeys.diary_record.tr()),
+        ),
       );
     }
     return currentPageIndex == _statisticsPage ||

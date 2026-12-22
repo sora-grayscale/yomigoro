@@ -542,14 +542,11 @@ abstract class LocaleKeys {
   static const on_shelf = 'on_shelf';
   static const restored_books = 'restored_books';
   static const restored_books_skipped = 'restored_books_skipped';
-  static const reading_calendar = 'reading_calendar';
   static const previous_month = 'previous_month';
   static const next_month = 'next_month';
   static const month_reading = 'month_reading';
   static const reading_streak = 'reading_streak';
   static const longest_streak = 'longest_streak';
-  static const reading_calendar_empty = 'reading_calendar_empty';
-  static const read_on_day = 'read_on_day';
   static const pages_short = 'pages_short';
   static const page_unit = 'page_unit';
   static const page_at = 'page_at';
@@ -610,7 +607,6 @@ abstract class LocaleKeys {
   static const restore_diary_summary = 'restore_diary_summary';
   static const diary = 'diary';
   static const diary_entries = 'diary_entries';
-  static const diary_works = 'diary_works';
   static const diary_record = 'diary_record';
   static const diary_empty = 'diary_empty';
   static const diary_record_first = 'diary_record_first';
@@ -713,9 +709,6 @@ abstract class LocaleKeys {
   static const diary_tmdb_key_wrong = 'diary_tmdb_key_wrong';
   static const diary_tmdb_key_unchecked = 'diary_tmdb_key_unchecked';
   static const diary_tmdb_key_failed = 'diary_tmdb_key_failed';
-  static const diary_view_grid = 'diary_view_grid';
-  static const diary_view_list = 'diary_view_list';
-  static const diary_calendar = 'diary_calendar';
   static const diary_calendar_month = 'diary_calendar_month';
   static const diary_calendar_undated = 'diary_calendar_undated';
   static const diary_calendar_record = 'diary_calendar_record';
@@ -727,7 +720,6 @@ abstract class LocaleKeys {
   static const diary_want_instead = 'diary_want_instead';
   static const diary_want_remove = 'diary_want_remove';
   static const diary_want_first = 'diary_want_first';
-  static const diary_want_all = 'diary_want_all';
   static const diary_want_named = 'diary_want_named';
   static const diary_want_added = 'diary_want_added';
   static const diary_want_already = 'diary_want_already';
@@ -747,6 +739,16 @@ abstract class LocaleKeys {
   static const diary_first_part = 'diary_first_part';
   static const diary_last_part = 'diary_last_part';
   static const diary_open_work = 'diary_open_work';
+  static const diary_view_works = 'diary_view_works';
+  static const diary_view_timeline = 'diary_view_timeline';
+  static const diary_filter = 'diary_filter';
+  static const diary_filter_close = 'diary_filter_close';
+  static const diary_filter_none = 'diary_filter_none';
+  static const calendar_read = 'calendar_read';
+  static const calendar_seen = 'calendar_seen';
+  static const calendar_reading = 'calendar_reading';
+  static const calendar_empty = 'calendar_empty';
+  static const calendar_deleted_book = 'calendar_deleted_book';
   static const diary_wikidata_none = 'diary_wikidata_none';
   static const diary_wikidata_none_kana = 'diary_wikidata_none_kana';
   static const diary_wikidata_no_more = 'diary_wikidata_no_more';

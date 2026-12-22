@@ -6,43 +6,42 @@ import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
-import 'package:openreads/ui/diary_screen/diary_calendar.dart';
 import 'package:openreads/ui/diary_screen/diary_going.dart';
 import 'package:openreads/ui/diary_screen/diary_items.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
-import 'package:openreads/ui/diary_screen/diary_wanted.dart';
 import 'package:openreads/ui/diary_screen/diary_works.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:openreads/ui/diary_screen/work_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum _View { entries, calendar, works }
-
-/// The 鑑賞 tab: entries newest first, a calendar of them, or the works
+/// The 鑑賞 tab: what was seen, by date or by work, and the queue to see
+/// (観たい). The calendar of it is with the books, in the statistics.
 class DiaryScreen extends StatefulWidget {
   const DiaryScreen({super.key});
 
-  // kept while the tab is closed and opened again
-  static _View _view = _View.entries;
+  /// Whether the queue is shown, not the records; kept while the tab is
+  /// closed and opened again. The button of the home screen goes by it.
+  static final queue = ValueNotifier<bool>(false);
 
-  /// Whether works are a wall of covers or a list, kept in the settings
-  static final showGrid = ValueNotifier<bool>(true);
-  static const _gridKey = 'diary_works_grid';
+  /// Whether the records are a wall of the works, not a timeline, kept in
+  /// the settings
+  static final wall = ValueNotifier<bool>(false);
+  static const _wallKey = 'diary_records_wall';
 
-  static Future<void> _loadGrid() async {
+  static Future<void> _loadWall() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      showGrid.value = prefs.getBool(_gridKey) ?? showGrid.value;
+      wall.value = prefs.getBool(_wallKey) ?? wall.value;
     } catch (_) {
-      // the wall
+      // the timeline
     }
   }
 
-  static Future<void> _setGrid(bool grid) async {
-    showGrid.value = grid;
+  static Future<void> _setWall(bool on) async {
+    wall.value = on;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_gridKey, grid);
+      await prefs.setBool(_wallKey, on);
     } catch (_) {
       // so till the app closes
     }
@@ -54,15 +53,17 @@ class DiaryScreen extends StatefulWidget {
 
 class _DiaryScreenState extends State<DiaryScreen> {
   final _filter = TextEditingController();
-  // the kind the works are of, null for all; not kept
+  bool _filtering = false;
+  // the kind shown, null for all; not kept
   String? _kind;
 
   @override
   void initState() {
     super.initState();
     DiaryCovers.load();
-    DiaryScreen._loadGrid();
-    DiaryScreen.showGrid.addListener(_rebuild);
+    DiaryScreen._loadWall();
+    DiaryScreen.wall.addListener(_rebuild);
+    DiaryScreen.queue.addListener(_rebuild);
   }
 
   void _rebuild() {
@@ -71,10 +72,20 @@ class _DiaryScreenState extends State<DiaryScreen> {
 
   @override
   void dispose() {
-    DiaryScreen.showGrid.removeListener(_rebuild);
+    DiaryScreen.wall.removeListener(_rebuild);
+    DiaryScreen.queue.removeListener(_rebuild);
     _filter.dispose();
     super.dispose();
   }
+
+  // what is hidden doesn't filter
+  void _toggleFilter() => setState(() {
+        _filtering = !_filtering;
+        if (!_filtering) {
+          _filter.clear();
+          _kind = null;
+        }
+      });
 
   void _openWork(Object? id) {
     if (id is! String) return;
@@ -92,51 +103,156 @@ class _DiaryScreenState extends State<DiaryScreen> {
       body: SafeArea(
         child: ValueListenableBuilder<DiaryFile>(
           valueListenable: Diary.current,
-          builder: (context, diary, _) {
-            if (diary.works.isEmpty) return _buildEmpty();
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: SegmentedButton<_View>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(
-                        value: _View.entries,
-                        label: _segment(LocaleKeys.diary_entries.tr()),
-                      ),
-                      ButtonSegment(
-                        value: _View.calendar,
-                        label: _segment(LocaleKeys.diary_calendar.tr()),
-                      ),
-                      ButtonSegment(
-                        value: _View.works,
-                        label: _segment(LocaleKeys.diary_works.tr()),
-                      ),
-                    ],
-                    selected: {DiaryScreen._view},
-                    onSelectionChanged: (selected) => setState(
-                      () => DiaryScreen._view = selected.first,
-                    ),
-                  ),
-                ),
-                const DiaryCoverQuestion(),
-                Expanded(
-                  child: DiaryScreen._view == _View.works
-                      ? _buildWorks(diary)
-                      : DiaryScreen._view == _View.calendar
-                          ? DiaryCalendar(diary: diary, onOpenWork: _openWork)
-                          : _buildTimeline(diary),
-                ),
-              ],
-            );
-          },
+          builder: (context, diary, _) => _build(diary),
         ),
       ),
     );
   }
 
-  // on one line, the three of one size, where large text has no room
+  Widget _build(DiaryFile diary) {
+    final queue = DiaryScreen.queue.value;
+    final wall = DiaryScreen.wall.value;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final wanted = diaryWanted(diary.works, diary.entries);
+    // kinds are told only when there are works of more than one
+    final kinds = diaryKindsOf(diary.works);
+    // a kind no longer there isn't chosen again when it comes back; set
+    // while building on purpose, as nothing else shows it
+    if (kinds.length < 2 || !kinds.contains(_kind)) _kind = null;
+    final typed = diaryFold(_filter.text);
+    final filtered = typed.isNotEmpty || _kind != null;
+    final shown = !filtered
+        ? diary.works
+        : [
+            for (final work in diary.works)
+              if ((_kind == null || diaryKind(work) == _kind) &&
+                  (typed.isEmpty ||
+                      ['title', 'title_reading', 'original_title']
+                          .any((key) => diaryFold(work[key]).contains(typed))))
+                work,
+          ];
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      label: _segment(LocaleKeys.diary_entries.tr()),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      label: _segment([
+                        LocaleKeys.diary_want.tr(),
+                        if (wanted.isNotEmpty) '${wanted.length}',
+                      ].join(' ')),
+                    ),
+                  ],
+                  selected: {queue},
+                  onSelectionChanged: (selected) =>
+                      DiaryScreen.queue.value = selected.first,
+                ),
+              ),
+              if (diary.works.isNotEmpty) ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: _filtering
+                      ? LocaleKeys.diary_filter_close.tr()
+                      : LocaleKeys.diary_filter.tr(),
+                  icon: Icon(_filtering
+                      ? Icons.search_off_rounded
+                      : Icons.search_rounded),
+                  onPressed: _toggleFilter,
+                ),
+                // the queue is a wall only, the buttons stay where they are
+                Visibility(
+                  visible: !queue,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: IconButton(
+                    tooltip: wall
+                        ? LocaleKeys.diary_view_timeline.tr()
+                        : LocaleKeys.diary_view_works.tr(),
+                    icon: Icon(wall
+                        ? Icons.view_agenda_outlined
+                        : Icons.grid_view_rounded),
+                    onPressed: () => DiaryScreen._setWall(!wall),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (_filtering && diary.works.isNotEmpty) _buildFilter(kinds),
+        const DiaryCoverQuestion(),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: still ? Duration.zero : const Duration(milliseconds: 200),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: const Threshold(1),
+            layoutBuilder: (child, _) => child ?? const SizedBox.shrink(),
+            child: KeyedSubtree(
+              key: ValueKey(queue
+                  ? 'queue'
+                  : wall
+                      ? 'wall'
+                      : 'timeline'),
+              child: filtered && shown.isEmpty
+                  ? _buildMessage(LocaleKeys.diary_filter_none.tr())
+                  : queue
+                      ? _buildQueue(shown, wanted, filtered)
+                      : wall
+                          ? _buildWall(diary, shown, wanted.toSet(), filtered)
+                          : _buildTimeline(diary, shown, filtered),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilter(List<String> kinds) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: TextField(
+              controller: _filter,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search_rounded),
+                hintText: LocaleKeys.diary_filter_works.tr(),
+                filled: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(28),
+                  borderSide: BorderSide.none,
+                ),
+                isDense: true,
+              ),
+            ),
+          ),
+          if (kinds.length > 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: DiaryKindChips(
+                all: true,
+                kinds: kinds,
+                chosen: _kind,
+                onChosen: (kind) => setState(() => _kind = kind),
+              ),
+            ),
+        ],
+      );
+
+  // on one line, the two of one size, where large text has no room
   Widget _segment(String label) => FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
@@ -148,64 +264,94 @@ class _DiaryScreenState extends State<DiaryScreen> {
         ),
       );
 
+  Widget _buildMessage(String text, {IconData? icon, List<Widget>? actions}) =>
+      Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon,
+                    size: 48, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(height: 16),
+              ],
+              Text(
+                text,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+              if (actions != null) ...[const SizedBox(height: 16), ...actions],
+            ],
+          ),
+        ),
+      );
+
+  // no records: nothing at all, or only works to see
   Widget _buildEmpty() {
     final diary = Diary.current.value;
     final wanted = diaryWanted(diary.works, diary.entries).length;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.movie_outlined,
-                size: 48, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 16),
-            Text(
-              LocaleKeys.diary_empty.tr(),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 16),
-            FilledButton.tonal(
-              onPressed: () => showEntrySheet(context),
-              child: Text(LocaleKeys.diary_record_first.tr()),
-            ),
-            const SizedBox(height: 4),
-            // what was put there is under 作品, so it is shown
-            if (wanted == 0)
-              TextButton.icon(
-                onPressed: () async {
-                  await showWantSheet(context);
-                  if (mounted && Diary.current.value.works.isNotEmpty) {
-                    setState(() => DiaryScreen._view = _View.works);
-                  }
-                },
-                icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                label: Text(LocaleKeys.diary_want_first.tr()),
-              )
-            else
-              TextButton.icon(
-                onPressed: () =>
-                    setState(() => DiaryScreen._view = _View.works),
-                icon: const Icon(Icons.bookmark_rounded, size: 18),
-                label: Text(LocaleKeys.diary_want_see.tr(args: ['$wanted'])),
-              ),
-          ],
+    return _buildMessage(
+      LocaleKeys.diary_empty.tr(),
+      icon: Icons.movie_outlined,
+      actions: [
+        FilledButton.tonal(
+          onPressed: () => showEntrySheet(context),
+          child: Text(LocaleKeys.diary_record_first.tr()),
         ),
-      ),
+        const SizedBox(height: 4),
+        if (wanted == 0)
+          TextButton.icon(
+            onPressed: () async {
+              await showWantSheet(context);
+              final diary = Diary.current.value;
+              // what was put there is shown
+              if (mounted &&
+                  diaryWanted(diary.works, diary.entries).isNotEmpty) {
+                DiaryScreen.queue.value = true;
+              }
+            },
+            icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+            label: Text(LocaleKeys.diary_want_first.tr()),
+          )
+        else
+          TextButton.icon(
+            onPressed: () => DiaryScreen.queue.value = true,
+            icon: const Icon(Icons.bookmark_rounded, size: 18),
+            label: Text(LocaleKeys.diary_want_see.tr(args: ['$wanted'])),
+          ),
+      ],
     );
   }
 
-  Widget _buildTimeline(DiaryFile diary) {
-    final items = diaryItems(context, diary);
-    // works whose entries were all deleted are under 作品
-    if (items.isEmpty) return _buildEmpty();
+  Widget _buildTimeline(DiaryFile diary, List<DiaryRow> shown, bool filtered) {
+    final ids = {for (final work in shown) work['id']};
+    final items = diaryItems(
+      context,
+      // the counts of the months are of what is shown
+      filtered
+          ? DiaryFile(shown, [
+              for (final entry in diary.entries)
+                if (ids.contains(entry['work_id'])) entry,
+            ])
+          : diary,
+    );
+    if (items.isEmpty) {
+      return filtered
+          ? _buildMessage(LocaleKeys.diary_filter_none.tr())
+          // works whose entries were all deleted are on the wall
+          : _buildEmpty();
+    }
     return ListView.builder(
+      key: const PageStorageKey('diary timeline'),
       padding: const EdgeInsets.only(bottom: 96),
       itemCount: items.length + 1,
       itemBuilder: (context, index) {
         if (index == 0) {
-          return DiaryGoingRow(diary: diary, onOpen: _openWork);
+          // nothing to go on with while looking for something
+          return filtered
+              ? const SizedBox.shrink()
+              : DiaryGoingRow(diary: diary, onOpen: _openWork);
         }
         final item = items[index - 1];
         if (item.heading != null) {
@@ -220,126 +366,94 @@ class _DiaryScreenState extends State<DiaryScreen> {
     );
   }
 
-  Widget _buildWorks(DiaryFile diary) {
-    final typed = diaryFold(_filter.text);
-    // kinds are told only when there are works of more than one
-    final kinds = diaryKindsOf(diary.works);
-    // a kind no longer there isn't chosen again when it comes back; set
-    // while building on purpose, as nothing else shows it
-    if (kinds.length < 2 || !kinds.contains(_kind)) _kind = null;
-    final kind = _kind;
-    final byId = {for (final work in diary.works) work['id']: work};
+  Widget _tile(DiaryRow work, List<DiaryRow> entries) => DiaryWorkTile(
+        key: ValueKey(work['id']),
+        work: work,
+        summary: DiarySummary.of(entries),
+        onTap: () => _openWork(work['id']),
+      );
+
+  static Map<Object?, List<DiaryRow>> _entriesOf(DiaryFile diary) {
     final entriesOf = <Object?, List<DiaryRow>>{};
     for (final entry in diary.entries) {
       entriesOf.putIfAbsent(entry['work_id'], () => []).add(entry);
     }
-    final grid = DiaryScreen.showGrid.value;
-    final wantedIds = diaryWanted(diary.works, diary.entries);
-    final shown = <Object?>{};
+    return entriesOf;
+  }
+
+  Widget _buildWall(DiaryFile diary, List<DiaryRow> shown, Set<String> wanted,
+      bool filtered) {
+    final byId = {for (final work in shown) work['id']: work};
+    final entriesOf = _entriesOf(diary);
     final seen = <Widget>[], unseen = <Widget>[];
     for (final id in diaryWorkOrder(diary.works, diary.entries)) {
-      final work = byId[id]!;
-      if (kind != null && diaryKind(work) != kind) continue;
-      if (typed.isNotEmpty &&
-          !['title', 'title_reading', 'original_title']
-              .any((key) => diaryFold(work[key]).contains(typed))) {
-        continue;
+      final work = byId[id];
+      if (work == null) continue;
+      final entries = entriesOf[id] ?? const <DiaryRow>[];
+      if (!DiarySummary.of(entries).unseen) {
+        seen.add(_tile(work, entries));
+        // one in the queue is there, unless something was written about it
+      } else if (!wanted.contains(id) || entries.isNotEmpty) {
+        unseen.add(_tile(work, entries));
       }
-      shown.add(id);
-      final summary = DiarySummary.of(entriesOf[id] ?? const []);
-      // above, in the queue; one seen before is among the seen too
-      if (summary.unseen && wantedIds.contains(id)) continue;
-      (summary.unseen ? unseen : seen).add(grid
-          ? DiaryWorkTile(
-              key: ValueKey(id),
-              work: work,
-              summary: summary,
-              onTap: () => _openWork(id),
-            )
-          : DiaryWorkRow(
-              key: ValueKey(id),
-              work: work,
-              summary: summary,
-              // which kind it is goes without saying when only that is shown
-              showKind: kinds.length > 1 && kind == null,
-              onTap: () => _openWork(id),
-            ));
     }
+    if (seen.isEmpty && unseen.isEmpty) {
+      return filtered
+          ? _buildMessage(LocaleKeys.diary_filter_none.tr())
+          : _buildEmpty();
+    }
+    return LayoutBuilder(
+      builder: (context, box) => CustomScrollView(
+        key: const PageStorageKey('diary wall'),
+        slivers: [
+          if (!filtered)
+            SliverToBoxAdapter(
+                child: DiaryGoingRow(diary: diary, onOpen: _openWork)),
+          const SliverToBoxAdapter(child: SizedBox(height: 12)),
+          diaryWorksSliver(context, seen, box.maxWidth),
+          if (unseen.isNotEmpty) ...[
+            SliverToBoxAdapter(
+                child: DiaryHeading(LocaleKeys.diary_unseen.tr())),
+            diaryWorksSliver(context, unseen, box.maxWidth),
+          ],
+          const SliverToBoxAdapter(child: SizedBox(height: 96)),
+        ],
+      ),
+    );
+  }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _filter,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    hintText: LocaleKeys.diary_filter_works.tr(),
-                    filled: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(28),
-                      borderSide: BorderSide.none,
-                    ),
-                    isDense: true,
-                  ),
+  /// All of the queue, the last put there first
+  Widget _buildQueue(List<DiaryRow> shown, List<String> wanted, bool filtered) {
+    final byId = {for (final work in shown) work['id']: work};
+    final entriesOf = _entriesOf(Diary.current.value);
+    final tiles = [
+      for (final id in wanted)
+        if (byId[id] != null)
+          _tile(byId[id]!, entriesOf[id] ?? const <DiaryRow>[]),
+    ];
+    if (tiles.isEmpty) {
+      return filtered
+          ? _buildMessage(LocaleKeys.diary_filter_none.tr())
+          : _buildMessage(
+              LocaleKeys.diary_want_empty.tr(),
+              icon: Icons.bookmark_add_outlined,
+              actions: [
+                FilledButton.tonal(
+                  onPressed: () => showWantSheet(context),
+                  child: Text(LocaleKeys.diary_want_first.tr()),
                 ),
-              ),
-              const SizedBox(width: 4),
-              IconButton(
-                tooltip: grid
-                    ? LocaleKeys.diary_view_list.tr()
-                    : LocaleKeys.diary_view_grid.tr(),
-                icon: Icon(grid
-                    ? Icons.view_agenda_outlined
-                    : Icons.grid_view_rounded),
-                onPressed: () => DiaryScreen._setGrid(!grid),
-              ),
-            ],
-          ),
-        ),
-        if (kinds.length > 1)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: DiaryKindChips(
-              all: true,
-              kinds: kinds,
-              chosen: kind,
-              onChosen: (kind) => setState(() => _kind = kind),
-            ),
-          ),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) => CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: DiaryWantedRow(
-                    works: [
-                      for (final id in wantedIds)
-                        if (shown.contains(id)) byId[id]!,
-                    ],
-                    // nothing to add while looking for something
-                    filtered: typed.isNotEmpty || kind != null,
-                    onOpen: _openWork,
-                  ),
-                ),
-                const SliverToBoxAdapter(child: SizedBox(height: 12)),
-                diaryWorksSliver(context, seen, grid, box.maxWidth),
-                if (unseen.isNotEmpty) ...[
-                  SliverToBoxAdapter(
-                      child: DiaryHeading(LocaleKeys.diary_unseen.tr())),
-                  diaryWorksSliver(context, unseen, grid, box.maxWidth),
-                ],
-                const SliverToBoxAdapter(child: SizedBox(height: 96)),
               ],
-            ),
-          ),
-        ),
-      ],
+            );
+    }
+    return LayoutBuilder(
+      builder: (context, box) => CustomScrollView(
+        key: const PageStorageKey('diary queue'),
+        slivers: [
+          const SliverToBoxAdapter(child: SizedBox(height: 12)),
+          diaryWorksSliver(context, tiles, box.maxWidth),
+          const SliverToBoxAdapter(child: SizedBox(height: 96)),
+        ],
+      ),
     );
   }
 }

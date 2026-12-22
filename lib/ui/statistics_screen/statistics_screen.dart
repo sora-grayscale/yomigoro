@@ -11,6 +11,7 @@ import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 
 import 'package:openreads/ui/diary_screen/diary_style.dart';
+import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
 import 'package:openreads/ui/statistics_screen/widgets/statistics.dart';
 
 class StatisticsScreen extends StatefulWidget {
@@ -61,17 +62,24 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                             if (state is StatsLoaded) {
                               return Statistics(
                                 state: state,
+                                books: snapshot.data!,
                                 setChallenge: _setChallenge,
                               );
                             } else if (state is StatsError) {
-                              return Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(50),
-                                  child: Text(
-                                    state.msg,
-                                    textAlign: TextAlign.center,
-                                    style: DiaryText(context).feeling,
-                                  ),
+                              // no book finished, but others read or
+                              // works seen
+                              return SingleChildScrollView(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    CoversCalendar(books: snapshot.data!),
+                                    const SizedBox(height: 28),
+                                    Text(state.msg,
+                                        style: DiaryText(context).meta),
+                                  ],
                                 ),
                               );
                             } else {

@@ -1,3 +1,4 @@
+import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_log_entry.dart';
 
 /// A day books were read on
@@ -75,4 +76,19 @@ MonthReading monthReading(Map<DateTime, ReadingDay> days, int year, int month) {
     pages += day.pages;
   }
   return MonthReading(count, pages);
+}
+
+/// The books finished on each day (2026-12-21), once a day each: from the
+/// readings, as books from before the log or imported ones aren't in it
+Map<String, List<Book>> booksFinishedByDay(Iterable<Book> books) {
+  final days = <String, List<Book>>{};
+  for (final book in books) {
+    for (final reading in book.readings) {
+      final date = reading.finishDate;
+      if (date == null) continue;
+      final day = days.putIfAbsent(ReadingLogEntry.dayKey(date), () => []);
+      if (!day.contains(book)) day.add(book);
+    }
+  }
+  return days;
 }
