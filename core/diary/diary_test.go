@@ -67,6 +67,17 @@ type cases struct {
 		Entries []Row    `json:"entries"`
 		Expect  []string `json:"expect"`
 	} `json:"wanted"`
+	NextPart []struct {
+		Part   string
+		Expect string
+	} `json:"next_part"`
+	Continuing []struct {
+		Name    string
+		Today   string
+		Works   []Row
+		Entries []Row
+		Expect  []Going
+	} `json:"continuing"`
 	Months []struct {
 		Name    string              `json:"name"`
 		Entries []Row               `json:"entries"`
@@ -313,6 +324,30 @@ func TestMonths(t *testing.T) {
 		}
 		if got := Month(c.Entries, c.Month); !reflect.DeepEqual(got, c.Days) {
 			t.Errorf("%s: got %v, want %v", c.Name, got, c.Days)
+		}
+	}
+}
+
+func TestNextPart(t *testing.T) {
+	for _, c := range load(t).NextPart {
+		if got := NextPart(c.Part); got != c.Expect {
+			t.Errorf("%q: got %q, want %q", c.Part, got, c.Expect)
+		}
+	}
+}
+
+func TestContinuing(t *testing.T) {
+	for _, c := range load(t).Continuing {
+		got := Continuing(c.Works, reversed(c.Entries), c.Today)
+		if !reflect.DeepEqual(got, c.Expect) {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
+		}
+		for _, w := range c.Works {
+			for _, g := range got {
+				if g.ID == text(w, "id") && Next(w, c.Entries, c.Today) != g.Part {
+					t.Errorf("%s: Next differs", c.Name)
+				}
+			}
 		}
 	}
 }

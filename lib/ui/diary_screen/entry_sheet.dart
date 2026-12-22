@@ -7,6 +7,7 @@ import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_lookup.dart';
+import 'package:openreads/logic/diary/diary_next.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/main.dart';
@@ -118,14 +119,42 @@ void _saidWanted(DiaryRow work, Future<void> Function() undo) =>
         LocaleKeys.diary_want_added.tr(args: [work['title'] as String]),
         undo: undo);
 
-/// Shows [message] in the app's snack bar, with [undo] if given
-void showDiarySnackBar(String message, {Future<void> Function()? undo}) {
+/// Shows [message] in the app's snack bar, with [undo] if given, and [more]
+/// to press before it
+void showDiarySnackBar(
+  String message, {
+  Future<void> Function()? undo,
+  String? more,
+  VoidCallback? onMore,
+}) {
   snackbarKey.currentState
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       persist: false,
       duration: const Duration(seconds: 6),
-      content: Text(message),
+      content: more == null
+          ? Text(message)
+          : Builder(
+              builder: (context) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(message),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor:
+                          Theme.of(context).colorScheme.inversePrimary,
+                      padding: EdgeInsets.zero,
+                    ),
+                    onPressed: () {
+                      snackbarKey.currentState?.hideCurrentSnackBar();
+                      onMore?.call();
+                    },
+                    child: Text(more),
+                  ),
+                ],
+              ),
+            ),
       action: undo == null
           ? null
           : SnackBarAction(
@@ -789,6 +818,7 @@ class _EntrySheetState extends State<EntrySheet> {
                           ),
                           const SizedBox(height: 8),
                           _buildRating(),
+                          if (_episodes) ..._buildPart(),
                           ExpansionTile(
                             tilePadding: EdgeInsets.zero,
                             title: Text(LocaleKeys.diary_details.tr()),
@@ -812,7 +842,8 @@ class _EntrySheetState extends State<EntrySheet> {
                               _field(_place, LocaleKeys.diary_place.tr()),
                               _field(
                                   _withWhom, LocaleKeys.diary_with_whom.tr()),
-                              _field(_part, LocaleKeys.diary_part.tr()),
+                              if (!_episodes)
+                                _field(_part, LocaleKeys.diary_part.tr()),
                             ],
                           ),
                         ],
@@ -996,6 +1027,64 @@ class _EntrySheetState extends State<EntrySheet> {
     return '$text (${DateFormat.E(locale).format(DateTime.parse(date))})';
   }
 
+  /// Whether what is logged is an episode, whose number is then asked for
+  /// before the details
+  bool get _episodes {
+    if (_isNote) return false;
+    final work = _work ?? _found?.work;
+    return work != null
+        ? diaryEpisodic(work)
+        : _kind == diaryDrama || _kind == diaryAnime;
+  }
+
+  /// The part with what it may be: the next one, or the first of a series
+  /// nothing is logged of, and the last
+  List<Widget> _buildPart() {
+    final typed = _part.text.trim();
+    final work = _work;
+    var next = '';
+    if (widget.entry == null) {
+      final entries = work == null
+          ? const <DiaryRow>[]
+          : Diary.entriesOf(work['id'] as String);
+      final diary = Diary.current.value;
+      if (entries.any((entry) => entry['type'] == diaryViewing)) {
+        next = diaryNext(work!, entries, Diary.today());
+      } else if (work != null ||
+          // it may turn out to be of a work there is, far on
+          diarySame(diary.works, diary.entries, _title.text).isEmpty) {
+        next = LocaleKeys.diary_first_part.tr();
+      }
+    }
+    final last = LocaleKeys.diary_last_part.tr();
+    Widget chip(String label, String part) => ActionChip(
+          label: Text(label),
+          visualDensity: VisualDensity.compact,
+          onPressed: () => _part.value = TextEditingValue(
+            text: part,
+            selection: TextSelection.collapsed(offset: part.length),
+          ),
+        );
+    return [
+      const SizedBox(height: 12),
+      TextField(
+        controller: _part,
+        decoration: diaryField(context, label: LocaleKeys.diary_part.tr()),
+      ),
+      const SizedBox(height: 4),
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          if (next.isNotEmpty && typed != next) chip(next, next),
+          // the number is kept, and nothing is offered after it
+          if (!typed.contains(last))
+            chip(last, typed.isEmpty ? last : '$typed（$last）'),
+        ],
+      ),
+    ];
+  }
+
   String get _detailsLine => [
         if (_work == null && _found == null) ...[
           _year.text,
@@ -1005,7 +1094,7 @@ class _EntrySheetState extends State<EntrySheet> {
         ],
         _place.text,
         _withWhom.text,
-        _part.text,
+        if (!_episodes) _part.text,
       ].map((text) => text.trim()).where((text) => text.isNotEmpty).join(' · ');
 
   /// The work picked, the feeling next
