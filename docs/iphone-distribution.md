@@ -7,7 +7,7 @@
 | [App Store](https://developer.apple.com/jp/programs/whats-included/) | iPhoneだけでインストール・更新できる | 無料アプリでも通常は年99米ドル相当。審査とライセンスの確認が必要 |
 | [TestFlight](https://developer.apple.com/jp/help/app-store-connect/test-a-beta-version/testflight-overview/) | iPhoneで招待リンクから参加できる | Apple Developer Programの登録と継続的なビルド更新が必要。各ビルドの有効期間は90日 |
 | [日本の代替マーケットプレイス](https://developer.apple.com/jp/support/app-distribution-in-japan/) | 対応するマーケットプレイスを導入する | Apple Developer Programと公証が前提。未署名のIPAを直接配布する方法とは異なる |
-| [SideStore](https://docs.sidestore.io/docs/installation/prerequisites) | 初回にPCが必要 | [既存の検討案](https://github.com/sora-grayscale/yomigoro/issues/31)。GitHub Actionsの「Build iOS」を手動実行した場合だけ未署名のIPAを作成する |
+| [SideStore](https://docs.sidestore.io/docs/installation/prerequisites) | 初回にPCが必要 | [既存の検討案](https://github.com/sora-grayscale/yomigoro/issues/31)。2026年12月22日から、リリースの公開時にGitHub Actionsの「Build iOS」が未署名のIPAと、SideStore・AltStoreのソース `sidestore.json` を作ってリリースに添付する。ソースを一度登録すれば、以後の更新はiPhoneだけで行える（[README](../README.md#iphone)） |
 | [SafariのWebアプリ](https://support.apple.com/ja-jp/guide/iphone/iphea86e5236/ios) | URLを開き、共有メニューからホーム画面に追加できる | Appleの年間登録料は不要。別途Web対応とHTTPSでの公開が必要。運用費はホスティングや検索中継の有無による |
 
 Appleの[登録料免除](https://developer.apple.com/jp/help/account/membership/fee-waivers/)には組織の条件がある。個人の無料OSSという理由だけでは対象にならない。
@@ -16,6 +16,7 @@ Appleの[登録料免除](https://developer.apple.com/jp/help/account/membership
 
 - ネイティブ版は[GPL v2](../LICENSE)を適用している。App Storeの利用条件と再配布の権利が衝突した[過去の事例](https://lwn.net/Articles/391423/)がある。現行の契約条件と、このフォークに対して権利者が許諾している範囲を、参加費の支払い前に確認する。
 - [Web版の試作](../shelfweb/README.md)では、Goで現行のバックアップを開き、端末内で検索できる。既存のモバイル版はFlutterとSQLiteを維持する。Webで本を追加してページを記録できる。Chromiumで書き出したサンプルをモバイル版の復元処理に通すテストは `test/ui/web_backup_test.dart` にある。
+- ネイティブ版はiPhoneでも「ファイル」アプリや共有メニューから `.orcard` を開いて友達のカードを取り込める（`ios/Runner/SceneDelegate.swift`）。Amazonアプリなどから本のページを共有して追加する機能は共有拡張（Share Extension）が要るため、iPhoneにはない。
 - iPhone実機ではSafariとホーム画面からの起動を分けて検証する。オフラインで再起動した後のデータ保持、検索先がブラウザからの通信を許可するか、書き出した本棚を別の環境で復元できるかを確認する。検索語を外部の中継サーバーに送る設計は別途検討する。
 
 ## アカウントなしで始める案
