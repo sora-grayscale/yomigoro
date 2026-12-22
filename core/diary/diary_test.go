@@ -115,24 +115,40 @@ type cases struct {
 			Episodic bool   `json:"episodic"`
 		} `json:"works"`
 	} `json:"kinds"`
-	OwnCovers []struct {
-		Name  string
-		Work  Row
-		Cover string
-	} `json:"own_covers"`
 	Files []struct {
 		Name  string `json:"name"`
 		Text  string `json:"text"`
 		Error string `json:"error"`
 	} `json:"files"`
-}
-
-func TestOwnCover(t *testing.T) {
-	for _, c := range load(t).OwnCovers {
-		if got := OwnCover(c.Work); got != c.Cover {
-			t.Errorf("%s: got %q, want %q", c.Name, got, c.Cover)
-		}
-	}
+	Imports []struct {
+		Name    string   `json:"name"`
+		Works   []Row    `json:"works"`
+		Entries []Row    `json:"entries"`
+		Text    string   `json:"text"`
+		IDs     []string `json:"ids"`
+		Now     string   `json:"now"`
+		Error   string   `json:"error"`
+		ErrorID any      `json:"error_id"`
+		Expect  *struct {
+			Works   []Row             `json:"works"`
+			Entries []Row             `json:"entries"`
+			Covers  map[string]string `json:"covers"`
+			Added   int               `json:"added"`
+			Known   int               `json:"known"`
+		} `json:"expect"`
+	} `json:"imports"`
+	ImportCovers []struct {
+		Name   string `json:"name"`
+		Head   []byte `json:"head"`
+		Length int    `json:"length"`
+		Expect bool   `json:"expect"`
+	} `json:"import_covers"`
+	ImportMatches []struct {
+		Name   string  `json:"name"`
+		Works  []Row   `json:"works"`
+		Rows   []Row   `json:"rows"`
+		Expect []Match `json:"expect"`
+	} `json:"import_matches"`
 }
 
 func load(t *testing.T) cases {
@@ -148,7 +164,7 @@ func load(t *testing.T) cases {
 	if err := d.Decode(&c); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Validation) == 0 || len(c.Summaries) == 0 || len(c.Timeline) == 0 || len(c.Files) == 0 {
+	if len(c.Validation) == 0 || len(c.Summaries) == 0 || len(c.Timeline) == 0 || len(c.Files) == 0 || len(c.Imports) == 0 {
 		t.Fatal("no cases")
 	}
 	return c
@@ -392,6 +408,96 @@ func TestContinuing(t *testing.T) {
 					t.Errorf("%s: Next differs", c.Name)
 				}
 			}
+		}
+	}
+}
+
+func TestImport(t *testing.T) {
+	for _, c := range load(t).Imports {
+		rows, err := ParseImport([]byte(c.Text))
+		code, id := "", any(nil)
+		var e *Error
+		if errors.As(err, &e) {
+			code, id = e.Code, e.ID
+		}
+		if code != c.Error {
+			t.Errorf("%s: error %q, want %q", c.Name, code, c.Error)
+			continue
+		}
+		if c.ErrorID != nil {
+			// the place of the work in the file
+			want, _ := c.ErrorID.(json.Number).Int64()
+			if got, ok := id.(int); !ok || int64(got) != want {
+				t.Errorf("%s: error at %v, want %v", c.Name, id, want)
+			}
+		}
+		if c.Expect == nil {
+			continue
+		}
+		next := 0
+		newID := func() string {
+			id := c.IDs[next]
+			next++
+			return id
+		}
+		got := MergeImport(c.Works, c.Entries, rows, newID, c.Now)
+		if got.Works == nil {
+			got.Works = []Row{}
+		}
+		if got.Entries == nil {
+			got.Entries = []Row{}
+		}
+		// what is merged must be a valid diary with what was there
+		all := append(append([]Row{}, c.Works...), got.Works...)
+		if err := Validate(dedupe(all), append(append([]Row{}, c.Entries...), got.Entries...)); err != nil {
+			t.Errorf("%s: merged diary invalid: %v", c.Name, err)
+		}
+		if !reflect.DeepEqual(got.Works, c.Expect.Works) {
+			t.Errorf("%s: works %v, want %v", c.Name, got.Works, c.Expect.Works)
+		}
+		if !reflect.DeepEqual(got.Entries, c.Expect.Entries) {
+			t.Errorf("%s: entries %v, want %v", c.Name, got.Entries, c.Expect.Entries)
+		}
+		if !reflect.DeepEqual(got.Covers, c.Expect.Covers) {
+			t.Errorf("%s: covers %v, want %v", c.Name, got.Covers, c.Expect.Covers)
+		}
+		if got.Added != c.Expect.Added || got.Known != c.Expect.Known {
+			t.Errorf("%s: added %d known %d, want %d %d", c.Name, got.Added, got.Known, c.Expect.Added, c.Expect.Known)
+		}
+	}
+}
+
+// dedupe keeps the last row of each ID: a known work that was filled in
+// stands for the one it was
+func dedupe(rows []Row) []Row {
+	last := map[string]int{}
+	for i, row := range rows {
+		last[text(row, "id")] = i
+	}
+	out := []Row{}
+	for i, row := range rows {
+		if last[text(row, "id")] == i {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+func TestValidCover(t *testing.T) {
+	for _, c := range load(t).ImportCovers {
+		// the first bytes as given, the rest filled up to the length
+		data := make([]byte, c.Length)
+		copy(data, c.Head)
+		if got := ValidCover(data); got != c.Expect {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
+		}
+	}
+}
+
+func TestImportMatches(t *testing.T) {
+	for _, c := range load(t).ImportMatches {
+		if got := ImportMatches(c.Works, c.Rows); !reflect.DeepEqual(got, c.Expect) {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
 		}
 	}
 }

@@ -58,7 +58,7 @@ func TestEdit(t *testing.T) {
 func TestPreserveBackup(t *testing.T) {
 	var buf bytes.Buffer
 	z := zip.NewWriter(&buf)
-	parts := map[string]string{"info.txt": "App version: test\nBackup version: 5", "1.jpg": "cover", "diary_cover_0b8f3c52-6a1d-4e57-9c3b-2f4d5e6a7b8c.jpg": "poster", "book_memos.backup": `[{"book_id":1,"text":"memo","created":"2026-12-16"}]`, "challenges.backup": "targets", "books.backup": `{"id":1,"title":"本","author":"","status":1,"extra":9007199254740993}@@@@@{"id":7,"deleted":1,"title":"削除","author":"","status":1}`}
+	parts := map[string]string{"info.txt": "App version: test\nBackup version: 5", "1.jpg": "cover", "diary_covers/0b8f3c52-6a1d-4e57-9c3b-2f4d5e6a7b8c.jpg": "poster", "book_memos.backup": `[{"book_id":1,"text":"memo","created":"2026-12-16"}]`, "challenges.backup": "targets", "books.backup": `{"id":1,"title":"本","author":"","status":1,"extra":9007199254740993}@@@@@{"id":7,"deleted":1,"title":"削除","author":"","status":1}`}
 	for name, v := range parts {
 		w, err := z.Create(name)
 		if err != nil {

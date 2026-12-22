@@ -109,6 +109,42 @@ void main() {
     expect(read.entries, isEmpty);
   });
 
+  test('works and entries added at once, none when one is wrong', () async {
+    await store.saveWork(_w(_work));
+    await store.addAll(
+      [
+        _w(_other, {'kind': 'play', 'title': '夏の夜の夢'})
+      ],
+      [
+        _e(_id(2)),
+        _e(_id(3), {'work_id': _other})
+      ],
+    );
+    var read = await store.read();
+    expect(read.works.map((w) => w['id']), unorderedEquals([_work, _other]));
+    expect(read.entries, hasLength(2));
+
+    // a work there already is replaced, say with a field filled in
+    await store.addAll([
+      _w(_work, {'year': 2001})
+    ], [
+      _e(_id(4))
+    ]);
+    read = await store.read();
+    expect(_byId(read.works)[_work]!['year'], 2001);
+    expect(read.entries, hasLength(3));
+
+    await expectLater(
+      store.addAll([], [
+        _e(_id(5)),
+        _e(_id(6), {'work_id': _id(99)})
+      ]),
+      throwsA(isA<DiaryError>()
+          .having((e) => e.code, 'code', DiaryError.unknownWork)),
+    );
+    expect((await store.read()).entries, hasLength(3));
+  });
+
   test('entries are saved only for works that are there', () async {
     await store.saveWork(_w(_work));
     await store.saveEntry(_e(_id(2), {'text': '良かった'}));
@@ -169,32 +205,6 @@ void main() {
     expect(read.works.single.containsKey('year'), isFalse);
     expect(read.entries.single.containsKey('date'), isFalse);
     expect(DiarySummary.of(read.entries).times, 1);
-  });
-
-  test('only the cover of a work is changed, as the work is now', () async {
-    const one = '0b8f3c52-6a1d-4e57-9c3b-2f4d5e6a7b8c';
-    const two = '1b8f3c52-6a1d-4e57-9c3b-2f4d5e6a7b8c';
-    const now = '2026-12-22T00:00:00Z';
-    await replace(_file);
-    DiaryRow without(DiaryRow row) => {...row}
-      ..remove('cover')
-      ..remove('updated');
-    Future<DiaryRow> read() async => _byId((await store.read()).works)[_work]!;
-
-    expect(await store.setCover(_work, one, now), '');
-    expect((await read())['cover'], one);
-    expect(without(await read()), without(_file.works.first));
-    expect((await store.read()).entries, hasLength(_file.entries.length));
-    expect(await store.setCover(_work, two, now), one);
-    // an undo of the first isn't over the second
-    expect(await store.setCover(_work, '', now, expected: one), isNull);
-    expect((await read())['cover'], two);
-    expect(await store.setCover(_work, '', now, expected: two), two);
-    expect((await read()).containsKey('cover'), isFalse);
-    // a work deleted meanwhile doesn't come back
-    await store.deleteWork(_work);
-    expect(await store.setCover(_work, one, now), isNull);
-    expect((await store.read()).works, hasLength(1));
   });
 
   test('a work and an entry can\'t have the same ID', () async {

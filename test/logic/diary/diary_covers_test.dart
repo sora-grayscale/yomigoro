@@ -43,15 +43,21 @@ void main() {
   late _Finder finder;
   var now = DateTime.utc(2026, 12, 22);
 
+  late Directory ownDirectory;
+
   // what is remembered goes, what is in the cache stays, as when the app
   // starts again
-  void restart() => DiaryCovers.directory = directory;
+  void restart() {
+    DiaryCovers.directory = directory;
+    DiaryCovers.ownDirectory = ownDirectory;
+  }
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     now = DateTime.utc(2026, 12, 22);
     directory = Directory.systemTemp.createTempSync('diary_covers');
+    ownDirectory = Directory.systemTemp.createTempSync('diary_covers_own');
     finder = _Finder();
     DiaryCovers.finder = finder;
     DiaryCovers.clock = () => now;
@@ -63,7 +69,67 @@ void main() {
     DiaryCovers.enabled.value = null;
     DiaryCovers.ownKey.value = '';
     DiaryCovers.directory = null;
+    DiaryCovers.ownDirectory = null;
     directory.deleteSync(recursive: true);
+    ownDirectory.deleteSync(recursive: true);
+  });
+
+  group('own covers', () {
+    test('shown before anything is looked for, even with covers off', () async {
+      finder.answer = _cover(coverTvmaze);
+      await DiaryCovers.setOwn('a', utf8.encode('mine'));
+      for (final choice in [null, false, true]) {
+        DiaryCovers.enabled.value = choice;
+        final cover = await DiaryCovers.of(_work());
+        expect(cover!.source, coverOwn);
+        expect(cover.file.readAsStringSync(), 'mine');
+        expect(DiaryCovers.known(_work()), isNotNull);
+      }
+      expect(finder.asked, isEmpty);
+    });
+
+    test('kept when the app starts again, found again when not there',
+        () async {
+      await DiaryCovers.setOwn('a', utf8.encode('mine'));
+      restart();
+      expect(DiaryCovers.known(_work()), isNull);
+      expect((await DiaryCovers.of(_work()))!.source, coverOwn);
+      expect((await DiaryCovers.of({..._work(), 'id': 'b'})), isNull);
+    });
+
+    test('a replaced one is read anew', () async {
+      await DiaryCovers.setOwn('a', utf8.encode('one'));
+      final rounds = DiaryCovers.round.value;
+      await DiaryCovers.setOwn('a', utf8.encode('two'));
+      expect((await DiaryCovers.of(_work()))!.file.readAsStringSync(), 'two');
+      expect(DiaryCovers.round.value, rounds + 1);
+    });
+
+    test('put aside with a deleted work, back with it, gone after a start',
+        () async {
+      await DiaryCovers.setOwn('a', utf8.encode('mine'));
+      await DiaryCovers.deleteOwn('a');
+      expect(await DiaryCovers.of(_work()), isNull);
+      expect(await DiaryCovers.ownFiles(), isEmpty);
+      await DiaryCovers.restoreOwn('a');
+      expect((await DiaryCovers.of(_work()))!.source, coverOwn);
+      await DiaryCovers.deleteOwn('a');
+      restart();
+      // as load() does when the app starts
+      await DiaryCovers.sweepOwn();
+      expect(ownDirectory.listSync(), isEmpty);
+    });
+
+    test('replaced by those of a backup, listed for one', () async {
+      await DiaryCovers.setOwn('a', utf8.encode('mine'));
+      await DiaryCovers.setOwn('b', utf8.encode('other'));
+      await DiaryCovers.replaceOwn({'c': utf8.encode('restored')});
+      final files = await DiaryCovers.ownFiles();
+      expect(files.keys, ['c']);
+      expect(files['c']!.readAsStringSync(), 'restored');
+      expect(await DiaryCovers.of(_work()), isNull);
+      expect((await DiaryCovers.of({..._work(), 'id': 'c'}))!.source, coverOwn);
+    });
   });
 
   test('nothing is asked before the user says so, or when they said no',

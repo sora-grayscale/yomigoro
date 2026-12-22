@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
 
@@ -119,6 +120,10 @@ func finishToday(book fields, day string) error {
 	return nil
 }
 
+// The user's own covers of the diary (鑑賞記録) are in a folder. No other
+// entry may be, as its name would be a path.
+var diaryCover = regexp.MustCompile(`^diary_covers/[0-9a-f-]{36}\.jpg$`)
+
 // Edit writes a new archive. Unchanged ZIP entries (including covers, memos
 // and challenges) are copied without decompression. The input stays intact.
 func Edit(data []byte, c Change) ([]byte, error) {
@@ -141,7 +146,7 @@ func Edit(data []byte, c Change) ([]byte, error) {
 		z, _ = zip.NewReader(bytes.NewReader(data), int64(len(data)))
 		seen := map[string]bool{}
 		for _, f := range z.File {
-			if seen[f.Name] || strings.ContainsAny(f.Name, "/\\") || !f.Mode().IsRegular() {
+			if seen[f.Name] || (strings.ContainsAny(f.Name, "/\\") && !diaryCover.MatchString(f.Name)) || !f.Mode().IsRegular() {
 				return nil, invalid
 			}
 			seen[f.Name] = true

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -10,7 +11,7 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
-import 'package:openreads/logic/diary/own_covers.dart';
+import 'package:openreads/logic/diary/own_cover_jpeg.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
@@ -53,7 +54,9 @@ enum _Choice { camera, photos, remove }
 /// Asks for a picture of the user's own as the cover of [work], or to take
 /// theirs away
 Future<void> chooseDiaryCover(BuildContext context, DiaryRow work) async {
-  final own = diaryOwnCover(work).isNotEmpty;
+  final id = work['id'] as String;
+  final own = await DiaryCovers.ownOf(id) != null;
+  if (!context.mounted) return;
   final choice = await showModalBottomSheet<_Choice>(
     context: context,
     showDragHandle: true,
@@ -113,47 +116,56 @@ Future<void> chooseDiaryCover(BuildContext context, DiaryRow work) async {
   );
   if (choice == null || !context.mounted) return;
 
-  final id = work['id'] as String;
-  final String name;
-  if (choice == _Choice.remove) {
-    name = '';
-  } else {
+  Uint8List? jpeg;
+  if (choice != _Choice.remove) {
     try {
       final picture = await pickCoverPicture(context,
           choice == _Choice.camera ? ImageSource.camera : ImageSource.gallery);
       if (picture == null) return;
-      name = await OwnCovers.add(picture);
+      jpeg = await compute(ownCoverJpeg, picture);
     } on PlatformException catch (_) {
       showDiarySnackBar(choice == _Choice.camera
           ? LocaleKeys.camera_error.tr()
           : LocaleKeys.diary_cover_failed.tr());
       return;
     } catch (_) {
+      // told below
+    }
+    if (jpeg == null) {
       showDiarySnackBar(LocaleKeys.diary_cover_failed.tr());
       return;
     }
   }
-  await _choose(id, name);
+  await _change(id, jpeg);
 }
 
-Future<void> _choose(String id, String name) async {
-  final String? before;
+/// Gives the work a cover, or takes it away for null, with an undo
+Future<void> _change(String id, Uint8List? jpeg) async {
+  // deleted meanwhile
+  if (Diary.work(id) == null) return;
+  final Uint8List? before;
+  final DateTime? now;
   try {
-    before = await Diary.setCover(id, name);
-  } catch (error) {
-    showDiarySnackBar(diaryErrorText(error));
+    before = await (await DiaryCovers.ownOf(id))?.file.readAsBytes();
+    await _set(id, jpeg);
+    now = (await DiaryCovers.ownOf(id))?.found;
+  } catch (_) {
+    showDiarySnackBar(LocaleKeys.diary_cover_failed.tr());
     return;
   }
-  // deleted meanwhile
-  if (before == null) return;
-  final old = before;
   showDiarySnackBar(
-      name.isEmpty
+      jpeg == null
           ? LocaleKeys.diary_cover_removed.tr()
-          : LocaleKeys.diary_cover_changed.tr(),
-      // not over one chosen since
-      undo: () => Diary.setCover(id, old, expected: name));
+          : LocaleKeys.diary_cover_changed.tr(), undo: () async {
+    // not over one that came since, nor for a work that's gone
+    if (Diary.work(id) == null) return;
+    if ((await DiaryCovers.ownOf(id))?.found != now) return;
+    await _set(id, before);
+  });
 }
+
+Future<void> _set(String id, Uint8List? jpeg) =>
+    jpeg == null ? DiaryCovers.removeOwn(id) : DiaryCovers.setOwn(id, jpeg);
 
 /// Opens the cover of [work] large, or asks for one when it has none
 Future<void> openDiaryCover(BuildContext context, DiaryRow work) =>

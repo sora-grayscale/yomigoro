@@ -49,8 +49,9 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
   @override
   void didUpdateWidget(DiaryCoverImage old) {
     super.didUpdateWidget(old);
-    if ('${old.work['external_ids']}' != '${widget.work['external_ids']}' ||
-        old.work['cover'] != widget.work['cover']) {
+    // one of the user's own is of the work, others of its item
+    if (old.work['id'] != widget.work['id'] ||
+        '${old.work['external_ids']}' != '${widget.work['external_ids']}') {
       _cover = DiaryCovers.known(widget.work);
       _find();
     }
@@ -98,13 +99,15 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
             children: [
               made,
               if (cover != null)
-                Image.file(
-                  cover.file,
+                Image(
+                  image: ResizeImage.resizeIfNeeded(
+                    (widget.width * MediaQuery.devicePixelRatioOf(context))
+                        .round(),
+                    null,
+                    _CoverFile(cover),
+                  ),
                   key: ValueKey('${cover.file.path} ${cover.found}'),
                   fit: BoxFit.cover,
-                  cacheWidth:
-                      (widget.width * MediaQuery.devicePixelRatioOf(context))
-                          .round(),
                   // the cache of the phone may have been emptied
                   errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                   frameBuilder: (_, child, frame, atOnce) => atOnce || still
@@ -137,6 +140,23 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
       ),
     );
   }
+}
+
+/// The file of a cover as it is now: another picture under the same name
+/// isn't taken for the one shown before
+class _CoverFile extends FileImage {
+  _CoverFile(DiaryCover cover)
+      : found = cover.found,
+        super(cover.file);
+
+  final DateTime found;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _CoverFile && super == other && other.found == found;
+
+  @override
+  int get hashCode => Object.hash(super.hashCode, found);
 }
 
 /// The colours of covers made: indigo, moss, crimson, purple, ink, bark,
@@ -354,6 +374,8 @@ class DiaryCoverWash extends StatelessWidget {
 /// The names of the sites covers are from
 String diaryCoverSourceName(String source) {
   switch (source) {
+    case coverOwn:
+      return LocaleKeys.diary_cover_own.tr();
     case coverTmdb:
       return 'TMDB';
     case coverCommons:
