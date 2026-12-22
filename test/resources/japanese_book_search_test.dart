@@ -10,6 +10,7 @@ import 'package:openreads/model/ndl_search_result.dart';
 import 'package:openreads/resources/japanese_book_search.dart';
 import 'package:openreads/resources/japanese_quick_search.dart';
 import 'package:openreads/resources/ndl_search_service.dart';
+import 'package:openreads/resources/title_names.dart';
 
 import '../japan_search_fixture.dart';
 
@@ -286,5 +287,180 @@ void main() {
     expect(result, isNull);
     waiting.complete(japan());
     await Future<void>.delayed(Duration.zero);
+  });
+
+  Future<JapaneseMatches?> searchWith(http.Client client, String text,
+          {List<JapaneseMatches>? previews, bool names = true}) =>
+      JapaneseBookSearch(NDLSearchService(client: client),
+              JapaneseQuickSearch(client: client),
+              names: names ? TitleNames(client: client) : null)
+          .search(
+              text: text,
+              mode: NDLSearchMode.general,
+              token: NDLSearchToken(),
+              onStatus: (_) {},
+              onPreview: (p) => previews?.add(p));
+
+  test('a volume is looked for in the whole series', () async {
+    String? size;
+    final client = MockClient((req) async {
+      if (req.url.host != 'jpsearch.go.jp') return http.Response('', 503);
+      size = req.url.queryParameters['size'];
+      return japan();
+    });
+    final result = await searchWith(client, '$_title 2');
+    expect(size, '100');
+    expect(result!.items.single.result.isbn, _two);
+    expect(result.missingVolume, isFalse);
+  });
+
+  test('without the volume there is the series, at once', () async {
+    final previews = <JapaneseMatches>[];
+    final client = MockClient((req) async =>
+        req.url.host == 'jpsearch.go.jp' ? japan() : http.Response('', 503));
+    final result = await searchWith(client, '$_title 30', previews: previews);
+    expect(previews.first.missingVolume, isTrue);
+    expect(result!.missingVolume, isTrue);
+    expect(result.items.map((e) => e.result.isbn), [_one, _two]);
+  });
+
+  test('a short name finding nothing is searched for by its title', () async {
+    final asked = <String>[];
+    http.Response wikipedia(Map<String, Object?> redirect,
+            [Map<String, Object?> props = const {}]) =>
+        json({
+          'query': {
+            'redirects': [redirect],
+            'pages': [
+              {'title': redirect['to'], 'pageprops': props}
+            ]
+          }
+        });
+    http.Client client(http.Response answer) => MockClient((req) async {
+          final host = req.url.host;
+          if (host == 'ja.wikipedia.org') {
+            asked.add(req.url.queryParameters['titles']!);
+            return answer;
+          }
+          if (host != 'jpsearch.go.jp') return http.Response('', 503);
+          return req.url.queryParameters['keyword']!.startsWith(_title)
+              ? japan()
+              : json({'list': []});
+        });
+    final found = await searchWith(
+        client(wikipedia({'from': 'フリレン', 'to': '$_title' 'シリーズ'})), 'フリレン 2巻');
+    expect(asked, ['フリレン']);
+    expect(found!.fullName, _title);
+    expect(found.items.single.result.isbn, _two);
+
+    // of several meanings, or a part of another article: not taken
+    for (final answer in [
+      wikipedia({'from': 'フリレン', 'to': _title}, {'disambiguation': ''}),
+      wikipedia({'from': 'フリレン', 'to': _title, 'tofragment': '登場人物'}),
+    ]) {
+      NDLSearchService.resetForTesting();
+      expect(await searchWith(client(answer), 'フリレン'), isNull);
+    }
+
+    // not asked when the words typed find books
+    asked.clear();
+    NDLSearchService.resetForTesting();
+    final typed = await searchWith(client(json({})), _title);
+    expect(typed!.fullName, isNull);
+    expect(asked, isEmpty);
+  });
+
+  test('the volume of a short name comes before another series', () async {
+    final previews = <JapaneseMatches>[];
+    http.Response other() => http.Response.bytes(
+        utf8.encode(utf8
+            .decode(japan().bodyBytes)
+            .replaceAll(_title, 'フリレン旅行記')
+            .replaceAll('VOL.2', 'VOL.3')),
+        200);
+    final client = MockClient((req) async {
+      switch (req.url.host) {
+        case 'ja.wikipedia.org':
+          return json({
+            'query': {
+              'redirects': [
+                {'from': 'フリレン', 'to': _title}
+              ],
+              'pages': [
+                {'title': _title}
+              ]
+            }
+          });
+        case 'jpsearch.go.jp':
+          return req.url.queryParameters['keyword']!.startsWith(_title)
+              ? japan()
+              : other();
+      }
+      return http.Response('', 503);
+    });
+    final result = await searchWith(client, 'フリレン 2', previews: previews);
+    expect(result!.items.single.result.title, _title);
+    expect(result.items.single.result.isbn, _two);
+    // the other series was never shown to be replaced
+    expect(previews.where((p) => p.missingVolume), isEmpty);
+
+    NDLSearchService.resetForTesting();
+    final none = await searchWith(client, 'フリレン 30');
+    expect(none!.missingVolume, isTrue);
+    expect(none.fullName, isNull);
+    expect(none.items.first.result.title, 'フリレン旅行記');
+  });
+
+  test('a word is not sent on when Japan Search was not reached', () async {
+    final hosts = <String>{};
+    final client = MockClient((req) async {
+      hosts.add(req.url.host);
+      return http.Response('', 503);
+    });
+    expect(await searchWith(client, 'フリレン 2'), isNull);
+    expect(hosts, contains('jpsearch.go.jp'));
+    expect(hosts, isNot(contains('ja.wikipedia.org')));
+  });
+
+  test('a book of the very words comes before the full title', () async {
+    final late = Completer<http.Response>();
+    final named = Completer<void>();
+    final client = MockClient((req) async {
+      switch (req.url.host) {
+        case 'ja.wikipedia.org':
+          return json({
+            'query': {
+              'redirects': [
+                {'from': 'フリレン', 'to': _title}
+              ]
+            }
+          });
+        case 'jpsearch.go.jp':
+          return req.url.queryParameters['keyword']!.startsWith(_title)
+              ? japan()
+              : json({'list': []});
+        case 'ndlsearch.ndl.go.jp':
+          return late.future;
+      }
+      return http.Response('', 503);
+    });
+    final result = JapaneseBookSearch(NDLSearchService(client: client),
+            JapaneseQuickSearch(client: client),
+            names: TitleNames(client: client))
+        .search(
+            text: 'フリレン',
+            mode: NDLSearchMode.general,
+            token: NDLSearchToken(),
+            onStatus: (_) {},
+            onPreview: (p) {
+              if (p.fullName != null && !named.isCompleted) named.complete();
+            });
+    await named.future.timeout(const Duration(seconds: 5));
+    late.complete(http.Response.bytes(
+        utf8.encode(utf8.decode(ndl().bodyBytes).replaceAll(_title, 'フリレン')),
+        200));
+    final books = (await result)!;
+    expect(books.items.first.result.title, 'フリレン');
+    expect(books.fullName, isNull);
   });
 }

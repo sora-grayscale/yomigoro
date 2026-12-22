@@ -818,6 +818,10 @@ abstract class LocaleKeys {
   static const diary_cover_changed = 'diary_cover_changed';
   static const diary_cover_removed = 'diary_cover_removed';
   static const diary_cover_failed = 'diary_cover_failed';
+  static const search_full_name = 'search_full_name';
+  static const search_volume_not_yet = 'search_volume_not_yet';
+  static const search_full_more = 'search_full_more';
+  static const search_missing_volume = 'search_missing_volume';
   static const diary_wikidata_none = 'diary_wikidata_none';
   static const diary_wikidata_none_kana = 'diary_wikidata_none_kana';
   static const diary_wikidata_no_more = 'diary_wikidata_no_more';

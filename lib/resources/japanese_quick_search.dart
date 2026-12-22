@@ -33,8 +33,39 @@ class JapaneseQuickSearch {
 
   // A reader often adds a volume to a series search. Only reuse books
   // from that title's Japan Search page, with a separate volume field.
-  static Uri _japanUri(String term) => Uri.https('jpsearch.go.jp',
-      '/api/item/search/bibnl-default', {'size': '10', 'keyword': term});
+  static Uri _japanUri(String term, {bool volumes = false}) => Uri.https(
+      'jpsearch.go.jp',
+      '/api/item/search/bibnl-default',
+      {'size': volumes ? '100' : '10', 'keyword': term});
+
+  // The keyword search there doesn't narrow by a volume: of 薬屋のひとりごと
+  // 3 it finds 93, the volume far down. So all of a series is asked for, 100
+  // at most, some 30 KB compressed.
+  static Uri _japanQuery(SearchQuery query) =>
+      _japanUri(_term(query), volumes: query.hasVolume);
+
+  /// Books by the title without the volume, when one was searched for with
+  /// [search] and isn't among them: those of just that title, or else with
+  /// it in theirs
+  List<NDLSearchResult> seriesOf(SearchQuery query, NDLSearchMode mode) {
+    if (!query.hasVolume ||
+        (mode != NDLSearchMode.general && mode != NDLSearchMode.title)) {
+      return const [];
+    }
+    final books = _matches(_cache[_japanQuery(query)] ?? const [],
+        SearchQuery.parse(query.core), NDLSearchMode.title);
+    final title = foldTitle(query.core);
+    final same = [
+      for (final book in books)
+        if (foldTitle(book.title.split(RegExp(r'\s[:：]\s')).first) == title)
+          book
+    ];
+    return same.isEmpty ? books : same;
+  }
+
+  /// Whether Japan Search answered [query]: finding nothing isn't the same
+  /// as not being reached
+  bool hasAnswer(SearchQuery query) => _cache.containsKey(_japanQuery(query));
 
   List<NDLSearchResult> cachedVolume(SearchQuery query, NDLSearchMode mode) {
     if (!query.hasVolume ||
@@ -93,7 +124,7 @@ class JapaneseQuickSearch {
   Future<void> previewTitle(String text) async {
     cancelPreview();
     final token = NDLSearchToken();
-    final uri = _japanUri(_term(SearchQuery.parse(text)));
+    final uri = _japanQuery(SearchQuery.parse(text));
     final pending =
         search(text, NDLSearchMode.title, japanSearch: true, token: token);
     _preview = _TitlePreview(uri, token, pending);
@@ -102,7 +133,10 @@ class JapaneseQuickSearch {
   }
 
   Future<List<NDLSearchResult>> search(String text, NDLSearchMode mode,
-      {bool japanSearch = false, NDLSearchToken? token}) async {
+      {bool japanSearch = false,
+      NDLSearchToken? token,
+      // waits for its turn instead of being left out
+      bool wait = false}) async {
     if (mode == NDLSearchMode.fuzzy || token?.cancelled == true) {
       return const [];
     }
@@ -110,7 +144,7 @@ class JapaneseQuickSearch {
     if (foldTitle(query.core).isEmpty) return const [];
     final term = _term(query);
     final uri = japanSearch
-        ? _japanUri(term)
+        ? _japanQuery(query)
         : Uri.parse('${OpenLibraryService.baseUrl}/search.json').replace(
             queryParameters: {
               'q': '$term language:jpn',
@@ -132,8 +166,17 @@ class JapaneseQuickSearch {
     if (cached != null) return _matches(cached, query, mode);
 
     // Skip rather than queue a speculative lookup for a rapidly changing query.
-    final now = _now();
-    final last = _last[uri.host];
+    var now = _now();
+    var last = _last[uri.host];
+    // another may have taken the turn waited for
+    while (wait && last != null) {
+      final left = _spacing - now.difference(last);
+      if (left <= Duration.zero || left > _spacing) break;
+      await Future<void>.delayed(left);
+      if (token?.cancelled == true) return const [];
+      now = _now();
+      last = _last[uri.host];
+    }
     if (last != null &&
         !now.isBefore(last) &&
         now.difference(last) < _spacing) {
@@ -160,7 +203,7 @@ class JapaneseQuickSearch {
       final response = await client
           .send(request)
           .then(Response.fromStream)
-          .timeout(const Duration(seconds: 2), onTimeout: () {
+          .timeout(Duration(seconds: query.hasVolume ? 4 : 2), onTimeout: () {
         stop();
         throw TimeoutException('Search timed out');
       });
