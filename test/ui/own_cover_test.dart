@@ -1,0 +1,38 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:openreads/logic/diary/diary_covers.dart';
+import 'package:openreads/ui/diary_screen/diary_cover.dart';
+
+import 'harness.dart';
+
+void main() {
+  setUpAll(setUpUi);
+
+  testWidgets('a cover taken away goes before another is found',
+      (tester) async {
+    const id = 'a1b2c3d4-0000-4000-8000-000000000001';
+    final folder = Directory.systemTemp.createTempSync('own-cover');
+    addTearDown(() {
+      DiaryCovers.ownDirectory = null;
+      folder.deleteSync(recursive: true);
+    });
+    DiaryCovers.ownDirectory = folder;
+    await tester.runAsync(() =>
+        DiaryCovers.setOwn(id, img.encodeJpg(img.Image(width: 2, height: 3))));
+    await pumpAt(
+        tester,
+        const DiaryCoverImage(
+            work: {'id': id, 'title': 'x', 'external_ids': <String, Object?>{}},
+            width: 100),
+        width: 360,
+        scale: 1);
+    expect(find.byType(Image), findsOneWidget);
+    // the file is deleted in real time; nothing else is waited for
+    await tester.runAsync(() => DiaryCovers.removeOwn(id));
+    await tester.pump();
+    expect(find.byType(Image), findsNothing);
+  });
+}
