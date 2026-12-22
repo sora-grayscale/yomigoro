@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'dart:convert';
 import 'package:openreads/core/constants/enums/enums.dart';
 
@@ -118,14 +119,29 @@ class OLEditionResult {
       lastModified: json["last_modified"] == null
           ? null
           : Created.fromJson(json["last_modified"]),
-      physicalFormat: json['physical_format'] != null
-          ? json['physical_format'] == 'Hardcover'
-              ? BookFormat.hardcover
-              : json['physical_format'] == 'Mass Market Paperback'
-                  ? BookFormat.paperback
-                  : null
-          : null,
+      physicalFormat: _parseFormat(json['physical_format']),
     );
+  }
+
+  /// The language as Open Library has it, e.g. jpn
+  String? get languageCode =>
+      languages?.firstOrNull?.key?.replaceAll('/languages/', '');
+
+  // free text, like "paperback", "Mass Market Paperback" or "Audio CD"
+  static BookFormat? _parseFormat(dynamic value) {
+    if (value is! String) return null;
+    final format = value.toLowerCase();
+
+    if (format.contains('paperback')) return BookFormat.paperback;
+    if (format.contains('hardcover')) return BookFormat.hardcover;
+    if (['ebook', 'e-book', 'epub'].any(format.contains)) {
+      return BookFormat.ebook;
+    }
+    if (['audio', 'cd', 'cassette', 'mp3'].any(format.contains)) {
+      return BookFormat.audiobook;
+    }
+
+    return null;
   }
 }
 

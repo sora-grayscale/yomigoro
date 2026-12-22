@@ -25,6 +25,7 @@ class Book {
   String? isbn;
   String? olWorkId;
   String? olEditionId;
+  String? language;
   String? tags;
   String? myReview;
   String? notes;
@@ -92,6 +93,7 @@ class Book {
     this.isbn,
     this.olWorkId,
     this.olEditionId,
+    this.language,
     this.tags,
     this.myReview,
     this.notes,
@@ -157,6 +159,7 @@ class Book {
       olEditionId: json.containsKey('ol_edition_id')
           ? json['ol_edition_id']
           : parseOLEditionId(json['olid']),
+      language: json['language'],
       tags: json['tags'],
       myReview: json['my_review'],
       notes: json['notes'],
@@ -209,6 +212,7 @@ class Book {
     String? isbn,
     String? olWorkId,
     String? olEditionId,
+    String? language,
     String? tags,
     String? myReview,
     String? notes,
@@ -246,6 +250,7 @@ class Book {
       isbn: isbn ?? this.isbn,
       olWorkId: olWorkId ?? this.olWorkId,
       olEditionId: olEditionId ?? this.olEditionId,
+      language: language ?? this.language,
       tags: tags ?? this.tags,
       myReview: myReview ?? this.myReview,
       notes: notes ?? this.notes,
@@ -285,6 +290,7 @@ class Book {
       isbn: isbn,
       olWorkId: olWorkId,
       olEditionId: olEditionId,
+      language: language,
       tags: tags,
       myReview: myReview,
       notes: notes,
@@ -382,6 +388,7 @@ class Book {
       'isbn': isbn,
       'ol_work_id': olWorkId,
       'ol_edition_id': olEditionId,
+      'language': language,
       'tags': tags,
       'my_review': myReview,
       'notes': notes,
@@ -492,8 +499,14 @@ class Book {
         return 1;
       } else if (a.finishDate != null && b.finishDate != null) {
         return b.finishDate!.compareTo(a.finishDate!);
-      } else {
+      } else if (a.startDate == null && b.startDate != null) {
+        return 1;
+      } else if (a.startDate != null && b.startDate == null) {
+        return -1;
+      } else if (a.startDate != null && b.startDate != null) {
         return b.startDate!.compareTo(a.startDate!);
+      } else {
+        return 0;
       }
     });
 

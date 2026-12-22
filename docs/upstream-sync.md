@@ -12,9 +12,36 @@ Openreadsの更新を定期的に確認し、必要な修正を選んで移植�
 
 ```sh
 git fetch upstream master --no-tags
-git log --oneline 8f203d1f..upstream/master
-git diff --stat 8f203d1f upstream/master
+git log --oneline b73abe33..upstream/master
+git diff --stat b73abe33 upstream/master
 ```
+
+## 2026年12月22日
+
+[8f203d1f から b73abe33 までの17件](https://github.com/mateusz-bak/openreads/compare/8f203d1f...b73abe33)を確認した。次回は `git log b73abe33..upstream/master` で以降の変更を確認する。
+
+| Openreads のコミット | よみごろでの対応 |
+| --- | --- |
+| `f40e4dc2` | 移植した。日付がなく読書時間だけの記録が2つ以上あると、本の読み込みで例外が起きる不具合を直す。 |
+| `6b1aa919` | 本の言語（`language`）を移植した。Openreadsのバックアップにある値を、復元しても失わないため。上流はDBのバージョンを10のまま列を足したので、よみごろでは独自の列と同じく開くときに追加する。画面にはまだ出さない。 |
+| `ff0401d0` | 本の形式の判定（「paperback」「Audio CD」など）だけを移植した。版の説明文の取得は、追加の問い合わせが要るので見送り。 |
+| `08b71339` | 移植した。検索画面を開いてからスキャナーを開く。読み取りの間隔と精度の設定も合わせた。 |
+| `3078f57b`、`f093d0b6`、`b73abe33` | 対応済み。読み直し中の本の読了を統計に数え、元の本を開き、月別のグラフからその月の本を開く。 |
+| `54d2a1d3`、`61eddbbe`、`ca8e0f15`、`ddf7f763` | 見送り。保留している本の編集フォームの作り直しが前提。 |
+| `30499e83`、`c9896fcd`、`cd54861e`、`414caa95`、`5ea20ffa`、`5d0ecd87` | 見送り。Open Libraryの検索から簡易シートで追加する機能。よみごろの検索には「積読に追加」「読了に追加」と「まとめて選ぶ」がある。 |
+
+### 上流の履歴の記録
+
+GitHubの「N commits behind」には、移植済みのコミットも見送ったコミットも数えられる。確認が済んだところまでを `git merge -s ours` で記録し、この数が未確認の件数だけを表すようにする。このマージはファイルを変えない。取り込むのは履歴だけで、必要な変更は先に選んで移植しておく。
+
+```sh
+git merge -s ours b73abe33
+git diff HEAD^1 HEAD   # 何も出ないこと
+```
+
+- 必ず確認と移植が済んでから行い、`upstream/master` でなく確認した最後のコミットを指定する。
+- 見送ったコミットも取り込み済みとして記録されるので、採否はこのファイルの表で確かめる。あとで採用するときは `git cherry-pick` か `git show <コミット> | git apply --3way` で個別に移す。
+- PRはマージコミットで取り込む。スカッシュすると記録が失われる。
 
 ## 2026年12月21日
 
