@@ -8,6 +8,7 @@ import 'package:openreads/core/helpers/backup/book_records.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/own_covers.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/book_memo.dart';
 import 'package:openreads/model/reading_log_entry.dart';
@@ -23,6 +24,9 @@ class RestorePlan {
   /// The viewing diary, null for a backup without one: the diary of the app
   /// is kept then, e.g. for a backup from before it or from Openreads
   DiaryFile? diary;
+
+  /// The pictures chosen as covers of works, by name
+  final diaryCovers = <String, Uint8List>{};
   int missingCovers = 0;
 
   static RestorePlan read(Directory directory) {
@@ -41,6 +45,10 @@ class RestorePlan {
         final cover = file('$id.jpg');
         return cover.existsSync() ? cover.readAsBytesSync() : null;
       },
+      readDiaryCover: (name) {
+        final cover = file(OwnCovers.backupName(name));
+        return cover.existsSync() ? cover.readAsBytesSync() : null;
+      },
     );
   }
 
@@ -51,6 +59,7 @@ class RestorePlan {
     required String? bookMemos,
     String? diary,
     required Uint8List? Function(int id) readCover,
+    Uint8List? Function(String name)? readDiaryCover,
   }) {
     final plan = RestorePlan._();
     final ids = <int>{};
@@ -105,11 +114,34 @@ class RestorePlan {
     }
     // a broken diary stops the restore, like a broken file of notes
     if (diary != null) plan.diary = DiaryFile.parse(diary);
+    final file = plan.diary;
+    if (readDiaryCover != null && file != null) {
+      plan.diary = DiaryFile([
+        for (final work in file.works) plan._withCover(work, readDiaryCover)
+      ], file.entries);
+    }
     // a backup of only a diary is fine, of nothing isn't
     if (ids.isEmpty && (plan.diary?.works.isEmpty ?? true)) {
       throw const FormatException('Empty backup');
     }
     return plan;
+  }
+
+  /// The work with its picture under a new name, so that none of the phone
+  /// is written over. Without one the work keeps the name: the phone may
+  /// still have it, else the work has the cover found for it.
+  DiaryRow _withCover(
+      DiaryRow work, Uint8List? Function(String name) readDiaryCover) {
+    final name = diaryOwnCover(work);
+    if (name.isEmpty) return work;
+    final bytes = readDiaryCover(name);
+    if (bytes == null || !isOwnCover(bytes)) {
+      missingCovers++;
+      return work;
+    }
+    final fresh = Diary.newId();
+    diaryCovers[fresh] = bytes;
+    return {...work, 'cover': fresh};
   }
 
   Future<bool> confirm(BuildContext context) async {

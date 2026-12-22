@@ -66,11 +66,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>本のバーコードを読み取ったり、表紙を撮影したりするためにカメラを使います。</string>
+	<string>本のバーコードを読み取ったり、本や映画などの表紙を撮影したりするためにカメラを使います。</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>マイクは使いません。バーコードの読み取りにはカメラだけを使います。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>本の表紙にする画像を選ぶために写真を使います。</string>
+	<string>本や映画などの表紙にする画像を選ぶために写真を使います。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>共有メニューから画像を写真に保存するときに使います。</string>
 	<key>FlutterDeepLinkingEnabled</key>

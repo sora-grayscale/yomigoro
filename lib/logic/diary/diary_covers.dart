@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/own_covers.dart';
 import 'package:openreads/resources/cover_finder.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -15,13 +16,19 @@ class DiaryCover {
   const DiaryCover(this.file, this.source, this.page, this.found);
 
   final File file;
-  // coverTmdb, coverCommons or coverTvmaze, and its page there
+  // coverTmdb, coverCommons or coverTvmaze, and its page there; coverOwn
+  // has none
   final String source;
   final String page;
   final DateTime found;
 }
 
-/// The covers of the works of the diary. They are in the cache of the app
+/// The source of a picture the user chose
+const coverOwn = 'own';
+
+/// The covers of the works of the diary. One the user chose ([OwnCovers])
+/// comes before all others, and is shown even with covers off, as nothing is
+/// asked for it. The others are in the cache of the app
 /// only: not in the diary nor its backup, and found again when they are
 /// gone. TMDb lets nothing of it be kept over six months, so its covers
 /// are asked for again after five and deleted by six.
@@ -163,11 +170,22 @@ class DiaryCovers {
 
   /// The cover of [work] if it was read already, to show at once
   static DiaryCover? known(DiaryRow work) =>
-      _allowed(work) ? _known[_item(work)] : null;
+      _own(work) ?? (_allowed(work) ? _known[_item(work)] : null);
+
+  static DiaryCover? _own(DiaryRow work) {
+    // a friend's card names no file of this phone
+    if (work[ofFriend] == true) return null;
+    final file = OwnCovers.of(work);
+    return file == null ? null : DiaryCover(file, coverOwn, '', _always);
+  }
+
+  static final _always = DateTime.utc(2000);
 
   /// The cover of [work], from the cache or found now; null when there is
   /// none, covers are off, or it couldn't be found out now
   static Future<DiaryCover?> of(DiaryRow work) async {
+    final own = _own(work);
+    if (own != null) return own;
     if (!_allowed(work)) return null;
     final item = _item(work);
     if (item == null) return null;

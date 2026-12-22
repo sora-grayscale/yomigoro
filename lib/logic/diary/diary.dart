@@ -44,6 +44,11 @@ class Diary {
 
   static bool get isLoaded => _loaded.isCompleted;
 
+  @visibleForTesting
+  static void markLoaded() {
+    if (!_loaded.isCompleted) _loaded.complete();
+  }
+
   static final _random = Random.secure();
 
   /// A random UUID (version 4)
@@ -88,6 +93,14 @@ class Diary {
   static Future<void> save({DiaryRow? work, DiaryRow? entry}) async {
     await _db.save(work: work, entry: entry);
     await load();
+  }
+
+  /// Changes only the cover of a work, see [DiaryStore.setCover]
+  static Future<String?> setCover(String id, String cover,
+      {String? expected}) async {
+    final before = await _db.setCover(id, cover, now(), expected: expected);
+    await load();
+    return before;
   }
 
   /// Deletes an entry, returns it to be put back with [save]

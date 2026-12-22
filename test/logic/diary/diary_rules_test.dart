@@ -174,6 +174,13 @@ void main() {
     }
   });
 
+  test('diaryOwnCover', () {
+    for (final c in _cases['own_covers'] as List) {
+      final work = (c['work'] as Map).cast<String, Object?>();
+      expect(diaryOwnCover(work), c['cover'], reason: c['name'] as String);
+    }
+  });
+
   group('diaryKind', () {
     final kinds = _cases['kinds'] as Map;
     test('the kinds', () => expect(diaryKinds, kinds['list']));

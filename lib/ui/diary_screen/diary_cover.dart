@@ -19,10 +19,14 @@ const diaryCoverRadius = 4.0;
 /// else a cover made of its title. The made one is there at once, so
 /// nothing moves or is empty while the poster is looked for.
 class DiaryCoverImage extends StatefulWidget {
-  const DiaryCoverImage({super.key, required this.work, required this.width});
+  const DiaryCoverImage(
+      {super.key, required this.work, required this.width, this.whenNone});
 
   final DiaryRow work;
   final double width;
+
+  /// Over the made cover once no other was found
+  final Widget? whenNone;
 
   @override
   State<DiaryCoverImage> createState() => _DiaryCoverImageState();
@@ -31,6 +35,7 @@ class DiaryCoverImage extends StatefulWidget {
 class _DiaryCoverImageState extends State<DiaryCoverImage> {
   DiaryCover? _cover;
   int _finding = 0;
+  bool _none = false;
 
   @override
   void initState() {
@@ -44,7 +49,8 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
   @override
   void didUpdateWidget(DiaryCoverImage old) {
     super.didUpdateWidget(old);
-    if ('${old.work['external_ids']}' != '${widget.work['external_ids']}') {
+    if ('${old.work['external_ids']}' != '${widget.work['external_ids']}' ||
+        old.work['cover'] != widget.work['cover']) {
       _cover = DiaryCovers.known(widget.work);
       _find();
     }
@@ -63,8 +69,12 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
     final cover = await DiaryCovers.of(widget.work);
     if (!mounted || finding != _finding) return;
     if (cover?.file.path != _cover?.file.path ||
-        cover?.found != _cover?.found) {
-      setState(() => _cover = cover);
+        cover?.found != _cover?.found ||
+        _none != (cover == null)) {
+      setState(() {
+        _cover = cover;
+        _none = cover == null;
+      });
     }
   }
 
@@ -106,6 +116,8 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
                           child: child,
                         ),
                 ),
+              if (cover == null && _none && widget.whenNone != null)
+                widget.whenNone!,
               // a pale poster has an edge on a pale page
               DecoratedBox(
                 decoration: BoxDecoration(
@@ -351,8 +363,10 @@ String diaryCoverSourceName(String source) {
   }
 }
 
-/// The cover as large as the screen, with where it is from under it
-Future<void> showDiaryCover(BuildContext context, DiaryRow work) async {
+/// The cover as large as the screen, with where it is from under it, and
+/// [onChange] to have another
+Future<void> showDiaryCover(BuildContext context, DiaryRow work,
+    {VoidCallback? onChange}) async {
   // by now it is on the screen under it, or isn't found yet
   final cover = DiaryCovers.known(work);
   await showDialog<void>(
@@ -375,7 +389,7 @@ Future<void> showDiaryCover(BuildContext context, DiaryRow work) async {
                   child: DiaryCoverImage(work: work, width: width),
                 ),
               ),
-              if (cover != null)
+              if (cover != null && cover.source != coverOwn)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: TextButton.icon(
@@ -385,6 +399,19 @@ Future<void> showDiaryCover(BuildContext context, DiaryRow work) async {
                         .tr(args: [diaryCoverSourceName(cover.source)])),
                     onPressed: () => launchUrl(Uri.parse(cover.page),
                         mode: LaunchMode.externalApplication),
+                  ),
+                ),
+              if (onChange != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: Colors.white),
+                    icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                    label: Text(LocaleKeys.diary_cover_change.tr()),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      onChange();
+                    },
                   ),
                 ),
             ],

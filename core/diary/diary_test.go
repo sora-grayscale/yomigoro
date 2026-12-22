@@ -115,11 +115,24 @@ type cases struct {
 			Episodic bool   `json:"episodic"`
 		} `json:"works"`
 	} `json:"kinds"`
+	OwnCovers []struct {
+		Name  string
+		Work  Row
+		Cover string
+	} `json:"own_covers"`
 	Files []struct {
 		Name  string `json:"name"`
 		Text  string `json:"text"`
 		Error string `json:"error"`
 	} `json:"files"`
+}
+
+func TestOwnCover(t *testing.T) {
+	for _, c := range load(t).OwnCovers {
+		if got := OwnCover(c.Work); got != c.Cover {
+			t.Errorf("%s: got %q, want %q", c.Name, got, c.Cover)
+		}
+	}
 }
 
 func load(t *testing.T) cases {

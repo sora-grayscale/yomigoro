@@ -171,6 +171,32 @@ void main() {
     expect(DiarySummary.of(read.entries).times, 1);
   });
 
+  test('only the cover of a work is changed, as the work is now', () async {
+    const one = '0b8f3c52-6a1d-4e57-9c3b-2f4d5e6a7b8c';
+    const two = '1b8f3c52-6a1d-4e57-9c3b-2f4d5e6a7b8c';
+    const now = '2026-12-22T00:00:00Z';
+    await replace(_file);
+    DiaryRow without(DiaryRow row) => {...row}
+      ..remove('cover')
+      ..remove('updated');
+    Future<DiaryRow> read() async => _byId((await store.read()).works)[_work]!;
+
+    expect(await store.setCover(_work, one, now), '');
+    expect((await read())['cover'], one);
+    expect(without(await read()), without(_file.works.first));
+    expect((await store.read()).entries, hasLength(_file.entries.length));
+    expect(await store.setCover(_work, two, now), one);
+    // an undo of the first isn't over the second
+    expect(await store.setCover(_work, '', now, expected: one), isNull);
+    expect((await read())['cover'], two);
+    expect(await store.setCover(_work, '', now, expected: two), two);
+    expect((await read()).containsKey('cover'), isFalse);
+    // a work deleted meanwhile doesn't come back
+    await store.deleteWork(_work);
+    expect(await store.setCover(_work, one, now), isNull);
+    expect((await store.read()).works, hasLength(1));
+  });
+
   test('a work and an entry can\'t have the same ID', () async {
     await store.saveWork(_w(_work));
     await store.saveEntry(_e(_id(2)));
