@@ -71,11 +71,9 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
   @override
   Widget build(BuildContext context) {
     final cover = _cover;
-    final made = CustomPaint(
-      painter: _TitlePage(
-        title: '${widget.work['title'] ?? ''}',
-        year: '${widget.work['year'] ?? ''}',
-      ),
+    final made = TitleCover(
+      title: '${widget.work['title'] ?? ''}',
+      foot: '${widget.work['year'] ?? ''}',
     );
     final still = MediaQuery.disableAnimationsOf(context);
     // the title is beside every cover, so it isn't read twice
@@ -155,14 +153,34 @@ int _hash(String text) {
 /// The colour the cover made for a title has
 Color diaryCoverTone(Object? title) => _tones[_hash(diaryFold(title)) % 8];
 
-/// A title page: the title written down the page, as on the spine of a
-/// Japanese book, or across it in Latin letters, over a large disc placed
-/// by the title, with the year at the foot
-class _TitlePage extends CustomPainter {
-  _TitlePage({required this.title, required this.year});
+/// A cover made of a [title], for works and books that have none, with a
+/// line at the [foot]: the year of a work, the author of a book
+class TitleCover extends StatelessWidget {
+  const TitleCover(
+      {super.key, required this.title, this.foot = '', this.top = 0});
 
   final String title;
-  final String year;
+  final String foot;
+
+  /// Room kept above the title, for marks over the cover
+  final double top;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _TitlePage(title: title, foot: foot, top: top),
+        child: const SizedBox.expand(),
+      );
+}
+
+/// A title page: the title written down the page, as on the spine of a
+/// Japanese book, or across it in Latin letters, over a large disc placed
+/// by the title, with a line at the foot
+class _TitlePage extends CustomPainter {
+  _TitlePage({required this.title, required this.foot, this.top = 0});
+
+  final String title;
+  final String foot;
+  final double top;
 
   static const _fonts = ['Hiragino Mincho ProN', 'Noto Serif CJK JP', 'serif'];
 
@@ -202,18 +220,19 @@ class _TitlePage extends CustomPainter {
       w * (0.42 + (hash >> 13) % 4 / 10),
       Paint()..color = _cream.withValues(alpha: 0.10),
     );
-    final small = w < 72;
+    final small = w < 64;
     final margin = w * (small ? 0.14 : 0.12);
-    if (year.isNotEmpty && !small) {
-      final text = _text(year, max(8, w * 0.075));
+    if (foot.isNotEmpty && !small) {
+      final text =
+          _text(foot, max(8, w * 0.075), width: w - margin * 2, lines: 1);
       text.paint(canvas, Offset(margin, h - margin - text.height));
     }
     final room = Size(w - margin * 2,
-        h - margin * (small ? 2 : 2.6) - (small ? 0 : max(8, w * 0.075)));
+        h - top - margin * (small ? 2 : 2.6) - (small ? 0 : max(8, w * 0.075)));
     if (_japanese.hasMatch(title)) {
-      _down(canvas, Offset(margin, margin), room, w);
+      _down(canvas, Offset(margin, margin + top), room, w);
     } else {
-      _across(canvas, Offset(margin, margin), room, w);
+      _across(canvas, Offset(margin, margin + top), room, w);
     }
     canvas.restore();
   }
@@ -270,7 +289,8 @@ class _TitlePage extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TitlePage old) => old.title != title || old.year != year;
+  bool shouldRepaint(_TitlePage old) =>
+      old.title != title || old.foot != foot || old.top != top;
 }
 
 /// The cover, large and out of focus, behind the top of a work's screen

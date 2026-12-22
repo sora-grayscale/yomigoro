@@ -8,6 +8,7 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
 import 'package:openreads/ui/book_screen/book_screen.dart';
 
 /// 「次に読むなら」 above the books not read yet: up to three of them, each
@@ -124,7 +125,6 @@ class _Pick extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cover = pick.book.getCoverFile();
     final reason = _reason();
     final title = [pick.book.title, pick.book.subtitle]
         .whereType<String>()
@@ -133,34 +133,14 @@ class _Pick extends StatelessWidget {
     final thumbnail = SizedBox(
       width: 52,
       height: 78,
-      child: cover != null
-          ? Hero(
-              tag: 'next_${pick.book.id}',
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: Image.file(
-                  cover,
-                  fit: BoxFit.cover,
-                  cacheWidth: 156,
-                ),
-              ),
-            )
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(3),
-              ),
-              child: Icon(
-                Icons.menu_book,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+      child: BookCover(
+          book: pick.book, heroTag: 'next_${pick.book.id}', cacheWidth: 156),
     );
     return Material(
       color: theme.colorScheme.secondaryContainer.withAlpha(150),
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         onTap: () => _open(context),
         child: Padding(
           padding: const EdgeInsets.all(8),
