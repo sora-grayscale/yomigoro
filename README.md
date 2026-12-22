@@ -164,7 +164,7 @@ cd yomigoro
 
 - `submodules/flutter` はリリースと同じ版の Flutter です。`git pull` の後は `git submodule update --init` で更新してください。
 - Android のデバッグ版は別のアプリ（灰色のアイコン、「よみごろ Debug」）として入るので、普段のデータには影響しません。
-- iPhone 版は `flutter build ios --release --no-codesign` で作ります（Xcode と、Xcode 側で iOS プラットフォームの追加が必要）。配り方は [iPhone 配信の比較](docs/iphone-distribution.md) にまとめています。
+- iPhone 版は `flutter build ios --release --no-codesign` で作ります（Xcode と、Xcode 側で iOS プラットフォームの追加が必要）。配り方は [iPhone 配信の比較](docs/iphone-distribution.md) にまとめています。GitHub Actions が落ちた時や急ぐ時は、タグをチェックアウトして `tool/release_ios.sh <タグ名>` を実行すると、手元の Mac で作った IPA と `sidestore.json` をリリースに付けられます。
 - テストは `./submodules/flutter/bin/flutter test` で実行します。
 - アイコンは `tool/make_icons.py` で作っています。
 - `v<本家のバージョン>-ja.<番号>`（例：`v2.13.0-ja.45`）のタグを push すると、GitHub Actions が APK をビルド・署名して Releases に公開し、続けて未署名の iPhone 用 IPA を添付します。タグを付ける前に `docs/releases/<タグ名>.md` をコミットしておくと、その内容がリリースの説明になります。
