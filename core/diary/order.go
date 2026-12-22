@@ -1,6 +1,7 @@
 package diary
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -273,6 +274,40 @@ func FoldedNotes(entries []Row) map[string]string {
 		}
 	}
 	return out
+}
+
+// Month gives the works of a month ("2026-12") for a calendar: by day
+// ("2026-12-21") the works with entries of that day, each once, those seen
+// before those only written about, the newest first; and by the month
+// itself those of entries whose day isn't known.
+func Month(entries []Row, month string) map[string][]string {
+	days := map[string][]string{}
+	sorted := Timeline(entries)
+	for _, seen := range []bool{true, false} {
+		for _, e := range sorted {
+			date, work := text(e, "date"), text(e, "work_id")
+			if len(date) < 7 || date[:7] != month || (text(e, "type") == Viewing) != seen {
+				continue
+			}
+			if !slices.Contains(days[date], work) {
+				days[date] = append(days[date], work)
+			}
+		}
+	}
+	return days
+}
+
+// Months gives the months with entries, the newest first. Entries of a
+// year or no date are in none.
+func Months(entries []Row) []string {
+	months := []string{}
+	for _, e := range Timeline(entries) {
+		date := text(e, "date")
+		if len(date) >= 7 && !slices.Contains(months, date[:7]) {
+			months = append(months, date[:7])
+		}
+	}
+	return months
 }
 
 // FoundWork is a work found on Wikidata, not in the diary yet, with the

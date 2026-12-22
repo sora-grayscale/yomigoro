@@ -715,6 +715,13 @@ abstract class LocaleKeys {
   static const diary_tmdb_key_failed = 'diary_tmdb_key_failed';
   static const diary_view_grid = 'diary_view_grid';
   static const diary_view_list = 'diary_view_list';
+  static const diary_calendar = 'diary_calendar';
+  static const diary_calendar_month = 'diary_calendar_month';
+  static const diary_calendar_undated = 'diary_calendar_undated';
+  static const diary_calendar_record = 'diary_calendar_record';
+  static const diary_calendar_now = 'diary_calendar_now';
+  static const diary_calendar_other = 'diary_calendar_other';
+  static const diary_calendar_none = 'diary_calendar_none';
   static const diary_wikidata_none = 'diary_wikidata_none';
   static const diary_wikidata_none_kana = 'diary_wikidata_none_kana';
   static const diary_wikidata_no_more = 'diary_wikidata_no_more';

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -13,6 +14,9 @@ import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_store.dart';
 import 'package:openreads/main.dart' show snackbarKey;
 import 'package:openreads/resources/wikidata_search.dart';
+import 'package:openreads/ui/diary_screen/diary_calendar.dart';
+import 'package:openreads/ui/diary_screen/diary_items.dart';
+import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_screen.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
@@ -266,6 +270,159 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('もう一度試す'), findsOneWidget);
     expect(above(tester, 'Wikidataにつながりません'), before);
+  });
+
+  group('the calendar', () {
+    final today = Diary.today();
+
+    Future<void> showCalendar(WidgetTester tester,
+        {double width = 412, double scale = 1}) async {
+      await pumpAt(tester, const DiaryScreen(), width: width, scale: scale);
+      await tester.tap(find.text('カレンダー'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> leave(WidgetTester tester) async {
+      tester
+          .state<NavigatorState>(find.byType(Navigator).first)
+          .popUntil((route) => route.isFirst);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('記録'));
+      await tester.pumpAndSettle();
+    }
+
+    forEachSize('fits', (tester, width, scale) async {
+      Diary.current.value = DiaryFile(_diary.works, [
+        _e(1, _spirited, {'date': today}),
+        _e(2, _long, {'date': today}),
+        _e(3, _long, {'date': today.substring(0, 7)}),
+      ]);
+      await showCalendar(tester, width: width, scale: scale);
+      expect(find.text('+1'), findsOneWidget);
+      await leave(tester);
+    });
+
+    testWidgets('a day opens what was felt on it', (tester) async {
+      Diary.current.value = DiaryFile(_diary.works, [
+        _e(1, _spirited, {'date': today, 'text': '湯気の向こう'}),
+        _e(2, _spirited, {'date': '2001-07-20', 'text': '初めて'}),
+      ]);
+      await showCalendar(tester);
+      await tester.tap(find.bySemanticsLabel(RegExp('千と千尋の神隠し')).first);
+      await tester.pumpAndSettle();
+      expect(find.text('湯気の向こう'), findsOneWidget);
+      expect(find.text('初めて'), findsNothing);
+      await leave(tester);
+    });
+
+    testWidgets('a day without entries starts one of that day', (tester) async {
+      Diary.current.value = DiaryFile(_diary.works, [
+        _e(1, _spirited, {'date': '2001-07-20'}),
+      ]);
+      await showCalendar(tester);
+      await tester.tap(find.byTooltip('前の月'));
+      await tester.pumpAndSettle();
+      final now = DateTime.parse(today);
+      final day = DateTime(now.year, now.month - 1, 5);
+      await tester.tap(
+          find.bySemanticsLabel(RegExp('${day.year}年${day.month}月5日、記録なし')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<EntrySheet>(find.byType(EntrySheet)).date,
+          diaryDay(day));
+      expect(
+          find.textContaining('${day.month}月5日',
+              findRichText: true, skipOffstage: false),
+          findsWidgets);
+      Navigator.of(tester.element(find.byType(EntrySheet))).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('次の月'));
+      await tester.pumpAndSettle();
+      await leave(tester);
+    });
+
+    testWidgets('days can be opened by screen readers', (tester) async {
+      final handle = tester.ensureSemantics();
+      Diary.current.value = DiaryFile(_diary.works, [
+        _e(1, _spirited, {'date': today, 'text': '湯気の向こう'}),
+      ]);
+      await showCalendar(tester);
+      final day =
+          tester.getSemantics(find.bySemanticsLabel(RegExp('千と千尋の神隠し')).first);
+      expect(day.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      day.owner!.performAction(day.id, SemanticsAction.tap);
+      await tester.pumpAndSettle();
+      expect(find.text('湯気の向こう'), findsOneWidget);
+      handle.dispose();
+      await leave(tester);
+    });
+
+    testWidgets('nothing can be logged on a day ahead', (tester) async {
+      final now = DateTime.parse(today);
+      final ahead = DateTime(now.year, now.month + 1, 5);
+      Diary.current.value = DiaryFile(_diary.works, [
+        _e(1, _spirited, {'date': diaryDay(ahead)}),
+      ]);
+      await showCalendar(tester);
+      await tester.tap(find.byTooltip('次の月'));
+      await tester.pumpAndSettle();
+      final date = '${ahead.year}年${ahead.month}月';
+      await tester.tap(find.bySemanticsLabel(RegExp('${date}6日、記録なし')));
+      await tester.pumpAndSettle();
+      expect(find.byType(EntrySheet), findsNothing);
+      await tester.tap(find.bySemanticsLabel(RegExp('${date}5日、千と')));
+      await tester.pumpAndSettle();
+      expect(find.byType(DiaryEntryItem), findsOneWidget);
+      expect(find.text('この日に観た作品を記録'), findsNothing);
+      await leave(tester);
+      // back to this month for the tests after
+      await tester.tap(find.text('カレンダー'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('前の月'));
+      await tester.pumpAndSettle();
+      await leave(tester);
+    });
+
+    testWidgets('a month long ago is two taps away', (tester) async {
+      Diary.current.value = DiaryFile(_diary.works, [
+        _e(1, _spirited, {'date': '2001-07-20'}),
+      ]);
+      await showCalendar(tester);
+      await tester.tap(find.byTooltip('月を選ぶ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, '2001年7月'));
+      await tester.pumpAndSettle();
+      expect(
+          find.bySemanticsLabel(RegExp('2001年7月20日、千と千尋の神隠し')), findsOneWidget);
+      // kept while looking at the works
+      await tester.tap(find.text('作品'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('カレンダー'));
+      await tester.pumpAndSettle();
+      expect(find.text('2001年7月'), findsOneWidget);
+      // a slow drag goes on a month, or back before the first entry
+      Future<void> drag(double by) async {
+        await tester.timedDrag(find.byType(DiaryCalendar), Offset(by, 0),
+            const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+      }
+
+      await drag(150);
+      expect(find.text('2001年6月'), findsOneWidget);
+      await drag(-150);
+      expect(find.text('2001年7月'), findsOneWidget);
+      await tester.tap(find.byTooltip('月を選ぶ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('今月'));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<IconButton>(find.ancestor(
+                  of: find.byIcon(Icons.chevron_right_rounded),
+                  matching: find.byType(IconButton)))
+              .onPressed,
+          isNull);
+      await leave(tester);
+    });
   });
 
   forEachSize('the wall of covers', (tester, width, scale) async {

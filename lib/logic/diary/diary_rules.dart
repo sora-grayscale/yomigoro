@@ -513,6 +513,35 @@ Map<String, String> diaryFoldedNotes(Iterable<DiaryRow> entries) {
   return out;
 }
 
+/// The works of a [month] ("2026-12") for a calendar: by day
+/// ("2026-12-21") the works with entries of that day, each once, those seen
+/// before those only written about, the newest first; and by the month
+/// itself those of entries whose day isn't known
+Map<String, List<String>> diaryMonth(Iterable<DiaryRow> entries, String month) {
+  final days = <String, List<String>>{};
+  final sorted = diaryTimeline(entries);
+  for (final seen in [true, false]) {
+    for (final entry in sorted) {
+      final date = _text(entry, 'date');
+      if (!date.startsWith(month) || (entry['type'] == diaryViewing) != seen) {
+        continue;
+      }
+      final works = days.putIfAbsent(date, () => []);
+      final work = _text(entry, 'work_id');
+      if (!works.contains(work)) works.add(work);
+    }
+  }
+  return days;
+}
+
+/// The months with entries, the newest first. Entries of a year or no
+/// date are in none.
+List<String> diaryMonths(Iterable<DiaryRow> entries) => {
+      for (final entry in diaryTimeline(entries))
+        if (_text(entry, 'date').length >= 7)
+          _text(entry, 'date').substring(0, 7),
+    }.toList();
+
 /// A work found on Wikidata, not in the diary yet, with the names it has
 /// there
 class DiaryFoundWork {
