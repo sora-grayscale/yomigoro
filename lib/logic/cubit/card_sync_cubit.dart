@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
+import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/ja/card_sync_engine.dart';
 import 'package:openreads/logic/ja/card_sync_state.dart';
 import 'package:openreads/logic/ja/identity.dart';
 import 'package:openreads/logic/ja/prekey_store.dart';
 import 'package:openreads/model/book.dart';
-import 'package:openreads/model/reading_card.dart';
 
 /// The exchange of cards with friends over Nostr relays (#34), only after
 /// I turned it on
@@ -89,9 +89,17 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
     if (!state.enabled) return;
     try {
       final identity = await Identity.load();
+      final shelf = await books;
+      // a card without the works, while the diary isn't read yet, would
+      // take them back from friends for hours
+      if (friends.state.scope.works) {
+        await Diary.loaded.timeout(const Duration(seconds: 30));
+      }
+      // what is shared may have been changed meanwhile
       final friendsState = friends.state;
       final built = buildCard(
-        await books,
+        shelf,
+        diary: Diary.current.value,
         scope: friendsState.scope,
         id: friendsState.myId,
         name: friendsState.myName,
@@ -108,12 +116,7 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
         state,
         identityPrivateKey: identity.privateKey,
         identityPublicKey: identity.publicKey,
-        card: ReadingCard(
-          fromId: built.fromId,
-          fromName: built.fromName,
-          updatedAt: changedAt,
-          books: built.books,
-        ),
+        card: built.at(changedAt),
         cardHash: hash,
         friendKeys: friendsState.friendKeys,
         cancelled: () => !state.enabled,

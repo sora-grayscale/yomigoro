@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -28,7 +29,13 @@ class Diary {
     final load = ++_loads;
     final file = await _db.read();
     if (load == _loads) current.value = file;
+    if (!_loaded.isCompleted) _loaded.complete();
   }
+
+  static final _loaded = Completer<void>();
+
+  /// Done once the diary was read, so that an empty one isn't taken for it
+  static Future<void> get loaded => _loaded.future;
 
   static final _random = Random.secure();
 

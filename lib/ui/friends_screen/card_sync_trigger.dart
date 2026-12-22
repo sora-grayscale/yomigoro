@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/logic/cubit/card_sync_cubit.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
+import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/ja/card_sync_state.dart';
 import 'package:openreads/main.dart';
 
@@ -50,18 +51,26 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
       _sync();
     });
     // the first list is the books there were
-    _books = bookCubit.allBooks.skip(1).listen((_) {
-      _debounce?.cancel();
-      _debounce = Timer(
-        const Duration(minutes: 1),
-        () => _sync(const Duration(minutes: 1)),
-      );
-    });
+    _books = bookCubit.allBooks.skip(1).listen((_) => _syncLater());
+    Diary.current.addListener(_onDiary);
+  }
+
+  void _onDiary() {
+    if (context.read<FriendsCubit>().state.scope.works) _syncLater();
+  }
+
+  void _syncLater() {
+    _debounce?.cancel();
+    _debounce = Timer(
+      const Duration(minutes: 1),
+      () => _sync(const Duration(minutes: 1)),
+    );
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    Diary.current.removeListener(_onDiary);
     _books?.cancel();
     _debounce?.cancel();
     super.dispose();

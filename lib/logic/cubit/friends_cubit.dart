@@ -357,6 +357,8 @@ class FriendsCubit extends HydratedCubit<FriendsState> {
               toRead: scope['to_read'] == true,
               unfinished: scope['unfinished'] == true,
               wanted: scope['wanted'] == true,
+              seenWorks: scope['seen_works'] == true,
+              wantedWorks: scope['wanted_works'] == true,
             )
           : const ShareScope(),
       lastSharedAt: json['last_shared_at'] is String
@@ -381,6 +383,8 @@ class FriendsCubit extends HydratedCubit<FriendsState> {
           'to_read': state.scope.toRead,
           'unfinished': state.scope.unfinished,
           'wanted': state.scope.wanted,
+          'seen_works': state.scope.seenWorks,
+          'wanted_works': state.scope.wantedWorks,
         },
         if (state.lastSharedAt != null)
           'last_shared_at': state.lastSharedAt!.toUtc().toIso8601String(),

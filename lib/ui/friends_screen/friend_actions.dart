@@ -17,6 +17,7 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
 import 'package:openreads/logic/cubit/default_book_tags_cubit.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
+import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
@@ -38,6 +39,7 @@ String ratingText(int rating) {
 Future<void> shareMyCard(BuildContext context, {Rect? origin}) async {
   final cubit = context.read<FriendsCubit>();
   final books = await bookCubit.allBooks.first;
+  await Diary.loaded;
   if (!context.mounted) return;
 
   // whether to seal it for the friends with a key
@@ -51,6 +53,7 @@ Future<void> shareMyCard(BuildContext context, {Rect? origin}) async {
   final now = DateTime.now();
   final card = buildCard(
     books,
+    diary: Diary.current.value,
     scope: state.scope,
     id: state.myId,
     name: state.myName,

@@ -78,6 +78,20 @@ type cases struct {
 		Entries []Row
 		Expect  []Going
 	} `json:"continuing"`
+	Share []struct {
+		Name    string
+		Today   string
+		Seen    bool
+		Wanted  bool
+		Works   []Row
+		Entries []Row
+		Expect  []Shared
+	} `json:"share"`
+	SameShared []struct {
+		Name   string
+		A, B   Shared
+		Expect bool
+	} `json:"same_shared"`
 	Months []struct {
 		Name    string              `json:"name"`
 		Entries []Row               `json:"entries"`
@@ -313,6 +327,23 @@ func TestWanted(t *testing.T) {
 	for _, c := range load(t).Wanted {
 		if got := Wanted(c.Works, c.Entries); !reflect.DeepEqual(got, c.Expect) {
 			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
+		}
+	}
+}
+
+func TestShare(t *testing.T) {
+	for _, c := range load(t).Share {
+		got := Share(c.Works, c.Entries, c.Today, c.Seen, c.Wanted)
+		if !reflect.DeepEqual(got, c.Expect) {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
+		}
+	}
+}
+
+func TestSameShared(t *testing.T) {
+	for _, c := range load(t).SameShared {
+		if got := SameShared(c.A, c.B); got != c.Expect || SameShared(c.B, c.A) != got {
+			t.Errorf("%s: got %v", c.Name, got)
 		}
 	}
 }
