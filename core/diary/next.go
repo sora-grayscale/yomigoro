@@ -44,6 +44,12 @@ func NextPart(part string) string {
 		return strings.Repeat("0", max(0, len(digits)-len(next))) + next
 	}
 	if m := episodeJa.FindStringSubmatch(part); m != nil {
+		// S210〜12話: where the season ends can't be told
+		if season := m[1]; season != "" && season[len(season)-1] >= '0' &&
+			season[len(season)-1] <= '9' &&
+			(m[3] != "" && m[2] == "" || m[3] == "" && m[4] == "") {
+			return ""
+		}
 		if m[3] != "" {
 			first, _ := strconv.Atoi(m[3])
 			last, _ := strconv.Atoi(m[5])
@@ -72,13 +78,15 @@ func NextPart(part string) string {
 // Next gives the part to offer for a work watched by episodes: the one
 // after its newest viewing. Only that one is read: with a part it can't
 // tell, an older one may lead to an episode already seen. Someone who
-// starts again from 第1話 is so offered 第2話.
-func Next(work Row, entries []Row) string {
-	part, _ := next(work, entries)
+// starts again from 第1話 is so offered 第2話. Nothing is offered while the
+// newest viewing is of a day after today: one logged today would be older
+// than it, and the same part offered again.
+func Next(work Row, entries []Row, today string) string {
+	part, _ := next(work, entries, today)
 	return part
 }
 
-func next(work Row, entries []Row) (string, Row) {
+func next(work Row, entries []Row, today string) (string, Row) {
 	if !Episodic(work) {
 		return "", nil
 	}
@@ -89,7 +97,7 @@ func next(work Row, entries []Row) (string, Row) {
 			newest = e
 		}
 	}
-	if newest == nil {
+	if newest == nil || text(newest, "date") > today {
 		return "", nil
 	}
 	return NextPart(text(newest, "part")), newest
@@ -106,8 +114,7 @@ const GoingDays = 30
 
 // Continuing gives the works to go on with (続きから) on the day today
 // ("2026-12-22"), the last seen first: those with a next part whose newest
-// viewing is of a known day not over GoingDays ago. A day ahead counts too,
-// it is today further east.
+// viewing is of a known day not over GoingDays ago.
 func Continuing(works, entries []Row, today string) []Going {
 	day, err := time.Parse("2006-01-02", today)
 	if err != nil {
@@ -122,7 +129,7 @@ func Continuing(works, entries []Row, today string) []Going {
 	last := map[string]Row{}
 	for _, w := range works {
 		id := text(w, "id")
-		part, newest := next(w, byWork[id])
+		part, newest := next(w, byWork[id], today)
 		if part == "" {
 			continue
 		}
@@ -130,7 +137,7 @@ func Continuing(works, entries []Row, today string) []Going {
 		if err != nil {
 			continue
 		}
-		if days := int(day.Sub(seen).Hours() / 24); days < -1 || days > GoingDays {
+		if days := int(day.Sub(seen).Hours() / 24); days > GoingDays {
 			continue
 		}
 		last[id] = newest

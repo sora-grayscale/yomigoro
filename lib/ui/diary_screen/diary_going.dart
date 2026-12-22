@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
@@ -10,16 +8,16 @@ import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 
-bool _recording = false;
+// the works something is being logged of
+final _recording = <Object?>{};
 
 /// Logs [part] of a series as seen today, at once: the feeling can be
 /// written from the message, or it is undone there
 Future<void> recordNextPart(
     BuildContext context, DiaryRow work, String part) async {
   // a press that came twice isn't two episodes
-  if (_recording) return;
-  _recording = true;
-  Timer(const Duration(milliseconds: 600), () => _recording = false);
+  if (!_recording.add(work['id'])) return;
+  final again = Future<void>.delayed(const Duration(milliseconds: 600));
   final navigator = Navigator.of(context);
   final now = Diary.now();
   final id = Diary.newId();
@@ -36,6 +34,9 @@ Future<void> recordNextPart(
   } catch (error) {
     showDiarySnackBar(diaryErrorText(error));
     return;
+  } finally {
+    // not before it is saved, and the next is offered
+    again.then((_) => _recording.remove(work['id']));
   }
   showDiarySnackBar(
     LocaleKeys.diary_next_saved.tr(args: [work['title'] as String, part]),
@@ -103,7 +104,7 @@ class _DiaryGoingRowState extends State<DiaryGoingRow> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (final id in _order) ...[
-                if (id != _order.first) const SizedBox(width: 20),
+                if (id != _order.first) const SizedBox(width: 16),
                 _Going(
                   key: ValueKey(id),
                   work: byId[id]!,
@@ -136,57 +137,53 @@ class _Going extends StatelessWidget {
     final title = work['title'] as String;
     final said = LocaleKeys.diary_next_watched.tr(args: [part]);
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5);
+    final style = DiaryText(context);
+    // narrow, for the buttons of two to be seen at once
     return SizedBox(
-      width: 56 + 12 + 136 * scale,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      width: 148 * scale,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
             button: true,
-            label: title,
+            label: '$title、${LocaleKeys.diary_open_work.tr()}',
+            excludeSemantics: true,
+            onTap: onOpen,
             child: InkWell(
               borderRadius: BorderRadius.circular(diaryCoverRadius),
               onTap: onOpen,
-              child: ExcludeSemantics(
-                child: DiaryCoverImage(work: work, width: 56),
+              child: Row(
+                children: [
+                  DiaryCoverImage(work: work, width: 40),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: style.caption,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 4),
-                ExcludeSemantics(
-                  child: Text(
-                    title,
-                    style: DiaryText(context).caption,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Semantics(
-                  button: true,
-                  label: '$title、$said',
-                  excludeSemantics: true,
-                  onTap: () => recordNextPart(context, work, part),
-                  child: FilledButton.tonal(
-                    onPressed: () => recordNextPart(context, work, part),
-                    style: FilledButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.onSurface,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      minimumSize: const Size(0, 44),
-                    ),
-                    // what is pressed is told whole, smaller if long
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(said, maxLines: 1, softWrap: false),
-                    ),
-                  ),
-                ),
-              ],
+          const SizedBox(height: 8),
+          Semantics(
+            button: true,
+            label: '$title、$said',
+            excludeSemantics: true,
+            onTap: () => recordNextPart(context, work, part),
+            child: FilledButton.tonal(
+              onPressed: () => recordNextPart(context, work, part),
+              style: FilledButton.styleFrom(
+                foregroundColor: style.colors.onSurface,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                minimumSize: const Size(0, 44),
+              ),
+              // told whole, on more lines if long
+              child: Text(said, textAlign: TextAlign.center),
             ),
           ),
         ],

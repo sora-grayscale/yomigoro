@@ -135,7 +135,7 @@ class WorkScreen extends StatelessWidget {
           if (date.isNotEmpty) newer = date;
         }
 
-        final next = diaryNext(work, Diary.entriesOf(workId));
+        final next = diaryNext(work, Diary.entriesOf(workId), Diary.today());
         final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
         return Scaffold(
           extendBodyBehindAppBar: true,

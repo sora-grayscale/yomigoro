@@ -344,7 +344,7 @@ func TestContinuing(t *testing.T) {
 		}
 		for _, w := range c.Works {
 			for _, g := range got {
-				if g.ID == text(w, "id") && Next(w, c.Entries) != g.Part {
+				if g.ID == text(w, "id") && Next(w, c.Entries, c.Today) != g.Part {
 					t.Errorf("%s: Next differs", c.Name)
 				}
 			}

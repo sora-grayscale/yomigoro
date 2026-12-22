@@ -32,6 +32,13 @@ String diaryNextPart(String part) {
   if (text == '前編') return '後編';
   final ja = _episodeJa.firstMatch(text);
   if (ja != null) {
+    // S210〜12話: where the season ends can't be told
+    final season = ja[1];
+    if (season != null &&
+        RegExp(r'[0-9]$').hasMatch(season) &&
+        (ja[3] != null ? ja[2]! : ja[4]!).isEmpty) {
+      return '';
+    }
     final first = ja[3];
     if (first != null && int.parse(first) >= int.parse(ja[5]!)) return '';
     final next = _after(ja[5]!);
@@ -48,12 +55,14 @@ String diaryNextPart(String part) {
   return '';
 }
 
-DiaryRow? _newestViewing(Iterable<DiaryRow> entries) {
+DiaryRow? _newestViewing(Iterable<DiaryRow> entries, String today) {
   DiaryRow? newest;
   for (final entry in entries) {
     if (entry['type'] != diaryViewing) continue;
     if (newest == null || diaryEntryIsNewer(entry, newest)) newest = entry;
   }
+  // one logged today would be older than it, and the same part offered again
+  if ('${newest?['date'] ?? ''}'.compareTo(today) > 0) return null;
   return newest;
 }
 
@@ -65,11 +74,12 @@ String _partOf(DiaryRow? entry) {
 /// The part to offer for a work watched by episodes, of its [entries]: the
 /// one after its newest viewing, empty when that can't be told. Only that
 /// one is read, as an older one may lead to an episode already seen.
-/// Someone who starts again from 第1話 is so offered 第2話.
-String diaryNext(DiaryRow work, Iterable<DiaryRow> entries) =>
+/// Someone who starts again from 第1話 is so offered 第2話. Nothing is offered
+/// while the newest viewing is of a day after [today].
+String diaryNext(DiaryRow work, Iterable<DiaryRow> entries, String today) =>
     diaryEpisodic(work)
         ? _partOf(_newestViewing(
-            entries.where((entry) => entry['work_id'] == work['id'])))
+            entries.where((entry) => entry['work_id'] == work['id']), today))
         : '';
 
 /// A work to go on with, and the part to offer
@@ -83,14 +93,16 @@ class DiaryGoing {
 /// How many days after its last viewing a work is still gone on with
 const diaryGoingDays = 30;
 
-DateTime? _day(Object? date) => date is String && date.length == 10
-    ? DateTime.tryParse('${date}T00:00:00Z')
-    : null;
+DateTime? _day(Object? date) {
+  if (date is! String || date.length != 10) return null;
+  final day = DateTime.tryParse('${date}T00:00:00Z');
+  // 2026-02-30 is no day
+  return day != null && day.toIso8601String().startsWith(date) ? day : null;
+}
 
 /// The works to go on with on the day [today] ("2026-12-22"), the last seen
 /// first: those with a next part whose newest viewing is of a known day not
-/// over [diaryGoingDays] ago. A day ahead counts too, it is today further
-/// east.
+/// over [diaryGoingDays] ago.
 List<DiaryGoing> diaryContinuing(
     Iterable<DiaryRow> works, Iterable<DiaryRow> entries, String today) {
   final day = _day(today);
@@ -103,12 +115,12 @@ List<DiaryGoing> diaryContinuing(
   final going = <DiaryGoing>[];
   for (final work in works) {
     if (!diaryEpisodic(work)) continue;
-    final newest = _newestViewing(byWork[work['id']] ?? const []);
+    final newest = _newestViewing(byWork[work['id']] ?? const [], today);
     final part = _partOf(newest);
     final seen = _day(newest?['date']);
     if (part.isEmpty || seen == null) continue;
     final days = day.difference(seen).inDays;
-    if (days < -1 || days > diaryGoingDays) continue;
+    if (days > diaryGoingDays) continue;
     final id = work['id'] as String;
     last[id] = newest!;
     going.add(DiaryGoing(id, part));

@@ -201,7 +201,7 @@ void main() {
         ], c['expect']);
         for (final one in going) {
           final work = works.firstWhere((work) => work['id'] == one.id);
-          expect(diaryNext(work, entries), one.part);
+          expect(diaryNext(work, entries, c['today'] as String), one.part);
         }
       });
     }

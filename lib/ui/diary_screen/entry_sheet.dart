@@ -1047,9 +1047,14 @@ class _EntrySheetState extends State<EntrySheet> {
       final entries = work == null
           ? const <DiaryRow>[]
           : Diary.entriesOf(work['id'] as String);
-      next = entries.any((entry) => entry['type'] == diaryViewing)
-          ? diaryNext(work!, entries)
-          : LocaleKeys.diary_first_part.tr();
+      final diary = Diary.current.value;
+      if (entries.any((entry) => entry['type'] == diaryViewing)) {
+        next = diaryNext(work!, entries, Diary.today());
+      } else if (work != null ||
+          // it may turn out to be of a work there is, far on
+          diarySame(diary.works, diary.entries, _title.text).isEmpty) {
+        next = LocaleKeys.diary_first_part.tr();
+      }
     }
     final last = LocaleKeys.diary_last_part.tr();
     Widget chip(String label, String part) => ActionChip(

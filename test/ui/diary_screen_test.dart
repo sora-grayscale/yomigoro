@@ -811,6 +811,44 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
       });
 
+      testWidgets('of two series, pressed one after the other, logs both',
+          (tester) async {
+        await start(tester);
+        // both buttons are seen
+        expect(tester.getBottomRight(find.text('第4話を観た')).dx, lessThan(360));
+        await tester.tap(find.text('第17話を観た'));
+        await tester.tap(find.text('第4話を観た'));
+        await settle(tester,
+            () => parts(_long).length == 2 && parts(_spirited).length == 2);
+        await tester.pump(const Duration(seconds: 1));
+      });
+
+      testWidgets('offers nothing while the last is of a day ahead',
+          (tester) async {
+        await start(tester);
+        Diary.save(entry: _e(3, _long, {'date': '9999-01-01', 'part': '第17話'}));
+        await settle(tester, () => parts(_long).length == 2);
+        expect(find.textContaining('第17話を観た'), findsNothing);
+        expect(find.text('第18話を観た'), findsNothing);
+      });
+
+      testWidgets('does not offer the first of a title there is',
+          (tester) async {
+        await start(tester);
+        await pumpAt(tester, const EntrySheet(type: diaryViewing),
+            width: 360, scale: 1.0);
+        await tester.enterText(find.widgetWithText(TextField, '題名'), '新しいドラマ');
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ChoiceChip, 'ドラマ').first);
+        await tester.pump();
+        expect(find.widgetWithText(ActionChip, '第1話', skipOffstage: false),
+            findsOneWidget);
+        await tester.enterText(find.widgetWithText(TextField, '題名'), 'カルテット');
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(ActionChip, '第1話', skipOffstage: false),
+            findsNothing);
+      });
+
       testWidgets('lets the feeling be written of what was logged',
           (tester) async {
         await start(tester);

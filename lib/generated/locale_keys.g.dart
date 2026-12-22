@@ -746,6 +746,7 @@ abstract class LocaleKeys {
   static const diary_next_feeling = 'diary_next_feeling';
   static const diary_first_part = 'diary_first_part';
   static const diary_last_part = 'diary_last_part';
+  static const diary_open_work = 'diary_open_work';
   static const diary_wikidata_none = 'diary_wikidata_none';
   static const diary_wikidata_none_kana = 'diary_wikidata_none_kana';
   static const diary_wikidata_no_more = 'diary_wikidata_no_more';
