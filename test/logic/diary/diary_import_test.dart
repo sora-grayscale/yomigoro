@@ -17,6 +17,18 @@ void main() {
   test('the shared cases are there', () {
     expect(_cases['imports'], isNotEmpty);
     expect(_cases['import_covers'], isNotEmpty);
+    expect(_cases['import_matches'], isNotEmpty);
+  });
+
+  group('diaryImportMatches', () {
+    for (final c in _cases['import_matches'] as List) {
+      test(c['name'], () {
+        expect(diaryImportMatches(_rows(c['works']), _rows(c['rows'])), [
+          for (final m in c['expect'] as List)
+            DiaryImportMatch(m['known'] as String, m['earlier'] as int),
+        ]);
+      });
+    }
   });
 
   group('validDiaryCover', () {

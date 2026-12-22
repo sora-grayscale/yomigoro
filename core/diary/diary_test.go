@@ -143,6 +143,12 @@ type cases struct {
 		Length int    `json:"length"`
 		Expect bool   `json:"expect"`
 	} `json:"import_covers"`
+	ImportMatches []struct {
+		Name   string  `json:"name"`
+		Works  []Row   `json:"works"`
+		Rows   []Row   `json:"rows"`
+		Expect []Match `json:"expect"`
+	} `json:"import_matches"`
 }
 
 func load(t *testing.T) cases {
@@ -483,6 +489,14 @@ func TestValidCover(t *testing.T) {
 		data := make([]byte, c.Length)
 		copy(data, c.Head)
 		if got := ValidCover(data); got != c.Expect {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
+		}
+	}
+}
+
+func TestImportMatches(t *testing.T) {
+	for _, c := range load(t).ImportMatches {
+		if got := ImportMatches(c.Works, c.Rows); !reflect.DeepEqual(got, c.Expect) {
 			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
 		}
 	}

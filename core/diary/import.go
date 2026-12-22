@@ -327,3 +327,38 @@ func ValidCover(data []byte) bool {
 	}
 	return false
 }
+
+// Match is what a work of a file stands for, shown before it's added
+type Match struct {
+	// The ID of the work of the diary it is, "" for a new one
+	Known string `json:"known"`
+	// The place in the file of an earlier work it repeats, -1 for none
+	Earlier int `json:"earlier"`
+}
+
+// ImportMatches tells, for each work of a file (ParseImport), which work
+// of the diary it is, or which earlier work of the file it repeats, by
+// the rule of MergeImport
+func ImportMatches(works []Row, rows []Row) []Match {
+	out := make([]Match, 0, len(rows))
+	all := append([]Row{}, works...)
+	for i, row := range rows {
+		m := Match{Earlier: -1}
+		if known := findWork(all, row); known != nil {
+			if place, ok := known["#"].(int); ok {
+				m.Earlier = place
+			} else {
+				m.Known = text(known, "id")
+			}
+		} else {
+			// stands in for the work it would be, with its place
+			pseudo := Row{"#": i}
+			for key, value := range row {
+				pseudo[key] = value
+			}
+			all = append(all, pseudo)
+		}
+		out = append(out, m)
+	}
+	return out
+}

@@ -6538,5 +6538,106 @@
       "length": 2097153,
       "expect": false
     }
+  ],
+  "import_matches": [
+    {
+      "name": "new, known by ID, known by title and year, and a repeat in the file",
+      "works": [
+        {
+          "id": "a1b2c3d4-0000-4000-8000-000000000001",
+          "kind": "movie",
+          "title": "千と千尋の神隠し",
+          "year": 2001,
+          "external_ids": {
+            "wikidata": "Q155653"
+          },
+          "created": "2026-12-21T01:00:00Z",
+          "updated": "2026-12-21T01:00:00Z"
+        }
+      ],
+      "rows": [
+        {
+          "kind": "movie",
+          "title": "レオン",
+          "year": 1994
+        },
+        {
+          "kind": "movie",
+          "title": "Spirited Away",
+          "external_ids": {
+            "wikidata": "Q155653"
+          }
+        },
+        {
+          "kind": "movie",
+          "title": "せんとちひろのかみかくし",
+          "year": 2001
+        },
+        {
+          "kind": "movie",
+          "title": "ﾚｵﾝ",
+          "year": 1994
+        },
+        {
+          "kind": "movie",
+          "title": "レオン",
+          "year": 2011
+        }
+      ],
+      "expect": [
+        {
+          "known": "",
+          "earlier": -1
+        },
+        {
+          "known": "a1b2c3d4-0000-4000-8000-000000000001",
+          "earlier": -1
+        },
+        {
+          "known": "",
+          "earlier": -1
+        },
+        {
+          "known": "",
+          "earlier": 0
+        },
+        {
+          "known": "",
+          "earlier": -1
+        }
+      ]
+    },
+    {
+      "name": "a repeat of a repeat points at the first",
+      "works": [],
+      "rows": [
+        {
+          "kind": "anime",
+          "title": "ピンポン"
+        },
+        {
+          "kind": "anime",
+          "title": "ぴんぽん"
+        },
+        {
+          "kind": "anime",
+          "title": "ピンポン"
+        }
+      ],
+      "expect": [
+        {
+          "known": "",
+          "earlier": -1
+        },
+        {
+          "known": "",
+          "earlier": 0
+        },
+        {
+          "known": "",
+          "earlier": 0
+        }
+      ]
+    }
   ]
 }

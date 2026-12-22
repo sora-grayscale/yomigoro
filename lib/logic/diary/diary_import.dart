@@ -279,3 +279,49 @@ bool validDiaryCover(List<int> data) {
       starts(const [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) ||
       starts('RIFF'.codeUnits) && starts('WEBP'.codeUnits, 8);
 }
+
+/// What a work of a file stands for, shown before it's added
+class DiaryImportMatch {
+  const DiaryImportMatch(this.known, this.earlier);
+
+  /// The ID of the work of the diary it is, '' for a new one
+  final String known;
+
+  /// The place in the file of an earlier work it repeats, -1 for none
+  final int earlier;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DiaryImportMatch &&
+      other.known == known &&
+      other.earlier == earlier;
+
+  @override
+  int get hashCode => Object.hash(known, earlier);
+
+  @override
+  String toString() => 'DiaryImportMatch($known, $earlier)';
+}
+
+/// For each work of a file ([parseDiaryImport]), which work of the diary
+/// it is, or which earlier work of the file it repeats, by the rule of
+/// [mergeDiaryImport]
+List<DiaryImportMatch> diaryImportMatches(
+    List<DiaryRow> works, List<DiaryRow> rows) {
+  final out = <DiaryImportMatch>[];
+  final all = [...works];
+  for (var i = 0; i < rows.length; i++) {
+    final known = _findWork(all, rows[i]);
+    if (known != null) {
+      final place = known['#'];
+      out.add(place is int
+          ? DiaryImportMatch('', place)
+          : DiaryImportMatch(known['id'] as String, -1));
+    } else {
+      // stands in for the work it would be, with its place
+      all.add({...rows[i], '#': i});
+      out.add(const DiaryImportMatch('', -1));
+    }
+  }
+  return out;
+}

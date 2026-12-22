@@ -70,11 +70,21 @@ class DiaryImportFile {
     return plain;
   }
 
-  /// Adds the works to the diary, with their covers
-  Future<DiaryImport> apply() async {
+  /// The image of a work of the file, if it names one that is there
+  Uint8List? coverOf(DiaryRow row) {
+    final cover = row['cover'];
+    return cover is String ? covers[_plain(cover)] : null;
+  }
+
+  /// Adds the works to the diary, with their covers: those at [chosen]
+  /// places in the file, or all of them
+  Future<DiaryImport> apply([Iterable<int>? chosen]) async {
     final diary = Diary.current.value;
+    final picked = chosen == null
+        ? rows
+        : [for (final i in chosen.toList()..sort()) rows[i]];
     final merged = mergeDiaryImport(
-        diary.works, diary.entries, rows, Diary.newId, Diary.now());
+        diary.works, diary.entries, picked, Diary.newId, Diary.now());
     final images = <String, List<int>>{
       for (final entry in merged.covers.entries)
         if (covers[_plain(entry.value)] != null)

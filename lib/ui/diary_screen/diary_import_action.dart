@@ -8,6 +8,7 @@ import 'package:openreads/core/helpers/incoming_cards.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary_import_file.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/ui/diary_screen/diary_import_sheet.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart'
     show showDiarySnackBar;
 import 'package:saf_util/saf_util.dart';
@@ -26,7 +27,18 @@ Future<void> importDiaryWorks(BuildContext context) async {
   try {
     final file = await readDiaryImportFile(
         bytes is Uint8List ? bytes : Uint8List.fromList(bytes));
-    final added = await file.apply();
+    if (file.rows.isEmpty) {
+      showDiarySnackBar(LocaleKeys.diary_import_nothing.tr());
+      return;
+    }
+    if (!context.mounted) return;
+    // seen and ticked before anything is kept
+    final chosen = await showDiaryImportSheet(context, file);
+    if (chosen == null) {
+      showDiarySnackBar(LocaleKeys.diary_import_cancelled.tr());
+      return;
+    }
+    final added = await file.apply(chosen);
     if (added.added == 0 && added.known == 0) {
       showDiarySnackBar(LocaleKeys.diary_import_nothing.tr());
     } else if (added.known == 0) {
