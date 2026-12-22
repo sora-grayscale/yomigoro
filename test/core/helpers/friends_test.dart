@@ -291,7 +291,7 @@ void main() {
       final found = recommendationsFor([friend], []);
       expect(found, hasLength(1));
       expect(found.single.isSeries, isTrue);
-      expect(found.single.title, '鬼滅の刃 1');
+      expect(found.single.book.title, '鬼滅の刃 1');
       expect(found.single.rating, 50);
     });
 
@@ -302,7 +302,7 @@ void main() {
         _theirs('鬼滅の刃 1'),
       ]);
       final found = recommendationsFor([a, b], []);
-      expect(found.single.title, '鬼滅の刃 1');
+      expect(found.single.book.title, '鬼滅の刃 1');
       expect(found.single.from, ['A', 'B']);
     });
 

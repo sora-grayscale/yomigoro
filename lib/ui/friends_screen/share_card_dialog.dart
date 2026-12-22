@@ -77,6 +77,8 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
     final hidden = widget.diary.works.where(diaryHidden).length;
 
     return AlertDialog(
+      // room for the three buttons in a line on a phone
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Text(LocaleKeys.my_card_title.tr()),
       content: SingleChildScrollView(
         child: Column(

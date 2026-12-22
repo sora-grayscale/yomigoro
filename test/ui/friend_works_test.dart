@@ -129,6 +129,7 @@ void main() {
         isFalse);
     expect(find.text('「友達に見せない」作品：1', skipOffstage: false), findsOneWidget);
     await tester.enterText(find.byType(TextField), '私');
+    await tester.pumpAndSettle();
     final wanted = find.text('観たい作品（1作品）', skipOffstage: false);
     await tester.ensureVisible(wanted);
     await tester.pumpAndSettle();
@@ -182,6 +183,8 @@ void main() {
         expect(done(), isTrue);
       }
 
+      // set up by main()
+      snackbarKey = GlobalKey<ScaffoldMessengerState>();
       await tester.runAsync(Diary.load);
       await pumpAt(tester, const FriendWorks(name: _name, works: _works),
           width: 412, scale: 1, height: 1600, messenger: snackbarKey);

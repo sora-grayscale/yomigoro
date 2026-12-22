@@ -139,7 +139,7 @@ class FriendWorks extends StatelessWidget {
                 MapEntry(LocaleKeys.friend_watched_works.tr(), seen),
               ])
                 if (part.value.isNotEmpty) ...[
-                  SliverToBoxAdapter(child: DiaryHeading(part.key)),
+                  SliverToBoxAdapter(child: DiaryHeading(part.key, indent: 16)),
                   diaryWorksSliver(
                     context,
                     [

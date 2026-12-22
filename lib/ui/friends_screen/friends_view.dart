@@ -93,7 +93,7 @@ class _FriendsViewState extends State<FriendsView> {
 
     Widget header(String text) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text(text, style: textTheme.titleMedium),
+          child: Text(text, style: DiaryText(context).title),
         );
 
     Widget more(String text, VoidCallback onPressed) => Align(
