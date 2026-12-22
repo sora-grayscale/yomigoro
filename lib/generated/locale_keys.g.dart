@@ -739,6 +739,13 @@ abstract class LocaleKeys {
   static const diary_want_removed_work = 'diary_want_removed_work';
   static const diary_want_see = 'diary_want_see';
   static const change_reading_goal = 'change_reading_goal';
+  static const diary_going = 'diary_going';
+  static const diary_next_watched = 'diary_next_watched';
+  static const diary_next_other = 'diary_next_other';
+  static const diary_next_saved = 'diary_next_saved';
+  static const diary_next_feeling = 'diary_next_feeling';
+  static const diary_first_part = 'diary_first_part';
+  static const diary_last_part = 'diary_last_part';
   static const diary_wikidata_none = 'diary_wikidata_none';
   static const diary_wikidata_none_kana = 'diary_wikidata_none_kana';
   static const diary_wikidata_no_more = 'diary_wikidata_no_more';

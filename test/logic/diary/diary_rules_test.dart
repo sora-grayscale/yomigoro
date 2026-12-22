@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openreads/logic/diary/diary_next.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
 
@@ -29,6 +30,8 @@ void main() {
       'fresh',
       'months',
       'wanted',
+      'next_part',
+      'continuing',
     ]) {
       expect(_cases[key], isNotEmpty, reason: key);
     }
@@ -176,6 +179,30 @@ void main() {
         final work = (c['work'] as Map).cast<String, Object?>();
         expect(diaryKind(work), c['kind']);
         expect(diaryEpisodic(work), c['episodic']);
+      });
+    }
+  });
+
+  test('diaryNextPart', () {
+    for (final c in _cases['next_part'] as List) {
+      expect(diaryNextPart(c['part'] as String), c['expect'],
+          reason: c['part'] as String);
+    }
+  });
+
+  group('diaryContinuing', () {
+    for (final c in _cases['continuing'] as List) {
+      test(c['name'], () {
+        final works = _rows(c['works']), entries = _rows(c['entries']);
+        final going =
+            diaryContinuing(works, entries.reversed, c['today'] as String);
+        expect([
+          for (final one in going) {'id': one.id, 'part': one.part}
+        ], c['expect']);
+        for (final one in going) {
+          final work = works.firstWhere((work) => work['id'] == one.id);
+          expect(diaryNext(work, entries), one.part);
+        }
       });
     }
   });

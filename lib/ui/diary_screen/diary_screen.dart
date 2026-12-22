@@ -7,6 +7,7 @@ import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_calendar.dart';
+import 'package:openreads/ui/diary_screen/diary_going.dart';
 import 'package:openreads/ui/diary_screen/diary_items.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/diary_wanted.dart';
@@ -201,9 +202,12 @@ class _DiaryScreenState extends State<DiaryScreen> {
     if (items.isEmpty) return _buildEmpty();
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 96),
-      itemCount: items.length,
+      itemCount: items.length + 1,
       itemBuilder: (context, index) {
-        final item = items[index];
+        if (index == 0) {
+          return DiaryGoingRow(diary: diary, onOpen: _openWork);
+        }
+        final item = items[index - 1];
         if (item.heading != null) {
           return DiaryHeading(item.heading!,
               count: item.count, episodes: item.episodes);

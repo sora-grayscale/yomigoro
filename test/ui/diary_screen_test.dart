@@ -134,6 +134,27 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  final going = DiaryFile([
+    {..._diary.works[0], 'kind': 'anime'},
+    {..._diary.works[1], 'kind': 'drama'},
+  ], [
+    _e(1, _spirited, {'date': Diary.today(), 'part': '第2シーズン 第109話'}),
+    _e(2, _long, {'date': Diary.today(), 'part': 'S2E3'}),
+  ]);
+
+  forEachSize('what to go on with fits', (tester, width, scale) async {
+    Diary.current.value = going;
+    await pumpAt(tester, const DiaryScreen(), width: width, scale: scale);
+    expect(find.text('続きから'), findsOneWidget);
+    expect(find.text('第2シーズン 第110話を観た'), findsOneWidget);
+    expect(find.text('S2E4を観た'), findsOneWidget);
+    await pumpAt(tester, const WorkScreen(workId: _spirited),
+        width: width, scale: scale);
+    await pumpAt(tester, EntrySheet(type: diaryViewing, work: going.works[0]),
+        width: width, scale: scale);
+    expect(find.text('第2シーズン 第110話'), findsOneWidget);
+  });
+
   forEachSize('the sheet to want a work fits', (tester, width, scale) async {
     await pumpAt(tester, const EntrySheet(type: diaryViewing, want: true),
         width: width, scale: scale);
@@ -731,6 +752,119 @@ void main() {
       expect(diary.entries.single['text'], 'トイレの光がきれいだった');
       expect(diary.entries.single['date'], Diary.today());
       expect(find.textContaining('トイレの光'), findsOneWidget);
+    });
+
+    group('going on with a series', () {
+      final works = [
+        _w(_long, '葬送のフリーレン', {'kind': 'anime'}),
+        _w(_spirited, 'カルテット', {'kind': 'drama'}),
+      ];
+      List<Object?> parts(String work) =>
+          [for (final entry in Diary.entriesOf(work)) entry['part']];
+
+      Future<void> start(WidgetTester tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        for (final work in works) {
+          Diary.save(work: work);
+        }
+        Diary.save(
+            entry: _e(2, _long, {'date': Diary.today(), 'part': '第16話'}));
+        Diary.save(
+            entry: _e(1, _spirited, {'date': Diary.today(), 'part': '第3話'}));
+        await settle(tester, () => find.text('第17話を観た').evaluate().isNotEmpty);
+        await settle(tester, () => find.text('第4話を観た').evaluate().isNotEmpty);
+      }
+
+      testWidgets('takes one press an episode, which stays where it was',
+          (tester) async {
+        await start(tester);
+        final place = tester.getTopLeft(find.text('第17話を観た'));
+        await tester.tap(find.text('第17話を観た'));
+        // the same press come twice
+        await tester.tap(find.text('第17話を観た'));
+        await settle(tester, () => parts(_long).length == 2);
+        await tester.pump(const Duration(seconds: 1));
+        expect(parts(_long), ['第17話', '第16話']);
+        expect(Diary.current.value.entries.first['date'], Diary.today());
+        expect(find.text('「葬送のフリーレン」第17話を記録しました'), findsOneWidget);
+        expect(tester.getTopLeft(find.text('第18話を観た')).dy, place.dy);
+        expect(
+            (tester.getTopLeft(find.text('第18話を観た')).dx - place.dx).abs() < 4,
+            isTrue);
+
+        await tester.tap(find.text('第18話を観た'));
+        await settle(tester, () => parts(_long).length == 3);
+        // the last press alone
+        await tester.tap(find.byType(SnackBarAction));
+        await settle(tester, () => parts(_long).length == 2);
+        expect(find.text('第18話を観た'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 1));
+
+        // the one beside it, the last seen then, doesn't come first
+        await tester.ensureVisible(find.text('第4話を観た'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('第4話を観た'));
+        await settle(tester, () => parts(_spirited).length == 2);
+        expect(tester.getTopLeft(find.text('第18話を観た')).dx,
+            lessThan(tester.getTopLeft(find.text('第5話を観た')).dx));
+        await tester.pump(const Duration(seconds: 1));
+      });
+
+      testWidgets('lets the feeling be written of what was logged',
+          (tester) async {
+        await start(tester);
+        await tester.tap(find.text('第17話を観た'));
+        await settle(tester, () => parts(_long).length == 2);
+        await tester.tap(find.text('感想を書く'));
+        await tester.pumpAndSettle();
+        expect(find.byType(EntrySheet), findsOneWidget);
+        await tester.enterText(find.widgetWithText(TextField, '感じたこと'), '朝');
+        await tester.pump();
+        // the finale keeps its number, and nothing is offered after it
+        await tester.tap(find.widgetWithText(ActionChip, '最終話'));
+        await tester.pump();
+        await tester.tap(find.widgetWithText(FilledButton, '保存'));
+        await settle(tester,
+            () => Diary.entriesOf(_long).any((entry) => entry['text'] == '朝'));
+        expect(parts(_long), ['第17話（最終話）', '第16話']);
+        expect(find.text('第18話を観た'), findsNothing);
+        expect(find.text('第4話を観た'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 1));
+      });
+
+      testWidgets('is on the screen of the work too', (tester) async {
+        await start(tester);
+        await pumpAt(tester, const WorkScreen(workId: _long),
+            width: 360, scale: 1.0, messenger: snackbarKey);
+        await tester.tap(find.widgetWithText(FilledButton, '第17話を観た'));
+        await settle(tester, () => parts(_long).length == 2);
+        expect(find.widgetWithText(FilledButton, '第18話を観た'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(find.text('ほかの話を記録'));
+        await tester.pumpAndSettle();
+        // not filled in unasked
+        await tester.tap(find.widgetWithText(ActionChip, '第18話'));
+        await tester.pump();
+        expect(find.widgetWithText(TextField, '第18話'), findsOneWidget);
+      });
+
+      testWidgets('starts from the first episode in the sheet', (tester) async {
+        await open(tester);
+        await pumpHome(tester);
+        Diary.save(work: works.first);
+        await settle(tester, () => Diary.current.value.works.isNotEmpty);
+        await pumpAt(tester, EntrySheet(type: diaryViewing, work: works.first),
+            width: 360, scale: 1.0);
+        expect(find.widgetWithText(ActionChip, '第1話'), findsOneWidget);
+        await pumpAt(
+            tester,
+            EntrySheet(
+                key: UniqueKey(), type: diaryViewing, work: _w(_unseen, '映画')),
+            width: 360,
+            scale: 1.0);
+        expect(find.widgetWithText(ActionChip, '第1話'), findsNothing);
+      });
     });
 
     group('the queue to see', () {

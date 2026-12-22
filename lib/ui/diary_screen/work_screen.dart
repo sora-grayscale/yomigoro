@@ -2,9 +2,11 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_next.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
+import 'package:openreads/ui/diary_screen/diary_going.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:openreads/ui/diary_screen/work_edit_sheet.dart';
@@ -133,6 +135,7 @@ class WorkScreen extends StatelessWidget {
           if (date.isNotEmpty) newer = date;
         }
 
+        final next = diaryNext(work, Diary.entriesOf(workId));
         final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
         return Scaffold(
           extendBodyBehindAppBar: true,
@@ -206,20 +209,36 @@ class WorkScreen extends StatelessWidget {
                       spacing: 12,
                       runSpacing: 8,
                       children: [
-                        FilledButton.icon(
-                          onPressed: () => showEntrySheet(context, work: work),
-                          // episodes go on, films are seen again
-                          icon: Icon(summary.unseen
-                              ? Icons.check_rounded
-                              : episodic
-                                  ? Icons.add_rounded
-                                  : Icons.replay_rounded),
-                          label: Text(summary.unseen
-                              ? LocaleKeys.diary_watched.tr()
-                              : episodic
-                                  ? LocaleKeys.diary_watched_more.tr()
-                                  : LocaleKeys.diary_seen_again.tr()),
-                        ),
+                        if (next.isNotEmpty) ...[
+                          FilledButton.icon(
+                            onPressed: () =>
+                                recordNextPart(context, work, next),
+                            icon: const Icon(Icons.check_rounded),
+                            label: Text(
+                                LocaleKeys.diary_next_watched.tr(args: [next])),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                showEntrySheet(context, work: work),
+                            icon: const Icon(Icons.add_rounded),
+                            label: Text(LocaleKeys.diary_next_other.tr()),
+                          ),
+                        ] else
+                          FilledButton.icon(
+                            onPressed: () =>
+                                showEntrySheet(context, work: work),
+                            // episodes go on, films are seen again
+                            icon: Icon(summary.unseen
+                                ? Icons.check_rounded
+                                : episodic
+                                    ? Icons.add_rounded
+                                    : Icons.replay_rounded),
+                            label: Text(summary.unseen
+                                ? LocaleKeys.diary_watched.tr()
+                                : episodic
+                                    ? LocaleKeys.diary_watched_more.tr()
+                                    : LocaleKeys.diary_seen_again.tr()),
+                          ),
                         OutlinedButton.icon(
                           onPressed: () => showEntrySheet(context,
                               work: work, type: diaryNote),
