@@ -311,6 +311,8 @@ class _CoverBar extends StatelessWidget {
     const small = 44.0;
     final inBar = Rect.fromLTWH(
         left, least - (kToolbarHeight + small) / 2, small / 1.5, small);
+    final scroll = Scrollable.of(context).position;
+    final line = MediaQuery.textScalerOf(context).scale(28);
     return LayoutBuilder(builder: (context, box) {
       final size = box.biggest;
       final shut = ((most - size.height) / (most - least)).clamp(0.0, 1.0);
@@ -318,7 +320,6 @@ class _CoverBar extends StatelessWidget {
           Rect.fromLTWH((size.width - width) / 2, least, width, width * 1.5),
           inBar,
           shut)!;
-      final title = const Interval(0.85, 1).transform(shut);
       return ClipRect(
         child: Stack(
           children: [
@@ -341,8 +342,15 @@ class _CoverBar extends StatelessWidget {
               height: kToolbarHeight,
               child: ExcludeSemantics(
                 child: IgnorePointer(
-                  child: Opacity(
-                    opacity: title,
+                  // once the one on the page has gone under the bar
+                  child: ListenableBuilder(
+                    listenable: scroll,
+                    builder: (_, child) => Opacity(
+                      opacity: ((scroll.pixels - (most - least) - line * 0.4) /
+                              (line * 0.6))
+                          .clamp(0.0, 1.0),
+                      child: child,
+                    ),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(

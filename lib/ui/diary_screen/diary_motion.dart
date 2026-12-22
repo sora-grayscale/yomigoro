@@ -82,10 +82,13 @@ class DiaryLanding extends StatefulWidget {
 
   static Object? _logged;
   static DateTime _at = DateTime(0);
+  static bool _underSheet = false;
 
   /// To be told before the entry is saved, as it is shown at once then
-  static void expect(Object? entryId) {
+  /// [underSheet] when it was written in one, that goes down first.
+  static void expect(Object? entryId, {bool underSheet = false}) {
     _logged = entryId;
+    _underSheet = underSheet;
     _at = DateTime.now();
   }
 
@@ -95,12 +98,15 @@ class DiaryLanding extends StatefulWidget {
 
 class _DiaryLandingState extends State<DiaryLanding>
     with SingleTickerProviderStateMixin {
-  late final _landing = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 620), value: 1);
+  late final _landing = AnimationController(vsync: this, value: 1);
+  double _wait = 0;
 
-  // the sheet it was written in is going down meanwhile
-  static const _seen = Interval(0.3, 0.55, curve: Curves.easeOut);
-  static const _down = Interval(0.3, 1, curve: Curves.easeOutCubic);
+  void _land() {
+    _wait = DiaryLanding._underSheet ? 0.3 : 0;
+    _landing.duration =
+        Duration(milliseconds: DiaryLanding._underSheet ? 620 : 430);
+    _landing.forward(from: 0);
+  }
 
   bool get _new =>
       widget.entryId != null &&
@@ -116,7 +122,7 @@ class _DiaryLandingState extends State<DiaryLanding>
   @override
   void initState() {
     super.initState();
-    if (_new) _landing.forward(from: 0);
+    if (_new) _land();
   }
 
   @override
@@ -125,7 +131,7 @@ class _DiaryLandingState extends State<DiaryLanding>
     if (old.entryId == widget.entryId) return;
     // the rows move down by one when another comes
     if (_new && !context.reduceMotion) {
-      _landing.forward(from: 0);
+      _land();
     } else {
       _landing.value = 1;
     }
@@ -139,10 +145,11 @@ class _DiaryLandingState extends State<DiaryLanding>
 
   @override
   Widget build(BuildContext context) => FadeTransition(
-        opacity: _landing.drive(CurveTween(curve: _seen)),
+        opacity: _landing.drive(CurveTween(
+            curve: Interval(_wait, _wait + 0.3, curve: Curves.easeOut))),
         child: ScaleTransition(
-          scale: _landing.drive(
-              Tween(begin: 1.35, end: 1.0).chain(CurveTween(curve: _down))),
+          scale: _landing.drive(Tween(begin: 1.35, end: 1.0).chain(CurveTween(
+              curve: Interval(_wait, 1, curve: Curves.easeOutCubic)))),
           child: widget.child,
         ),
       );

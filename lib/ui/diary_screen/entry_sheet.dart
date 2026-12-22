@@ -658,7 +658,7 @@ class _EntrySheetState extends State<EntrySheet> {
       entry['rating'] = _rating;
     }
 
-    if (old == null) DiaryLanding.expect(entry['id']);
+    if (old == null) DiaryLanding.expect(entry['id'], underSheet: true);
     try {
       await Diary.save(work: newWork ?? filled, entry: entry);
     } catch (error) {

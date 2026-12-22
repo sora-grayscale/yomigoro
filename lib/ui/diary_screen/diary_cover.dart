@@ -22,13 +22,20 @@ const diaryCoverRadius = 4.0;
 /// nothing moves or is empty while the poster is looked for.
 class DiaryCoverImage extends StatefulWidget {
   const DiaryCoverImage(
-      {super.key, required this.work, required this.width, this.whenNone});
+      {super.key,
+      required this.work,
+      required this.width,
+      this.whenNone,
+      this.remembered = true});
 
   final DiaryRow work;
   final double width;
 
   /// Over the made cover once no other was found
   final Widget? whenNone;
+
+  /// Whether it is a size worth showing elsewhere while another is read
+  final bool remembered;
 
   /// The width in pixels each picture was last shown at. It is there at
   /// once at that width, so it doesn't give way to the made cover while it
@@ -114,14 +121,6 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
             fit: StackFit.expand,
             children: [
               made,
-              if (cover != null && before != null && before != pixels)
-                Image(
-                  image: ResizeImage.resizeIfNeeded(
-                      before, null, _CoverFile(cover)),
-                  key: ValueKey('before $name'),
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                ),
               if (cover != null)
                 Image(
                   image: ResizeImage.resizeIfNeeded(
@@ -131,8 +130,21 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
                   // the cache of the phone may have been emptied
                   errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                   frameBuilder: (_, child, frame, atOnce) {
-                    if (atOnce || frame != null) {
+                    final there = atOnce || frame != null;
+                    if (there && widget.remembered) {
                       DiaryCoverImage._shown[name] = pixels;
+                    }
+                    if (before != null && before != pixels) {
+                      // only until this one is read, not kept under it
+                      return there
+                          ? child
+                          : Image(
+                              image: ResizeImage.resizeIfNeeded(
+                                  before, null, _CoverFile(cover)),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  const SizedBox.shrink(),
+                            );
                     }
                     return atOnce || still
                         ? child
@@ -370,8 +382,10 @@ class DiaryCoverWash extends StatelessWidget {
                     sigmaX: 40, sigmaY: 40, tileMode: TileMode.clamp),
                 child: OverflowBox(
                   maxHeight: double.infinity,
-                  child:
-                      DiaryCoverImage(work: work, width: box.maxWidth + 0.01),
+                  child: DiaryCoverImage(
+                      work: work,
+                      width: box.maxWidth + 0.01,
+                      remembered: false),
                 ),
               ),
             ),

@@ -86,6 +86,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getSize(cover).height, moreOrLessEquals(44, epsilon: 0.1));
     expect(tester.getRect(cover).bottom, lessThan(kToolbarHeight));
+    final said = find.ancestor(
+        of: find.text(Diary.current.value.works.first['title'] as String).first,
+        matching: find.byType(Opacity));
+    expect(tester.widget<Opacity>(said.first).opacity, 1);
     expect(tester.takeException(), isNull);
 
     // it can be pressed there as well, though the bar is over it
