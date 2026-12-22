@@ -125,7 +125,7 @@ Openreads の「設定 › バックアップ」でバックアップを作り�
 
 | 問い合わせ先 | 送るもの | いつ |
 |---|---|---|
-| [NDL サーチ](https://ndlsearch.ndl.go.jp/) | 検索語、ISBN | 本を探すとき、新刊を確認するとき |
+| [NDL サーチ](https://ndlsearch.ndl.go.jp/) | 検索語、ISBN | 本を探すとき、新刊を確認するとき、表紙を探すとき |
 | [ジャパンサーチ](https://jpsearch.go.jp/) | 検索語 | 日本語の本を探すとき、全国書誌の候補を取得するため。先読みをオンにすると検索ボタンを押す前の入力も送信 |
 | [openBD](https://openbd.jp/) | ISBN | ISBN で探すとき、ジャパンサーチや Open Library の日本語版候補を選んだとき、表紙を探すとき |
 | [版元ドットコム](https://www.hanmoto.com/) | ISBN | 表紙を探すとき |
@@ -141,7 +141,7 @@ Openreads の「設定 › バックアップ」でバックアップを作り�
 
 | 提供元 | 使うもの |
 |---|---|
-| [国立国会図書館サーチ](https://ndlsearch.ndl.go.jp/help/api) | 書誌情報（書名・著者・巻数・読みがななど） |
+| [国立国会図書館サーチ](https://ndlsearch.ndl.go.jp/help/api) | 書誌情報（書名・著者・巻数・読みがななど）、表紙 |
 | [ジャパンサーチ](https://jpsearch.go.jp/database/bibnl) | 国立国会図書館の全国書誌（検索用に加工） |
 | [openBD](https://openbd.jp/) | 書誌情報、表紙 |
 | [版元ドットコム](https://www.hanmoto.com/) | 表紙 |

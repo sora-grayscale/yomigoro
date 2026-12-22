@@ -114,10 +114,14 @@ class OpenLibraryService {
   Future<Uint8List?> findCover(String isbn) async {
     Object? failure;
     for (final url in [
-      // Hanmoto has most covers of Japanese books, Open Library only some
+      // Hanmoto's covers are large but few publishers send them, Open
+      // Library has some Japanese books, NDL Search has a small cover of
+      // most of them
       if (NDLSearchService.isJapaneseISBN(isbn))
         OpenBDService.getHanmotoCoverUrl(isbn),
       '$coversBaseUrl/b/isbn/$isbn-L.jpg',
+      if (NDLSearchService.isJapaneseISBN(isbn))
+        NDLSearchService.thumbnailUrl(isbn),
     ]) {
       try {
         final cover = await getCoverByUrl(url);
@@ -151,8 +155,9 @@ class OpenLibraryService {
     final client = Client();
 
     try {
-      final response =
-          await client.send(Request('GET', Uri.parse(url))).timeout(timeout);
+      final request = Request('GET', Uri.parse(url))
+        ..headers.addAll(NDLSearchService.coverHeaders(url));
+      final response = await client.send(request).timeout(timeout);
 
       if (response.statusCode == 404) return Uint8List(0);
 
