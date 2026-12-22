@@ -1,11 +1,15 @@
 name: Build iOS
 
 # Builds an unsigned IPA of the app (よみごろ, software.mdev.bookstracker.ja)
-# for sideloading, e.g. with SideStore or AltStore, which sign it with the
-# user's own Apple ID. It's kept as a workflow artifact, not in the release:
-# there is no signed iPhone version yet.
+# for sideloading with SideStore or AltStore, which sign it with the user's
+# own Apple ID. When a release is published (by release_apk.yml) the IPA is
+# added to it, so the APKs are out even if the macOS runner is slow or
+# fails; a manual run only keeps it as a workflow artifact. There is no
+# signed iPhone version.
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
 
 concurrency:
@@ -13,12 +17,12 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  # to add the IPA to the release
+  contents: write
 
 env:
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
   DO_NOT_TRACK: '1'
-  COCOAPODS_DISABLE_STATS: 'true'
 
 jobs:
   ipa:
@@ -72,6 +76,78 @@ jobs:
           shasum -a 256 "openreads-$FILE-unsigned.ipa" > SHA256SUMS.txt
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/Runner.app/Info.plist
 
+      # a source for SideStore and AltStore: added once, it offers the
+      # updates in the store. .../releases/latest/download/sidestore.json
+      # always points at the latest release's copy.
+      - name: Write the SideStore source
+        working-directory: build/ipa
+        env:
+          TAG: ${{ steps.version.outputs.file }}
+          REPO: ${{ github.repository }}
+          NOTES: ${{ github.workspace }}/docs/releases/${{ steps.version.outputs.file }}.md
+        run: |
+          PLIST=Payload/Runner.app/Info.plist
+          export VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")"
+          export BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")"
+          export BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")"
+          export MIN_OS="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$PLIST")"
+          plutil -convert json -o info.json "$PLIST"
+          python3 - <<'EOF'
+          import datetime, json, os, re
+          info = json.load(open('info.json'))
+          ipa = next(f for f in os.listdir('.') if f.endswith('.ipa'))
+          repo, tag = os.environ['REPO'], os.environ['TAG']
+          notes = os.environ['NOTES']
+          text = open(notes).read() if os.path.isfile(notes) else ''
+          # the first bold line of the release notes is their summary
+          summary = re.search(r'^\*\*(.+?)\*\*$', text, re.M)
+          source = {
+              'name': 'よみごろ',
+              'identifier': 'software.mdev.bookstracker.ja.source',
+              'subtitle': '日本の本のための読書記録アプリ',
+              'description': 'Openreads をもとにした読書記録アプリ。無料の Apple ID で入れる未署名の版です。',
+              'iconURL': f'https://raw.githubusercontent.com/{repo}/{tag}/doc/media/icon.png',
+              'website': f'https://github.com/{repo}',
+              'tintColor': '#1F3A5F',
+              'apps': [{
+                  'name': 'よみごろ',
+                  'bundleIdentifier': os.environ['BUNDLE_ID'],
+                  'developerName': repo.split('/')[0],
+                  'subtitle': '積んだ本にも、読みごろがある。',
+                  'localizedDescription': '読了・読書中・積読・ほしい本をひとつの本棚に。NDL サーチで日本の本を探せます。広告もアカウント登録もありません。',
+                  'iconURL': f'https://raw.githubusercontent.com/{repo}/{tag}/doc/media/icon.png',
+                  'tintColor': '#1F3A5F',
+                  'category': 'lifestyle',
+                  'appPermissions': {
+                      'entitlements': [],
+                      'privacy': {k: v for k, v in info.items()
+                                  if k.startswith('NS') and k.endswith('UsageDescription')},
+                  },
+                  'versions': [{
+                      'version': os.environ['VERSION'],
+                      'buildVersion': os.environ['BUILD'],
+                      'date': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                      'localizedDescription': summary.group(1) if summary else f'よみごろ {tag}',
+                      'downloadURL': f'https://github.com/{repo}/releases/download/{tag}/{ipa}',
+                      'size': os.path.getsize(ipa),
+                      'minOSVersion': os.environ['MIN_OS'],
+                  }],
+              }],
+          }
+          json.dump(source, open('sidestore.json', 'w'), ensure_ascii=False, indent=2)
+          EOF
+          rm info.json
+          cat sidestore.json
+
+      - name: Add the IPA and the source to the release
+        if: github.event_name == 'release'
+        working-directory: build/ipa
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$TAG" ./*.ipa sidestore.json --clobber
+
       - name: Upload the IPA
         uses: actions/upload-artifact@v7
         with:
@@ -79,5 +155,6 @@ jobs:
           path: |
             build/ipa/*.ipa
             build/ipa/SHA256SUMS.txt
+            build/ipa/sidestore.json
           retention-days: 30
           if-no-files-found: error

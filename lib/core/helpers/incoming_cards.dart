@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 class CardReadException implements Exception {}
 
 /// Reading cards opened or shared with the app from another app (#35),
-/// read by MainActivity.kt on Android
+/// read by MainActivity.kt on Android and SceneDelegate.swift on iOS
 class IncomingCards {
   static const _channel = MethodChannel('openreads_ja/cards');
 
@@ -23,7 +23,7 @@ class IncomingCards {
     Future<void> Function(List<int> bytes) onCard,
     void Function() onError,
   ) {
-    if (!Platform.isAndroid) return;
+    if (!Platform.isAndroid && !Platform.isIOS) return;
 
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'cardAvailable') await _take(onCard, onError);
@@ -61,8 +61,8 @@ class IncomingCards {
     }
   }
 
-  /// The bytes of a file picked with SAF, read whole but not more than
-  /// a card can be
+  /// The bytes of a file picked with SAF on Android, read whole but not
+  /// more than a card can be
   static Future<Uint8List?> readUri(String uri) async {
     try {
       return await _channel

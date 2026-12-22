@@ -81,7 +81,7 @@
 友達と「読書カード」を交換すると、相手が最近読み始めた本・読み終えた本と、気に入った本がわかります。気になった本は、そのまま「ほしい本」に追加できます。
 
 - 友達とは、会って QR コードを読み取り合って追加します。カードは署名と暗号化をしてあり、追加した友達だけが読めます。
-- カードは LINE やメールで `.orcard` ファイルとして送るか、設定でオンにすれば Nostr のリレーを通して自動で交換します。
+- カードは LINE やメールで `.orcard` ファイルとして送るか、設定でオンにすれば Nostr のリレーを通して自動で交換します。受け取った `.orcard` は Android でも iPhone でも「よみごろ」で開いて取り込めます。
 - カードに入るのは読了・読書中の本（積読・中断・ほしい本は選んだときだけ）の書名・著者・ISBN・日付・評価です。メモ・感想・表紙・鑑賞記録と、「非公開」タグを付けた本は入りません。
 
 ## インストール
@@ -94,7 +94,19 @@
 
 ### iPhone
 
-準備中です（[#31](https://github.com/sora-grayscale/yomigoro/issues/31)）。
+App Store にはありません。無料の Apple アカウントと [SideStore](https://sidestore.io/) で、自分の iPhone（iOS 15 以上）に入れます。[AltStore](https://altstore.io/) でも同じように入ります。
+
+1. パソコンで SideStore を iPhone に入れます（初回だけ。[手順](https://docs.sidestore.io/docs/installation/prerequisites)）。
+2. SideStore のソース（Sources）に次の URL を追加すると、「よみごろ」が一覧に出て、そこから入れられます。新しい版が出ると SideStore の更新に並びます。
+   ```
+   https://github.com/sora-grayscale/yomigoro/releases/latest/download/sidestore.json
+   ```
+   ソースを使わない場合は、iPhone の Safari で [Releases](https://github.com/sora-grayscale/yomigoro/releases/latest) から `openreads-<版>-unsigned.ipa` をダウンロードし、SideStore の「My Apps」で「＋」を押して選びます。
+3. 無料アカウントの署名は 7 日で切れます。SideStore が自動で署名し直すので、SideStore 用の VPN をオンにしてときどき SideStore を開いてください。入れられるアプリは SideStore を含めて 3 つまでです。この VPN は端末の中で折り返すだけで、外には通信しません。[LocalDevVPN](https://github.com/jkcoxson/LocalDevVPN) は 2026 年 12 月に App Store から消えたので、入れ方は SideStore の案内に従ってください。同じ LAN の Linux 機で [折り返し用のツール](https://github.com/xddxdd/sidestore-vpn) を動かすと、VPN アプリなしでも更新できます。
+
+更新しても本棚はそのまま残ります。IPA とソースはリリースの公開後に別のジョブで作るので、APK より遅れて添付されます。
+
+Android 版との違い：ほかのアプリから本のページを共有して追加する機能はありません。友達の `.orcard` は「ファイル」アプリや共有メニューから「よみごろ」で開くと取り込めます。
 
 ### 機種変更に備える
 
@@ -152,9 +164,10 @@ cd yomigoro
 
 - `submodules/flutter` はリリースと同じ版の Flutter です。`git pull` の後は `git submodule update --init` で更新してください。
 - Android のデバッグ版は別のアプリ（灰色のアイコン、「よみごろ Debug」）として入るので、普段のデータには影響しません。
+- iPhone 版は `flutter build ios --release --no-codesign` で作ります（Xcode と、Xcode 側で iOS プラットフォームの追加が必要）。配り方は [iPhone 配信の比較](docs/iphone-distribution.md) にまとめています。
 - テストは `./submodules/flutter/bin/flutter test` で実行します。
 - アイコンは `tool/make_icons.py` で作っています。
-- `v<本家のバージョン>-ja.<番号>`（例：`v2.13.0-ja.45`）のタグを push すると、GitHub Actions が APK をビルド・署名して Releases に公開します。タグを付ける前に `docs/releases/<タグ名>.md` をコミットしておくと、その内容がリリースの説明になります。
+- `v<本家のバージョン>-ja.<番号>`（例：`v2.13.0-ja.45`）のタグを push すると、GitHub Actions が APK をビルド・署名して Releases に公開し、続けて未署名の iPhone 用 IPA を添付します。タグを付ける前に `docs/releases/<タグ名>.md` をコミットしておくと、その内容がリリースの説明になります。
 
 要望や不具合は [Issues](https://github.com/sora-grayscale/yomigoro/issues) にどうぞ。
 
