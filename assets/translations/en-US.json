@@ -809,6 +809,8 @@
     "share_now_done": "Exchanged with your friends",
     "share_now_failed": "Something went wrong. It is tried again later",
     "share_due": "Changes are shared at about {}",
+    "search_full_name": "Searched for “{}”",
+    "search_missing_volume": "This volume wasn’t found. Showing books of the same series",
     "diary_wikidata_none": "Not found on Wikidata",
     "diary_wikidata_none_kana": "Not found. It may be, typed in kanji",
     "diary_wikidata_no_more": "Nothing else on Wikidata",

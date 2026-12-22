@@ -802,6 +802,8 @@
     "share_now_done": "友達と交換しました",
     "share_now_failed": "交換で問題がありました。あとでもう一度試します",
     "share_due": "変更を{}ごろに共有します",
+    "search_full_name": "「{}」で探しました",
+    "search_missing_volume": "この巻は見つかりませんでした。同じシリーズの本を出しています",
     "diary_wikidata_none": "Wikidataでは見つかりません",
     "diary_wikidata_none_kana": "見つかりません。漢字で打つと見つかることがあります",
     "diary_wikidata_no_more": "Wikidataにはほかに見つかりません",

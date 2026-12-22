@@ -19,6 +19,7 @@ import 'package:openreads/main.dart' show bookCubit;
 import 'package:openreads/model/book.dart';
 import 'package:openreads/resources/japanese_quick_search.dart';
 import 'package:openreads/resources/ndl_search_service.dart';
+import 'package:openreads/resources/title_names.dart';
 import 'package:openreads/ui/search_ol_screen/search_ol_screen.dart';
 
 import '../japan_search_fixture.dart';
@@ -169,6 +170,41 @@ void main() {
       await tester.pump();
     });
   }
+
+  forEachSize('a series shown for a volume says so',
+      (tester, width, scale) async {
+    NDLSearchService.resetForTesting();
+    final shelf = _QuickShelf();
+    bookCubit = shelf;
+    addTearDown(shelf.updates.close);
+    await pumpAt(
+        tester,
+        MultiBlocProvider(
+            providers: [
+              BlocProvider(create: (_) => DefaultBooksFormatCubit()),
+              BlocProvider(create: (_) => DefaultBookTagsCubit()),
+              BlocProvider(create: (_) => OpenLibrarySearchBloc()),
+            ],
+            child: SearchOLScreen(
+              status: BookStatus.read,
+              query: '葬送のフリーレン 30',
+              titleNames: TitleNames(
+                  client: MockClient((_) async => http.Response('', 503))),
+              ndlSearch: NDLSearchService(
+                  client: MockClient((_) => Completer<http.Response>().future)),
+              quickSearch:
+                  JapaneseQuickSearch(client: MockClient((_) async => japan())),
+            )),
+        width: width,
+        scale: scale);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.textContaining('この巻は見つかりませんでした'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 3));
+  });
 
   testWidgets('two searches add two finished books without leaving the screen',
       (tester) async {

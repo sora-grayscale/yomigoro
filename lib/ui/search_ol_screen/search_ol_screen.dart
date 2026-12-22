@@ -34,7 +34,9 @@ import 'package:openreads/model/ol_search_result.dart';
 import 'package:openreads/resources/japanese_book_service.dart';
 import 'package:openreads/resources/japanese_book_search.dart';
 import 'package:openreads/resources/japanese_quick_search.dart';
+import 'package:openreads/logic/diary/diary_lookup.dart';
 import 'package:openreads/resources/ndl_search_service.dart';
+import 'package:openreads/resources/title_names.dart';
 import 'package:openreads/resources/open_library_service.dart';
 import 'package:openreads/ui/add_book_screen/add_book_screen.dart';
 import 'package:openreads/ui/barcode_scanner_screen/barcode_scanner_screen.dart';
@@ -55,10 +57,14 @@ class SearchOLScreen extends StatefulWidget {
     this.wanted = false,
     this.ndlSearch,
     this.quickSearch,
+    this.titleNames,
   });
 
   final NDLSearchService? ndlSearch;
   final JapaneseQuickSearch? quickSearch;
+
+  /// Replaced in tests
+  final TitleNames? titleNames;
   final bool scan;
   final BookStatus status;
 
@@ -193,7 +199,13 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   NDLRankedSearch? _ndlSearch;
   late final _quickSearch = widget.quickSearch ?? JapaneseQuickSearch();
   late final _ndlService = widget.ndlSearch ?? NDLSearchService();
-  late final _bookSearch = JapaneseBookSearch(_ndlService, _quickSearch);
+  late final _bookSearch = JapaneseBookSearch(_ndlService, _quickSearch,
+      // not when lookups there are turned off
+      names: widget.titleNames ?? TitleNames(allowed: DiaryLookup.load));
+
+  // what the books shown were searched by, when not the words typed
+  String? _fullName;
+  bool _missingVolume = false;
   Map<String, String> _sources = const {};
   bool _ndlUnavailable = false;
   List<NDLSearchResult> _preview = const [];
@@ -749,6 +761,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       _ndlStatus.value = const NDLSearchStatus.searching();
       _preview = const [];
       _sources = const {};
+      _fullName = null;
+      _missingVolume = false;
       pending = _bookSearch.search(
         text: searchTerm,
         mode: _ndlMode,
@@ -761,6 +775,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
           }
           setState(() {
             _sources = matches.sources;
+            _fullName = matches.fullName;
+            _missingVolume = matches.missingVolume;
             _preview = matches.items
                 .where((e) => e.base > 0 || _sources.containsKey(e.result.isbn))
                 .take(6)
@@ -811,6 +827,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
 
     setState(() {
       _sources = search.sources;
+      _fullName = search.fullName;
+      _missingVolume = search.missingVolume;
       _ndlUnavailable = search.ndl == null;
       _ndlSearch = search.ndl;
       _ndlNextBlock = 2;
@@ -878,6 +896,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   void _leaveNDLSearch({bool stop = false}) {
     _ndlGeneration++;
     _sources = const {};
+    _fullName = null;
+    _missingVolume = false;
     _ndlUnavailable = false;
     _preview = const [];
     if (!stop) return;
@@ -1369,6 +1389,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
                   _ndlSearch?.truncated == true ||
                   !canChooseBatch)
                 _buildNumberOfResults(),
+              // while waiting it's right above the books
+              if (_ndlResults.isNotEmpty) _searchedOtherwise(),
               if (!searchActivated)
                 Expanded(child: Builder(builder: _searchHint))
               else
@@ -1454,6 +1476,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
                       },
                     ),
             ),
+            if (hasBooks) _searchedOtherwise(),
             for (final result in _preview) _matchCard(result),
           ],
         ),
@@ -1624,6 +1647,26 @@ class _SearchOLScreenState extends State<SearchOLScreen>
                 color: Theme.of(context).colorScheme.primary,
                 size: 42,
               ),
+      ),
+    );
+  }
+
+  // tells when the books aren't of the very words typed
+  Widget _searchedOtherwise() {
+    final notes = [
+      if (_fullName != null) LocaleKeys.search_full_name.tr(args: [_fullName!]),
+      if (_missingVolume) LocaleKeys.search_missing_volume.tr(),
+    ];
+    if (notes.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Semantics(
+          liveRegion: true,
+          child: Text(notes.join('\n'),
+              style: Theme.of(context).textTheme.bodyMedium),
+        ),
       ),
     );
   }
