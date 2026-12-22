@@ -43,6 +43,81 @@ Future<void> showEntrySheet(
   );
 }
 
+/// Opens the sheet to put a work in the queue to see (観たい): its title is
+/// typed, and one tap on a work found adds it
+Future<void> showWantSheet(BuildContext context) {
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    isDismissible: false,
+    enableDrag: false,
+    builder: (_) => const EntrySheet(type: diaryViewing, want: true),
+  );
+}
+
+bool _changing = false;
+
+/// Puts a work of the diary in the queue to see
+Future<void> wantDiaryWork(DiaryRow work) async {
+  // tapped twice
+  if (_changing) return;
+  _changing = true;
+  final now = Diary.now();
+  try {
+    await Diary.save(work: {...work, 'wanted': now, 'updated': now});
+  } catch (error) {
+    showDiarySnackBar(diaryErrorText(error));
+    return;
+  } finally {
+    _changing = false;
+  }
+  _saidWanted(work, () => _unwant(work));
+}
+
+/// Takes a work out of the queue to see. One with nothing written about it
+/// was there only to be seen, so it goes from the diary too.
+Future<void> unwantDiaryWork(DiaryRow work) async {
+  if (_changing) return;
+  _changing = true;
+  final id = work['id'] as String;
+  final gone = Diary.entriesOf(id).isEmpty;
+  try {
+    if (gone) {
+      await Diary.deleteWork(id);
+    } else {
+      await _unwant({...work}..remove('wanted'));
+    }
+  } catch (error) {
+    showDiarySnackBar(diaryErrorText(error));
+    return;
+  } finally {
+    _changing = false;
+  }
+  showDiarySnackBar(
+      (gone
+              ? LocaleKeys.diary_want_removed_work
+              : LocaleKeys.diary_want_removed)
+          .tr(args: [work['title'] as String]),
+      undo: () =>
+          gone ? Diary.restore(DiaryFile([work], const [])) : _unwant(work));
+}
+
+/// The queue as it was with [before], whatever else was changed since
+Future<void> _unwant(DiaryRow before) async {
+  final now = Diary.work(before['id'] as String);
+  if (now == null) return;
+  final work = {...now}..remove('wanted');
+  if (before['wanted'] != null) work['wanted'] = before['wanted'];
+  work['updated'] = Diary.now();
+  await Diary.save(work: work);
+}
+
+void _saidWanted(DiaryRow work, Future<void> Function() undo) =>
+    showDiarySnackBar(
+        LocaleKeys.diary_want_added.tr(args: [work['title'] as String]),
+        undo: undo);
+
 /// Shows [message] in the app's snack bar, with [undo] if given
 void showDiarySnackBar(String message, {Future<void> Function()? undo}) {
   snackbarKey.currentState
@@ -77,12 +152,20 @@ String diaryErrorText(Object error) {
 
 class EntrySheet extends StatefulWidget {
   const EntrySheet(
-      {super.key, this.entry, this.work, required this.type, this.date});
+      {super.key,
+      this.entry,
+      this.work,
+      required this.type,
+      this.date,
+      this.want = false});
 
   final DiaryRow? entry;
   final DiaryRow? work;
   final String type;
   final String? date;
+
+  /// To put a work in the queue to see, not to log it
+  final bool want;
 
   @override
   State<EntrySheet> createState() => _EntrySheetState();
@@ -181,8 +264,25 @@ class _EntrySheetState extends State<EntrySheet> {
   bool get _choosing =>
       widget.work == null &&
       !_picked &&
-      _titleFocus.hasFocus &&
+      (widget.want || _titleFocus.hasFocus) &&
       diaryFold(_title.text).isNotEmpty;
+
+  /// Whether the sheet can put the work in the queue instead: a title is
+  /// all there is, so nothing written would be lost
+  bool get _canWant {
+    if (widget.want) return true;
+    if (widget.entry != null || widget.work != null || _isNote) return false;
+    if (widget.date != null || _date != _openDate || _rating != null) {
+      return false;
+    }
+    return [_text, _place, _withWhom, _part]
+            .every((field) => field.text.trim().isEmpty) &&
+        !_wanted(_work);
+  }
+
+  static bool _wanted(DiaryRow? work) =>
+      work != null &&
+      diaryWanted([work], Diary.entriesOf(work['id'] as String)).isNotEmpty;
 
   // a field focused or a selection moved is no change
   bool get _changed {
@@ -277,7 +377,7 @@ class _EntrySheetState extends State<EntrySheet> {
   /// null when the user went back to the sheet. A new work typed is of the
   /// kind chosen here, as the chips under the title weren't shown.
   Future<Object?> _askSameWork(String title, List<DiaryRow> same,
-      {required bool typed}) {
+      {required bool typed, required bool want}) {
     var kind = _kind;
     return showDialog<Object>(
       context: context,
@@ -289,7 +389,10 @@ class _EntrySheetState extends State<EntrySheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(LocaleKeys.diary_same_title.tr(args: [title.trim()])),
+                Text((want
+                        ? LocaleKeys.diary_same_title_want
+                        : LocaleKeys.diary_same_title)
+                    .tr(args: [title.trim()])),
                 const SizedBox(height: 8),
                 for (final work in same)
                   ListTile(
@@ -314,11 +417,18 @@ class _EntrySheetState extends State<EntrySheet> {
           ),
           actions: [
             TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(LocaleKeys.cancel.tr()),
+            ),
+            TextButton(
               onPressed: () {
                 _kind = kind;
                 Navigator.pop(context, _asNew);
               },
-              child: Text(LocaleKeys.diary_new_title.tr()),
+              child: Text((want
+                      ? LocaleKeys.diary_new_title_want
+                      : LocaleKeys.diary_new_title)
+                  .tr()),
             ),
           ],
         ),
@@ -336,17 +446,15 @@ class _EntrySheetState extends State<EntrySheet> {
     }
   }
 
-  Future<void> _save() async {
-    if (_isNote && _text.text.trim().isEmpty && _rating == null) {
-      setState(() => _error = LocaleKeys.diary_note_needs_text.tr());
-      return;
-    }
+  /// The work to save for: one of the diary, or a new one of the title. Null
+  /// when it can't be told, or the user went back to the sheet.
+  Future<_Resolved?> _resolve(String now, {bool want = false}) async {
     var work = _work;
     final found = _found;
     final year = work == null && found == null ? diaryYear(_year.text) : null;
     if (year == invalidDiaryYear) {
       setState(() => _error = LocaleKeys.diary_invalid_year.tr());
-      return;
+      return null;
     }
     setState(() => _saving = true);
     // a work found before is logged under, without asking
@@ -357,16 +465,16 @@ class _EntrySheetState extends State<EntrySheet> {
           ? _sameTitled(title)
           : {for (final name in _namesOf(found)) ..._sameTitled(name)}.toList();
       if (same.isNotEmpty) {
-        final choice = await _askSameWork(title, same, typed: found == null);
-        if (!mounted) return;
+        final choice =
+            await _askSameWork(title, same, typed: found == null, want: want);
+        if (!mounted) return null;
         if (choice == null) {
           setState(() => _saving = false);
-          return;
+          return null;
         }
         if (choice is DiaryRow) work = choice;
       }
     }
-    final now = Diary.now();
     DiaryRow? newWork;
     // a work in the diary logged under for a work found gets what it lacks
     DiaryRow? filled;
@@ -410,6 +518,69 @@ class _EntrySheetState extends State<EntrySheet> {
       _set(newWork, 'original_title', _original.text);
       work = newWork;
     }
+    return _Resolved(work, newWork: newWork, filled: filled, before: before);
+  }
+
+  /// Puts the work in the queue to see, and closes
+  Future<void> _want() async {
+    final now = Diary.now();
+    final resolved = await _resolve(now, want: true);
+    if (!mounted) return;
+    if (resolved == null) {
+      // back to the list
+      if (widget.want) setState(() => _work = _found = null);
+      return;
+    }
+    final work = resolved.filled ?? resolved.work;
+    final already = _wanted(work);
+    if (!already) {
+      try {
+        await Diary.save(work: {...work, 'wanted': now, 'updated': now});
+      } catch (error) {
+        if (mounted) {
+          setState(() {
+            _saving = false;
+            _error = diaryErrorText(error);
+            if (widget.want) _work = _found = null;
+          });
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    if (already) {
+      showDiarySnackBar(
+          LocaleKeys.diary_want_already.tr(args: [work['title'] as String]));
+      return;
+    }
+    final id = work['id'] as String;
+    _saidWanted(work, () async {
+      // all is as before, unless the work was changed since: then only
+      // the queue is
+      final same = Diary.work(id)?['updated'] == now;
+      if (same && resolved.newWork != null && Diary.entriesOf(id).isEmpty) {
+        await Diary.deleteWork(id);
+      } else if (same && resolved.before != null) {
+        await Diary.save(work: resolved.before);
+      } else {
+        await _unwant(resolved.before ?? work);
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    if (_isNote && _text.text.trim().isEmpty && _rating == null) {
+      setState(() => _error = LocaleKeys.diary_note_needs_text.tr());
+      return;
+    }
+    final now = Diary.now();
+    final resolved = await _resolve(now);
+    if (resolved == null || !mounted) return;
+    final work = resolved.work;
+    final newWork = resolved.newWork;
+    final filled = resolved.filled;
+    final before = resolved.before;
 
     final old = widget.entry;
     // fields this version doesn't know are kept
@@ -566,7 +737,9 @@ class _EntrySheetState extends State<EntrySheet> {
                           ? LocaleKeys.diary_edit_entry.tr()
                           : _isNote
                               ? LocaleKeys.diary_add_note.tr()
-                              : LocaleKeys.diary_record.tr(),
+                              : widget.want
+                                  ? LocaleKeys.diary_want_add.tr()
+                                  : LocaleKeys.diary_record.tr(),
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
@@ -595,7 +768,7 @@ class _EntrySheetState extends State<EntrySheet> {
                     // kept, so focus goes straight to the feeling and
                     // くわしく stays as it was
                     Offstage(
-                      offstage: choosing,
+                      offstage: choosing || widget.want,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         mainAxisSize: MainAxisSize.min,
@@ -658,12 +831,30 @@ class _EntrySheetState extends State<EntrySheet> {
               top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: FilledButton(
-                  onPressed: canSave ? _save : null,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  child: Text(LocaleKeys.save.tr()),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FilledButton(
+                      onPressed: !canSave
+                          ? null
+                          : widget.want
+                              ? _want
+                              : _save,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      child: Text(widget.want
+                          ? LocaleKeys.diary_want_add.tr()
+                          : LocaleKeys.save.tr()),
+                    ),
+                    // the button to log is where most look for this too
+                    if (!widget.want && canSave && _canWant)
+                      TextButton.icon(
+                        onPressed: _want,
+                        icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                        label: Text(LocaleKeys.diary_want_instead.tr()),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -818,13 +1009,27 @@ class _EntrySheetState extends State<EntrySheet> {
       ].map((text) => text.trim()).where((text) => text.isNotEmpty).join(' · ');
 
   /// The work picked, the feeling next
-  void _pick(DiaryRow work) => _picking(() => _work = work, work['title']);
+  void _pick(DiaryRow work) {
+    if (widget.want) {
+      if (_saving) return;
+      _work = work;
+      _want();
+      return;
+    }
+    _picking(() => _work = work, work['title']);
+  }
 
   /// A work found on Wikidata picked: the one in the diary of the same
   /// item, else a new work made of it when saved
   void _pickFound(WikidataWork found) {
     final work = _byWikidata(found);
     if (work != null) return _pick(work);
+    if (widget.want) {
+      if (_saving) return;
+      _found = found;
+      _want();
+      return;
+    }
     _picking(() => _found = found, found.work['title']);
   }
 
@@ -1094,7 +1299,11 @@ class _EntrySheetState extends State<EntrySheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         InkWell(
-          onTap: _choosing ? _toFeeling : null,
+          onTap: widget.want
+              ? (_saving ? null : _want)
+              : _choosing
+                  ? _toFeeling
+                  : null,
           child: Padding(
             padding: const EdgeInsets.only(top: 8, bottom: 4),
             child: Row(
@@ -1103,7 +1312,9 @@ class _EntrySheetState extends State<EntrySheet> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    LocaleKeys.diary_new_title_named
+                    (widget.want
+                            ? LocaleKeys.diary_want_named
+                            : LocaleKeys.diary_new_title_named)
                         .tr(args: [_title.text.trim()]),
                     style: style.accent,
                   ),
@@ -1176,6 +1387,7 @@ class _EntrySheetState extends State<EntrySheet> {
           // a work of this very title is picked, then the feeling;
           // saving stays the button's, so a half typed title isn't saved
           onSubmitted: (_) {
+            if (widget.want) return _titleFocus.unfocus();
             final same = _sameTitled(_title.text);
             if (same.length == 1) {
               _pick(same.single);
@@ -1206,7 +1418,7 @@ class _EntrySheetState extends State<EntrySheet> {
         if (_explaining && !picked && DiaryLookup.enabled.value == true)
           _buildNotice(),
         // before typing: one tap for a work to see or seen lately
-        if (!picked && !typed && suggestions.isNotEmpty)
+        if (!widget.want && !picked && !typed && suggestions.isNotEmpty)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.only(top: 8),
@@ -1247,7 +1459,9 @@ class _EntrySheetState extends State<EntrySheet> {
     final summary = Diary.summaryOf(work['id'] as String);
     return [
       diaryWorkLine(work, kind: _kindsTold),
-      if (summary.unseen)
+      if (_wanted(work))
+        LocaleKeys.diary_want.tr()
+      else if (summary.unseen)
         LocaleKeys.diary_unseen.tr()
       // episodes aren't seeing it again
       else if (diaryEpisodic(work))
@@ -1256,6 +1470,17 @@ class _EntrySheetState extends State<EntrySheet> {
         LocaleKeys.diary_seen_times.tr(args: ['${summary.times}']),
     ].where((text) => text.isNotEmpty).join(' · ');
   }
+}
+
+/// The work of the sheet once told: [work], which is [newWork] when it is
+/// made now; [filled], it with what a work found adds, and [before] without
+class _Resolved {
+  const _Resolved(this.work, {this.newWork, this.filled, this.before});
+
+  final DiaryRow work;
+  final DiaryRow? newWork;
+  final DiaryRow? filled;
+  final DiaryRow? before;
 }
 
 enum _LookUp { idle, waiting, done, failed }

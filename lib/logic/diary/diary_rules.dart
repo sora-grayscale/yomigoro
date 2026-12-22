@@ -231,6 +231,10 @@ void _checkWork(DiaryRow work) {
       (externalIds is! Map || externalIds.values.any((v) => v is! String))) {
     throw DiaryError(DiaryError.invalidType, id);
   }
+  final wanted = work['wanted'];
+  if (wanted != null && _parseTime(wanted) == null) {
+    throw DiaryError(DiaryError.invalidTime, id);
+  }
   _checkTimes(work);
 }
 
@@ -427,10 +431,46 @@ List<String> diaryWorkOrder(
   return [for (final rank in list) rank.id];
 }
 
-/// Up to [limit] works for the title [typed], by ID. With nothing typed:
-/// up to two unseen, then the last seen, then the other unseen. Otherwise works whose title,
-/// reading or original title is the text typed come first, then those that
-/// start with it, then those that have it, each in [diaryWorkOrder].
+/// The IDs of the works in the queue to see (観たい), the last put there
+/// first. A work is put there at the time it is "wanted", and is out of it
+/// once a viewing is written at that time or later, unless the viewing is
+/// of a day that was over by then everywhere on Earth: one of years ago,
+/// added late, doesn't stop the work from being wanted again.
+List<String> diaryWanted(Iterable<DiaryRow> works, Iterable<DiaryRow> entries) {
+  final wants = <String, DateTime>{};
+  for (final work in works) {
+    final at = _parseTime(work['wanted']);
+    if (at != null) wants[_text(work, 'id')] = at;
+  }
+  for (final entry in entries) {
+    final id = _text(entry, 'work_id');
+    final at = wants[id];
+    if (at == null || entry['type'] != diaryViewing) continue;
+    final created = _parseTime(entry['created']);
+    if (created == null || created.isBefore(at)) continue;
+    // local time is 12 hours behind at most
+    final day = at
+        .toUtc()
+        .subtract(const Duration(hours: 12))
+        .toIso8601String()
+        .substring(0, 10);
+    final date = _text(entry, 'date');
+    if (date.isEmpty || date.compareTo(day.substring(0, date.length)) >= 0) {
+      wants.remove(id);
+    }
+  }
+  return wants.keys.toList()
+    ..sort((a, b) {
+      final order = wants[b]!.compareTo(wants[a]!);
+      return order != 0 ? order : b.compareTo(a);
+    });
+}
+
+/// Up to [limit] works for the title [typed], by ID. With nothing typed: up
+/// to two to see, those wanted before others unseen, then the last seen,
+/// then the other unseen. Otherwise works whose title, reading or original
+/// title is the text typed come first, then those that start with it, then
+/// those that have it, each in [diaryWorkOrder].
 List<String> diarySuggest(Iterable<DiaryRow> works, Iterable<DiaryRow> entries,
     String typed, int limit) {
   final order = diaryWorkOrder(works, entries);
@@ -442,12 +482,17 @@ List<String> diarySuggest(Iterable<DiaryRow> works, Iterable<DiaryRow> entries,
   if (limit <= 0) return [];
   final buckets = [<String>[], <String>[], <String>[]];
   final query = diaryFold(typed);
+  if (query.isEmpty) {
+    buckets[0].addAll({
+      ...diaryWanted(works, entries),
+      ...order.where((id) => !seen.contains(id)),
+    }.take(2));
+  }
   for (final id in order) {
     if (query.isEmpty) {
+      if (buckets[0].contains(id)) continue;
       if (seen.contains(id)) {
         buckets[1].add(id);
-      } else if (buckets[0].length < 2) {
-        buckets[0].add(id);
       } else {
         buckets[2].add(id);
       }

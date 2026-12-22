@@ -67,6 +67,7 @@ class WorkScreen extends StatelessWidget {
         }
         final entries = diaryTimeline(Diary.entriesOf(workId));
         final summary = DiarySummary.of(entries);
+        final wanted = diaryWanted([work], entries).isNotEmpty;
         // episodes aren't seeing it again
         final episodic = diaryEpisodic(work);
         final ordinals =
@@ -87,9 +88,10 @@ class WorkScreen extends StatelessWidget {
           if (first != null)
             (episodic ? LocaleKeys.diary_started : LocaleKeys.diary_first_seen)
                 .tr(args: [diaryDateText(context, first)]),
-          if (summary.unseen)
-            LocaleKeys.diary_unseen.tr()
-          else if (episodic)
+          if (wanted) LocaleKeys.diary_want.tr(),
+          if (summary.unseen) ...[
+            if (!wanted) LocaleKeys.diary_unseen.tr()
+          ] else if (episodic)
             LocaleKeys.diary_count.tr(args: ['${summary.times}'])
           else
             LocaleKeys.diary_times.tr(args: ['${summary.times}']),
@@ -207,18 +209,33 @@ class WorkScreen extends StatelessWidget {
                         FilledButton.icon(
                           onPressed: () => showEntrySheet(context, work: work),
                           // episodes go on, films are seen again
-                          icon: Icon(episodic
-                              ? Icons.add_rounded
-                              : Icons.replay_rounded),
-                          label: Text(episodic
-                              ? LocaleKeys.diary_watched_more.tr()
-                              : LocaleKeys.diary_seen_again.tr()),
+                          icon: Icon(summary.unseen
+                              ? Icons.check_rounded
+                              : episodic
+                                  ? Icons.add_rounded
+                                  : Icons.replay_rounded),
+                          label: Text(summary.unseen
+                              ? LocaleKeys.diary_watched.tr()
+                              : episodic
+                                  ? LocaleKeys.diary_watched_more.tr()
+                                  : LocaleKeys.diary_seen_again.tr()),
                         ),
                         OutlinedButton.icon(
                           onPressed: () => showEntrySheet(context,
                               work: work, type: diaryNote),
                           icon: const Icon(Icons.chat_bubble_outline_rounded),
                           label: Text(LocaleKeys.diary_add_note.tr()),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => wanted
+                              ? unwantDiaryWork(work)
+                              : wantDiaryWork(work),
+                          icon: Icon(wanted
+                              ? Icons.bookmark_rounded
+                              : Icons.bookmark_add_outlined),
+                          label: Text(wanted
+                              ? LocaleKeys.diary_want_remove.tr()
+                              : LocaleKeys.diary_want_add.tr()),
                         ),
                       ],
                     ),

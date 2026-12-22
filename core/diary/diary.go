@@ -245,6 +245,11 @@ func checkWork(w Row) error {
 			}
 		}
 	}
+	if v := w["wanted"]; v != nil {
+		if _, ok := parseTime(v); !ok {
+			return &Error{ErrInvalidTime, id}
+		}
+	}
 	return checkTimes(w)
 }
 

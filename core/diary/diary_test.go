@@ -61,6 +61,12 @@ type cases struct {
 		Entries []Row             `json:"entries"`
 		Expect  map[string]string `json:"expect"`
 	} `json:"folded_notes"`
+	Wanted []struct {
+		Name    string   `json:"name"`
+		Works   []Row    `json:"works"`
+		Entries []Row    `json:"entries"`
+		Expect  []string `json:"expect"`
+	} `json:"wanted"`
 	Months []struct {
 		Name    string              `json:"name"`
 		Entries []Row               `json:"entries"`
@@ -287,6 +293,14 @@ func TestKinds(t *testing.T) {
 func TestFresh(t *testing.T) {
 	for _, c := range load(t).Fresh {
 		if got := Fresh(c.Works, c.Shown, c.Found); !reflect.DeepEqual(got, c.Expect) {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
+		}
+	}
+}
+
+func TestWanted(t *testing.T) {
+	for _, c := range load(t).Wanted {
+		if got := Wanted(c.Works, c.Entries); !reflect.DeepEqual(got, c.Expect) {
 			t.Errorf("%s: got %v, want %v", c.Name, got, c.Expect)
 		}
 	}
