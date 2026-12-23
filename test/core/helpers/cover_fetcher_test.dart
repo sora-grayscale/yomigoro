@@ -94,10 +94,37 @@ void main() {
     expect(dir.listSync(), isEmpty);
   });
 
-  test('covers by ISBN: Hanmoto first for a Japanese book', () {
-    expect(CoverFetcher.urlsForISBN('9784101010014').length, 2);
+  test('covers by ISBN: Hanmoto first, NDL Search last for a Japanese book',
+      () {
+    expect(CoverFetcher.urlsForISBN('9784101010014'), [
+      'https://www.hanmoto.com/bd/img/9784101010014.jpg',
+      'https://covers.openlibrary.org/b/isbn/9784101010014-L.jpg?default=false',
+      'https://ndlsearch.ndl.go.jp/thumbnail/9784101010014.jpg',
+    ]);
     expect(CoverFetcher.urlsForISBN('9780141439518'), [
       'https://covers.openlibrary.org/b/isbn/9780141439518-L.jpg?default=false',
     ]);
+  });
+
+  test('a cover of NDL Search is asked for with its Referer', () async {
+    late Map<String, String> headers;
+    final client = MockClient((request) async {
+      headers = request.headers;
+      return http.Response.bytes(_cover, 200);
+    });
+    expect(
+      await CoverFetcher.download(
+        ['https://ndlsearch.ndl.go.jp/thumbnail/9784101010014.jpg'],
+        client: client,
+      ),
+      _cover,
+    );
+    expect(headers['Referer'], 'https://ndlsearch.ndl.go.jp/');
+
+    await CoverFetcher.download(
+      ['https://www.hanmoto.com/bd/img/9784101010014.jpg'],
+      client: client,
+    );
+    expect(headers.containsKey('Referer'), isFalse);
   });
 }

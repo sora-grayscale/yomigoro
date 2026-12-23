@@ -51,12 +51,15 @@ class CoverFetcher {
   /// only their covers are new
   static Stream<Book> get covered => _covered.stream;
 
-  /// Covers of a book found by its ISBN: Hanmoto has most covers of
-  /// Japanese books, Open Library only some
+  /// Covers of a book found by its ISBN. Hanmoto's are large but only
+  /// publishers who joined send them, Open Library has some Japanese books,
+  /// NDL Search has a small cover of most of them, so it comes last
   static List<String> urlsForISBN(String isbn) => [
         if (NDLSearchService.isJapaneseISBN(isbn))
           OpenBDService.getHanmotoCoverUrl(isbn),
         'https://covers.openlibrary.org/b/isbn/$isbn-L.jpg?default=false',
+        if (NDLSearchService.isJapaneseISBN(isbn))
+          NDLSearchService.thumbnailUrl(isbn),
       ];
 
   /// The first cover of [urls] there is, or null
@@ -67,9 +70,11 @@ class CoverFetcher {
     for (final url in urls) {
       try {
         final uri = Uri.parse(url);
-        final response =
-            await (client == null ? http.get(uri) : client.get(uri))
-                .timeout(timeout);
+        final headers = NDLSearchService.coverHeaders(url);
+        final response = await (client == null
+                ? http.get(uri, headers: headers)
+                : client.get(uri, headers: headers))
+            .timeout(timeout);
 
         // e.g. 404 when there is no cover for the ISBN; a few bytes are
         // a blank image
