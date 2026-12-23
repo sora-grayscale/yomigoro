@@ -366,11 +366,11 @@ class _SortBottomSheetState extends State<SortBottomSheet> {
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-              child: BlocBuilder<BookListsOrderCubit, List<BookStatus>>(
-                builder: (context, bookStatusList) {
-                  return BlocBuilder<BooksTabIndexCubit, int>(
-                    builder: (context, tabIndex) {
-                      switch (bookStatusList[tabIndex]) {
+              child: BlocBuilder<BookListsOrderCubit, ShelfTabs>(
+                builder: (context, tabs) {
+                  return BlocBuilder<BooksTabIndexCubit, ShelfTab>(
+                    builder: (context, tab) {
+                      switch (tabs.at(tab).status) {
                         case BookStatus.read:
                           return BlocBuilder<SortFinishedBooksBloc, SortState>(
                             builder: (context, state) =>

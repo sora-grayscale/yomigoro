@@ -59,85 +59,77 @@ class NewVolumesCard extends StatelessWidget {
     final last = checker.lastChecked;
     final hidden = checker.hiddenCount;
 
-    return Card.filled(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    checker.checking
-                        ? LocaleKeys.checking_new_volumes.tr(
-                            args: ['${checker.done}', '${checker.total}'],
-                          )
-                        : LocaleKeys.new_volumes_hint.tr(),
-                    style: textTheme.bodySmall,
-                  ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  checker.checking
+                      ? LocaleKeys.checking_new_volumes.tr(
+                          args: ['${checker.done}', '${checker.total}'],
+                        )
+                      // told until it was tried
+                      : last == null
+                          ? LocaleKeys.new_volumes_hint.tr()
+                          : [
+                              LocaleKeys.new_volumes_last_checked
+                                  .tr(args: [dateFormat.format(last)]),
+                              if (due > 0)
+                                LocaleKeys.new_volumes_left.plural(due),
+                            ].join('　'),
+                  style: textTheme.bodySmall,
                 ),
-                const SizedBox(width: 8),
-                FilledButton.tonal(
-                  onPressed: checker.checking
-                      ? null
-                      : () => checker.check(bookCubit.allBooks.first),
-                  child: Text(LocaleKeys.check_new_volumes.tr()),
-                ),
-              ],
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: checker.checking
+                    ? null
+                    : () => checker.check(bookCubit.allBooks.first),
+                child: Text(LocaleKeys.check_new_volumes.tr()),
+              ),
+            ],
+          ),
+          if (checker.checking) ...[
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: checker.total > 0 ? checker.done / checker.total : null,
             ),
-            if (checker.checking) ...[
-              const SizedBox(height: 8),
-              LinearProgressIndicator(
-                value: checker.total > 0 ? checker.done / checker.total : null,
-              ),
-            ],
-            if (!checker.checking && checker.stopped) ...[
-              const SizedBox(height: 8),
-              Text(LocaleKeys.new_volumes_failed.tr()),
-            ] else if (!checker.checking && checker.failed > 0) ...[
-              const SizedBox(height: 8),
-              Text(LocaleKeys.new_volumes_some_failed.plural(checker.failed)),
-            ],
-            if (found.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                LocaleKeys.new_volumes_found.tr(),
-                style: textTheme.titleSmall,
-              ),
-              for (final volume in found) _buildFound(context, volume),
-            ] else if (last != null &&
-                !checker.checking &&
-                checker.failed == 0 &&
-                due == 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(LocaleKeys.no_new_volumes.tr()),
-              ),
-            if (!checker.checking && (last != null || due > 0)) ...[
-              const SizedBox(height: 6),
-              Text(
-                [
-                  if (last != null)
-                    LocaleKeys.new_volumes_last_checked
-                        .tr(args: [dateFormat.format(last)]),
-                  // only once something was checked: before, all are
-                  if (last != null && due > 0)
-                    LocaleKeys.new_volumes_left.plural(due),
-                ].join('　'),
-                style: textTheme.bodySmall,
-              ),
-            ],
-            if (!checker.checking && hidden > 0)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  onPressed: checker.showHidden,
-                  child: Text(LocaleKeys.show_hidden_volumes.plural(hidden)),
-                ),
-              ),
           ],
-        ),
+          if (!checker.checking && checker.stopped) ...[
+            const SizedBox(height: 8),
+            Text(LocaleKeys.new_volumes_failed.tr()),
+          ] else if (!checker.checking && checker.failed > 0) ...[
+            const SizedBox(height: 8),
+            Text(LocaleKeys.new_volumes_some_failed.plural(checker.failed)),
+          ],
+          if (found.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              LocaleKeys.new_volumes_found.tr(),
+              style: textTheme.titleSmall,
+            ),
+            for (final volume in found) _buildFound(context, volume),
+          ] else if (last != null &&
+              !checker.checking &&
+              checker.failed == 0 &&
+              due == 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(LocaleKeys.no_new_volumes.tr()),
+            ),
+          if (!checker.checking && hidden > 0)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: checker.showHidden,
+                child: Text(LocaleKeys.show_hidden_volumes.plural(hidden)),
+              ),
+            ),
+        ],
       ),
     );
   }

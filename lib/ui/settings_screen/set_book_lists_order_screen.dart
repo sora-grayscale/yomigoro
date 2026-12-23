@@ -2,25 +2,11 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:openreads/core/constants/enums/book_status.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/book_lists_order_cubit.dart';
 
 class SetBookListsOrderScreen extends StatelessWidget {
   const SetBookListsOrderScreen({super.key});
-
-  String _getBookStatusTranslation(BookStatus status) {
-    switch (status) {
-      case BookStatus.read:
-        return LocaleKeys.books_finished.tr();
-      case BookStatus.inProgress:
-        return LocaleKeys.books_in_progress.tr();
-      case BookStatus.forLater:
-        return LocaleKeys.books_for_later.tr();
-      case BookStatus.unfinished:
-        return LocaleKeys.books_unfinished.tr();
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,22 +38,25 @@ class SetBookListsOrderScreen extends StatelessWidget {
       body: Row(
         children: [
           Expanded(
-            child: BlocBuilder<BookListsOrderCubit, List<BookStatus>>(
-                builder: (context, bookListsOrder) {
+            child: BlocBuilder<BookListsOrderCubit, ShelfTabs>(
+                builder: (context, tabs) {
               return ReorderableListView(
                 proxyDecorator: proxyDecorator,
                 padding: const EdgeInsets.symmetric(horizontal: 0),
                 children: <Widget>[
-                  for (int index = 0; index < bookListsOrder.length; index += 1)
-                    Padding(
-                      key: Key('$index'),
-                      padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-                      child: ListTile(
-                        title: Text(
-                          _getBookStatusTranslation(bookListsOrder[index]),
-                        ),
-                        trailing: const Icon(Icons.drag_handle),
-                      ),
+                  for (final tab in tabs.order)
+                    SwitchListTile(
+                      key: ValueKey(tab),
+                      title: Text(tab.title),
+                      secondary: const Icon(Icons.drag_handle_rounded),
+                      value: !tabs.hidden.contains(tab),
+                      // one is always there
+                      onChanged: tabs.order.length - tabs.hidden.length == 1 &&
+                              !tabs.hidden.contains(tab)
+                          ? null
+                          : (shown) => context
+                              .read<BookListsOrderCubit>()
+                              .setShown(tab, shown),
                     ),
                 ],
                 onReorder: (int oldIndex, int newIndex) => context

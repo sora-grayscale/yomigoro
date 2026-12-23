@@ -46,11 +46,6 @@ class _HomeNavigationBarState extends State<HomeNavigationBar> {
             label: LocaleKeys.bookshelf.tr(),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.bookmark_border_rounded),
-            selectedIcon: const Icon(Icons.bookmark_rounded),
-            label: LocaleKeys.wanted_books.tr(),
-          ),
-          NavigationDestination(
             icon: const Icon(Icons.movie_outlined),
             selectedIcon: const Icon(Icons.movie_rounded),
             label: LocaleKeys.diary.tr(),

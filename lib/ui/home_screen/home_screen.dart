@@ -5,7 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
-import 'package:openreads/core/constants/enums/book_status.dart';
+import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/helpers/incoming_cards.dart';
 import 'package:openreads/core/helpers/incoming_text.dart';
@@ -25,7 +25,6 @@ import 'package:openreads/logic/cubit/edit_book_cubit.dart';
 import 'package:openreads/logic/cubit/selected_books_cubit.dart';
 import 'package:openreads/logic/ja/scan_inbox.dart';
 import 'package:openreads/model/book.dart';
-import 'package:openreads/ui/wanted_screen/wanted_screen.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/ui/add_book_screen/add_book_screen.dart';
 import 'package:openreads/ui/books_screen/books_screen.dart';
@@ -54,7 +53,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int currentPageIndex = 0;
 
-  late List<String> menuOptions;
   late double appBarHeight;
 
   void openSortFilterSheet() {
@@ -105,20 +103,20 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // the pages of the navigation bar
   static const _booksPage = 0;
-  static const _wantedPage = 1;
-  static const _diaryPage = 2;
-  static const _friendsPage = 3;
-  static const _statisticsPage = 4;
+  static const _diaryPage = 1;
+  static const _friendsPage = 2;
+  static const _statisticsPage = 3;
+
+  /// The tab of the shelf shown
+  ShelfTab _tab() => context
+      .read<BookListsOrderCubit>()
+      .state
+      .at(context.read<BooksTabIndexCubit>().state);
 
   // a book added from the wanted books is wanted
-  bool get _addingWanted => currentPageIndex == _wantedPage;
+  bool get _addingWanted => _tab() == ShelfTab.wanted;
 
-  BookStatus _getStatusForNewBook() {
-    if (_addingWanted) return BookStatus.forLater;
-
-    final tabIndex = context.read<BooksTabIndexCubit>().state;
-    return context.read<BookListsOrderCubit>().state[tabIndex];
-  }
+  BookStatus _getStatusForNewBook() => _tab().status;
 
   void _setEmptyBookForEditScreen() {
     final status = _getStatusForNewBook();
@@ -131,8 +129,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String get _pageTitle {
     switch (currentPageIndex) {
-      case _wantedPage:
-        return LocaleKeys.wanted_book.tr();
       case _diaryPage:
         return LocaleKeys.diary.tr();
       case _friendsPage:
@@ -150,24 +146,43 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _invokeMenuOption(String choice) async {
-    await Future.delayed(const Duration(milliseconds: 0));
+  /// The books given up have no tab unless it's put there in the settings
+  void _goToUnfinished() {
+    context.read<BooksTabIndexCubit>().setTab(ShelfTab.unfinished);
+    context.read<BookListsOrderCubit>().visit(ShelfTab.unfinished);
+  }
 
-    if (!mounted) return;
+  List<PopupMenuEntry<void>> _menu() {
+    final unfinished = context
+            .read<BookListsOrderCubit>()
+            .state
+            .shown
+            .contains(ShelfTab.unfinished)
+        ? 0
+        : (bookCubit.allBooksNow ?? const <Book>[])
+            .where((e) => e.status == BookStatus.unfinished)
+            .length;
 
-    if (currentPageIndex == _booksPage) {
-      if (choice == menuOptions[0]) {
-        openSortFilterSheet();
-      } else if (choice == menuOptions[1]) {
-        goToDisplayScreen();
-      } else if (choice == menuOptions[2]) {
-        goToSettingsScreen();
-      }
-    } else {
-      if (choice == menuOptions[0]) {
-        goToSettingsScreen();
-      }
-    }
+    return [
+      if (_tab() != ShelfTab.wanted)
+        PopupMenuItem(
+          onTap: openSortFilterSheet,
+          child: Text(LocaleKeys.sort_filter.tr()),
+        ),
+      if (unfinished > 0)
+        PopupMenuItem(
+          onTap: _goToUnfinished,
+          child: Text(LocaleKeys.shelf_unfinished.tr(args: ['$unfinished'])),
+        ),
+      PopupMenuItem(
+        onTap: goToDisplayScreen,
+        child: Text(LocaleKeys.display.tr()),
+      ),
+      PopupMenuItem(
+        onTap: goToSettingsScreen,
+        child: Text(LocaleKeys.settings.tr()),
+      ),
+    ];
   }
 
   Future<void> _onFabPressed() async {
@@ -288,16 +303,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _generateMenuOptions() {
-    menuOptions = [];
-
-    if (currentPageIndex == _booksPage) {
-      menuOptions.add(LocaleKeys.sort_filter.tr());
-      menuOptions.add(LocaleKeys.display.tr());
-    }
-    menuOptions.add(LocaleKeys.settings.tr());
-  }
-
   // the bars go while a long list is scrolled down
   final _barsHidden = BarsHidden();
 
@@ -375,8 +380,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    _generateMenuOptions();
-
     return BlocBuilder<ThemeBloc, ThemeState>(
       builder: (context, themeState) {
         if (themeState is SetThemeState) {
@@ -451,8 +454,6 @@ class _HomeScreenState extends State<HomeScreen> {
     switch (currentPageIndex) {
       case _booksPage:
         return null;
-      case _wantedPage:
-        return const WantedScreen();
       case _diaryPage:
         return const DiaryScreen();
       case _friendsPage:
@@ -513,7 +514,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ? const MultiSelectFAB()
             : FloatingActionButton(
                 onPressed: _onFabPressed,
-                tooltip: _addingWanted
+                tooltip: context.select<BooksTabIndexCubit, bool>(
+                        (tab) => tab.state == ShelfTab.wanted)
                     ? LocaleKeys.add_wanted_book.tr()
                     : LocaleKeys.add_book.tr(),
                 // the books waiting in 「あとで登録」, not to be forgotten;
@@ -554,11 +556,14 @@ class _HomeScreenState extends State<HomeScreen> {
         // sorting and filters at hand, with a dot when books are hidden
         if (currentPageIndex == _booksPage)
           Builder(builder: (context) {
-            final tab = context.watch<BooksTabIndexCubit>().state;
-            final order = context.watch<BookListsOrderCubit>().state;
-            final status = order[tab.clamp(0, order.length - 1)];
+            final tab = context
+                .watch<BookListsOrderCubit>()
+                .state
+                .at(context.watch<BooksTabIndexCubit>().state);
+            // they are in the order of their series, and all are there
+            if (tab == ShelfTab.wanted) return const SizedBox.shrink();
             final filtered =
-                sortBlocOf(context, status, listen: true).state.hasFilters;
+                sortBlocOf(context, tab.status, listen: true).state.hasFilters;
             return IconButton(
               onPressed: openSortFilterSheet,
               tooltip: LocaleKeys.sort_filter.tr(),
@@ -592,20 +597,15 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ],
-        PopupMenuButton<String>(
-          onSelected: (_) {},
-          itemBuilder: (_) {
-            return menuOptions.map((String choice) {
-              return PopupMenuItem<String>(
-                value: choice,
-                child: Text(
-                  choice,
-                ),
-                onTap: () => _invokeMenuOption(choice),
-              );
-            }).toList();
-          },
-        ),
+        if (currentPageIndex == _booksPage)
+          PopupMenuButton<void>(itemBuilder: (_) => _menu())
+        else
+          // a menu of one would be a press more
+          IconButton(
+            onPressed: goToSettingsScreen,
+            tooltip: LocaleKeys.settings.tr(),
+            icon: const Icon(Icons.settings_outlined),
+          ),
       ],
     );
 

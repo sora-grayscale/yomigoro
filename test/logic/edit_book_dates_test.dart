@@ -74,7 +74,7 @@ void main() {
 
   test('the bookshelf opens at the tab of before', () {
     HydratedBloc.storage = MemoryStorage();
-    BooksTabIndexCubit().setTabIndex(2);
-    expect(BooksTabIndexCubit().state, 2);
+    BooksTabIndexCubit().setTab(ShelfTab.wanted);
+    expect(BooksTabIndexCubit().state, ShelfTab.wanted);
   });
 }

@@ -1,5 +1,6 @@
 import 'package:diacritic/diacritic.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,6 +8,7 @@ import 'package:openreads/core/constants/enums/book_format.dart';
 import 'package:openreads/core/constants/enums/book_grouping.dart';
 import 'package:openreads/core/constants/enums/book_status.dart';
 import 'package:openreads/core/constants/enums/display_type.dart';
+import 'package:openreads/core/constants/enums/shelf_tab.dart';
 import 'package:openreads/core/constants/enums/sort_type.dart';
 import 'package:openreads/core/helpers/book_sorting.dart';
 import 'package:openreads/core/helpers/helpers.dart';
@@ -20,11 +22,13 @@ import 'package:openreads/logic/bloc/sort_bloc/sort_unfinished_books_bloc.dart';
 import 'package:openreads/logic/cubit/book_lists_order_cubit.dart';
 import 'package:openreads/logic/cubit/books_tab_index_cubit.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
+import 'package:openreads/logic/cubit/selected_books_cubit.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/books_screen/widgets/filters.dart';
 import 'package:openreads/ui/books_screen/widgets/current_read.dart';
 import 'package:openreads/ui/books_screen/widgets/widgets.dart';
+import 'package:openreads/ui/wanted_screen/wanted_list.dart';
 
 class BooksScreen extends StatefulWidget {
   const BooksScreen({super.key});
@@ -35,10 +39,11 @@ class BooksScreen extends StatefulWidget {
 
 class _BooksScreenState extends State<BooksScreen>
     with AutomaticKeepAliveClientMixin, TickerProviderStateMixin {
-  // wanted books are on their own page, they aren't owned yet
+  // wanted books have their own tab, they aren't owned yet
   late final Stream<List<Book>> _toReadBooks = bookCubit.toReadBooks
       .map((books) => books.where((e) => !hasTag(e, wantTag)).toList());
 
+  late List<ShelfTab> _tabs;
   late TabController _tabController;
 
   List<Book> _sortReadList({
@@ -801,7 +806,25 @@ class _BooksScreenState extends State<BooksScreen>
   // the target index is set at once, a tap on the FAB right after a tab
   // adds to that list
   void _onTabChanged() {
-    context.read<BooksTabIndexCubit>().setTabIndex(_tabController.index);
+    final tab = _tabs[_tabController.index];
+    final cubit = context.read<BooksTabIndexCubit>();
+    if (cubit.state == tab) return;
+    cubit.setTab(tab);
+    // nothing is selected there, and it wouldn't be seen
+    if (tab == ShelfTab.wanted) {
+      context.read<SelectedBooksCubit>().resetSelection();
+    }
+  }
+
+  // the tab of before, as the app is opened again or as tabs come and go
+  void _setTabs(List<ShelfTab> tabs) {
+    _tabs = tabs;
+    final index = tabs.indexOf(context.read<BooksTabIndexCubit>().state);
+    _tabController = TabController(
+      length: tabs.length,
+      vsync: this,
+      initialIndex: index < 0 ? 0 : index,
+    )..addListener(_onTabChanged);
   }
 
   @override
@@ -810,22 +833,28 @@ class _BooksScreenState extends State<BooksScreen>
   @override
   void initState() {
     super.initState();
+    _setTabs(context.read<BookListsOrderCubit>().state.shown);
+  }
 
-    // the tab of before, as the app is opened again
-    _tabController = TabController(
-      length: 4,
-      vsync: this,
-      initialIndex: context.read<BooksTabIndexCubit>().state.clamp(0, 3),
-    );
-    _tabController.addListener(_onTabChanged);
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
 
-    return BlocBuilder<BookListsOrderCubit, List<BookStatus>>(
-      builder: (context, bookListsOrder) {
+    return BlocBuilder<BookListsOrderCubit, ShelfTabs>(
+      builder: (context, state) {
+        if (!listEquals(state.shown, _tabs)) {
+          final old = _tabController;
+          _setTabs(state.shown);
+          // the tab bar still listens to it until it is built
+          WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+        }
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -836,19 +865,34 @@ class _BooksScreenState extends State<BooksScreen>
               controller: _tabController,
               isScrollable: true,
               tabAlignment: TabAlignment.start,
-              tabs: _buildTabChips(context, bookListsOrder),
+              tabs: [for (final tab in _tabs) Tab(text: tab.title)],
             ),
             const SizedBox(height: 4),
             Expanded(
               child: TabBarView(
                 controller: _tabController,
-                children: _buildTabs(context, bookListsOrder),
+                children: [for (final tab in _tabs) _buildTab(tab)],
               ),
             ),
           ],
         );
       },
     );
+  }
+
+  Widget _buildTab(ShelfTab tab) {
+    switch (tab) {
+      case ShelfTab.read:
+        return _buildFinishedBooksTabView();
+      case ShelfTab.inProgress:
+        return _buildInProgressBooksTabView();
+      case ShelfTab.forLater:
+        return _buildToReadBooksTabView();
+      case ShelfTab.wanted:
+        return const WantedList();
+      case ShelfTab.unfinished:
+        return _buildUnfinishedBooksTabView();
+    }
   }
 
   BlocBuilder<SortFinishedBooksBloc, SortState> _buildFinishedBooksTabView() {
@@ -995,51 +1039,5 @@ class _BooksScreenState extends State<BooksScreen>
         }
       },
     );
-  }
-
-  List<Widget> _buildTabChips(
-    BuildContext context,
-    List<BookStatus> bookListsOrder,
-  ) {
-    String title(BookStatus status) {
-      switch (status) {
-        case BookStatus.read:
-          return LocaleKeys.books_finished.tr();
-        case BookStatus.inProgress:
-          return LocaleKeys.books_in_progress.tr();
-        case BookStatus.forLater:
-          return LocaleKeys.books_for_later.tr();
-        case BookStatus.unfinished:
-          return LocaleKeys.books_unfinished.tr();
-      }
-    }
-
-    return [for (final status in bookListsOrder) Tab(text: title(status))];
-  }
-
-  List<Widget> _buildTabs(
-    BuildContext context,
-    List<BookStatus> bookListsOrder,
-  ) {
-    List<Widget> tabs = [];
-
-    for (var status in bookListsOrder) {
-      switch (status) {
-        case BookStatus.read:
-          tabs.add(_buildFinishedBooksTabView());
-          break;
-        case BookStatus.inProgress:
-          tabs.add(_buildInProgressBooksTabView());
-          break;
-        case BookStatus.forLater:
-          tabs.add(_buildToReadBooksTabView());
-          break;
-        case BookStatus.unfinished:
-          tabs.add(_buildUnfinishedBooksTabView());
-          break;
-      }
-    }
-
-    return tabs;
   }
 }

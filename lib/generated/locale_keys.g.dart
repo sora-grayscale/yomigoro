@@ -148,6 +148,7 @@ abstract class LocaleKeys {
   static const font = 'font';
   static const select_font = 'select_font';
   static const font_default = 'font_default';
+  static const shelf_unfinished = 'shelf_unfinished';
   static const tabs_order = 'tabs_order';
   static const send_feedback = 'send_feedback';
   static const report_bugs_or_ideas = 'report_bugs_or_ideas';

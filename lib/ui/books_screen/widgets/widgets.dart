@@ -6,7 +6,6 @@ export 'tag_filter_chip.dart';
 export 'books_grid.dart';
 export 'book_card_grid.dart';
 export 'book_card_grid_detailed.dart';
-export 'book_tag_chip.dart';
 export 'this_list_is_empty.dart';
 export 'number_of_books.dart';
 export 'next_to_read_header.dart';
