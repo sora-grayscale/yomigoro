@@ -9,10 +9,10 @@ import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_going.dart';
 import 'package:openreads/ui/diary_screen/diary_import_action.dart';
 import 'package:openreads/ui/diary_screen/diary_items.dart';
+import 'package:openreads/ui/diary_screen/diary_motion.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/diary_works.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
-import 'package:openreads/ui/diary_screen/work_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The 鑑賞 tab: what was seen, by date or by work, and the queue to see
@@ -88,12 +88,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
         }
       });
 
-  void _openWork(Object? id) {
-    if (id is! String) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => WorkScreen(workId: id)),
-    );
-  }
+  void _openWork(Object? id, String from) =>
+      openDiaryWork(context, id, from: from);
 
   @override
   Widget build(BuildContext context) {
@@ -414,7 +410,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
         }
         return DiaryEntryItem(
           item: item,
-          onOpenWork: () => _openWork(item.entry!['work_id']),
+          onOpenWork: () => _openWork(
+              item.entry!['work_id'], DiaryEntryItem.tagOf(item.entry!)),
         );
       },
     );
@@ -424,7 +421,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
         key: ValueKey(work['id']),
         work: work,
         summary: DiarySummary.of(entries),
-        onTap: () => _openWork(work['id']),
+        onTap: () => _openWork(work['id'], DiaryWorkTile.tagOf(work)),
       );
 
   static Map<Object?, List<DiaryRow>> _entriesOf(DiaryFile diary) {

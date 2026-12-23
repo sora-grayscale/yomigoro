@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
+import 'package:openreads/ui/diary_screen/diary_motion.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 
 /// Three covers across a phone, more on a wider screen
@@ -46,6 +47,8 @@ class DiaryWorkTile extends StatelessWidget {
   final DiarySummary summary;
   final VoidCallback onTap;
 
+  static String tagOf(DiaryRow work) => 'wall ${work['id']}';
+
   /// Of the two lines under a cover, at the size of text chosen
   static double captionHeight(BuildContext context) =>
       8 + MediaQuery.textScalerOf(context).scale(36);
@@ -70,8 +73,8 @@ class DiaryWorkTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             LayoutBuilder(
-              builder: (_, box) => Hero(
-                tag: 'cover ${work['id']}',
+              builder: (_, box) => DiaryCoverHero(
+                tag: tagOf(work),
                 child: DiaryCoverImage(work: work, width: box.maxWidth),
               ),
             ),

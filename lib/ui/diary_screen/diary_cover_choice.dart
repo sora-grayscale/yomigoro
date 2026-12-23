@@ -168,9 +168,10 @@ Future<void> _set(String id, Uint8List? jpeg) =>
     jpeg == null ? DiaryCovers.removeOwn(id) : DiaryCovers.setOwn(id, jpeg);
 
 /// Opens the cover of [work] large, or asks for one when it has none
-Future<void> openDiaryCover(BuildContext context, DiaryRow work) =>
+Future<void> openDiaryCover(BuildContext context, DiaryRow work,
+        {required String from}) =>
     DiaryCovers.known(work) == null
         ? chooseDiaryCover(context, work)
-        : showDiaryCover(context, work, onChange: () {
+        : showDiaryCover(context, work, from: from, onChange: () {
             if (context.mounted) chooseDiaryCover(context, work);
           });

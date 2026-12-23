@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
@@ -16,6 +17,7 @@ import 'package:openreads/resources/wikidata_search.dart';
 import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
+import 'package:openreads/ui/diary_screen/diary_motion.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 
 /// Opens the sheet to log a viewing or a note. With [entry] it's edited;
@@ -656,6 +658,7 @@ class _EntrySheetState extends State<EntrySheet> {
       entry['rating'] = _rating;
     }
 
+    if (old == null) DiaryLanding.expect(entry['id'], underSheet: true);
     try {
       await Diary.save(work: newWork ?? filled, entry: entry);
     } catch (error) {
@@ -667,6 +670,7 @@ class _EntrySheetState extends State<EntrySheet> {
       }
       return;
     }
+    HapticFeedback.lightImpact();
     if (!mounted) return;
     Navigator.of(context).pop();
 
@@ -949,10 +953,13 @@ class _EntrySheetState extends State<EntrySheet> {
               Icons.star_rounded,
               color: Theme.of(context).colorScheme.primary,
             ),
-            onRatingUpdate: (value) => setState(() {
-              _rating = (value * 10).round();
-              _error = null;
-            }),
+            onRatingUpdate: (value) {
+              HapticFeedback.selectionClick();
+              setState(() {
+                _rating = (value * 10).round();
+                _error = null;
+              });
+            },
           ),
         ),
         if (_rating != null)
