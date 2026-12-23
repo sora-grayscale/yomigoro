@@ -18,6 +18,7 @@ import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
+import 'package:openreads/logic/cubit/book_cubit.dart';
 import 'package:openreads/logic/cubit/book_lists_order_cubit.dart';
 import 'package:openreads/logic/cubit/books_tab_index_cubit.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
@@ -120,10 +121,14 @@ class _HomeScreenState extends State<HomeScreen> {
       .state
       .at(context.watch<BooksTabIndexCubit>().state);
 
-  // a book added from the wanted books is wanted
-  bool get _addingWanted => _tab() == ShelfTab.wanted;
+  /// Where the book being added goes: the tab shown, unless another was
+  /// chosen for it
+  ShelfTab _addTo = ShelfTab.read;
 
-  BookStatus _getStatusForNewBook() => _tab().status;
+  // a book added to the wanted books is wanted
+  bool get _addingWanted => _addTo == ShelfTab.wanted;
+
+  BookStatus _getStatusForNewBook() => _addTo.status;
 
   void _setEmptyBookForEditScreen() {
     final status = _getStatusForNewBook();
@@ -193,6 +198,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _onFabPressed() async {
+    _addTo = _tab();
+    final tabs = context.read<BookListsOrderCubit>().state.shown;
+
     Widget buildSheet(BuildContext sheet) {
       void choose(VoidCallback action) {
         if (ModalRoute.of(sheet)?.isCurrent == true) {
@@ -202,6 +210,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
       return SingleChildScrollView(
         child: AddBookSheet(
+          tabs: tabs,
+          tab: _addTo,
+          onTab: (tab) => _addTo = tab,
           addManually: () => choose(_addBookManually),
           searchInOpenLibrary: () => choose(_searchInOpenLibrary),
           scanBarcode: () => choose(_scanBarcode),
@@ -226,6 +237,17 @@ class _HomeScreenState extends State<HomeScreen> {
             builder: buildSheet,
           );
     if (mounted) action?.call();
+  }
+
+  // the shelf goes along, for a book added to be seen where it was put
+  void _showAdded() {
+    final book = BookCubit.added.value;
+    if (book == null) return;
+    final tab = ShelfTab.of(book);
+    final tabs = context.read<BookListsOrderCubit>();
+    context.read<BooksTabIndexCubit>().setTab(tab);
+    // a book is never added to where it can't be seen
+    if (!tabs.state.shown.contains(tab)) tabs.visit(tab);
   }
 
   void _addBookManually() {
@@ -315,6 +337,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    BookCubit.added.removeListener(_showAdded);
     _barsHidden.dispose();
     super.dispose();
   }
@@ -325,6 +348,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     super.initState();
     ReleaseNotes.load();
+    BookCubit.added.addListener(_showAdded);
 
     // reading cards opened from another app, also while on the welcome
     // screen they wait for this one

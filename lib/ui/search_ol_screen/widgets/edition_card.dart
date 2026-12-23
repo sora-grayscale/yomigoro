@@ -1,9 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:openreads/core/constants/enums/book_status.dart';
+import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/model/ndl_search_result.dart';
+import 'package:openreads/ui/search_ol_screen/widgets/quick_add.dart';
 
 /// One edition, whether it arrived as a suggestion or a final match.
 class EditionCard extends StatelessWidget {
@@ -12,29 +13,28 @@ class EditionCard extends StatelessWidget {
     required this.book,
     required this.source,
     required this.owned,
-    required this.wanted,
-    this.savingStatus,
+    this.saving = false,
     required this.onEdit,
-    required this.onQuickAdd,
-    this.onAddRead,
+    required this.onAdd,
+    this.target = ShelfTab.forLater,
     this.cover,
   });
 
   final NDLSearchResult book;
   final String source;
   final bool owned;
-  final bool wanted;
-  final BookStatus? savingStatus;
+  final bool saving;
   final VoidCallback onEdit;
-  final VoidCallback? onQuickAdd;
-  final VoidCallback? onAddRead;
+
+  /// Adds it at once, null when it can't be
+  final ValueChanged<ShelfTab>? onAdd;
+
+  /// Where it goes unless another place is chosen
+  final ShelfTab target;
   final String? cover;
 
   @override
   Widget build(BuildContext context) {
-    final saving = savingStatus != null;
-    const spinner = SizedBox.square(
-        dimension: 18, child: CircularProgressIndicator(strokeWidth: 2));
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final info = [
@@ -145,29 +145,8 @@ class EditionCard extends StatelessWidget {
                     icon: const Icon(Icons.check_circle_rounded, size: 18),
                     label: Text(LocaleKeys.on_shelf.tr()),
                   )
-                else if (onQuickAdd != null)
-                  FilledButton.icon(
-                    onPressed: saving ? null : onQuickAdd,
-                    icon: savingStatus == BookStatus.forLater
-                        ? spinner
-                        : Icon(
-                            wanted
-                                ? Icons.favorite_border_rounded
-                                : Icons.bookmark_add_outlined,
-                            size: 19),
-                    label: Text((wanted
-                            ? LocaleKeys.add_to_wanted
-                            : LocaleKeys.add_to_pile)
-                        .tr()),
-                  ),
-                if (!owned && onAddRead != null)
-                  FilledButton.tonalIcon(
-                    onPressed: saving ? null : onAddRead,
-                    icon: savingStatus == BookStatus.read
-                        ? spinner
-                        : const Icon(Icons.task_alt_rounded, size: 19),
-                    label: Text(LocaleKeys.add_as_read.tr()),
-                  ),
+                else if (onAdd != null)
+                  QuickAddButton(target: target, onAdd: onAdd, saving: saving),
                 TextButton.icon(
                   onPressed: saving ? null : onEdit,
                   icon: const Icon(Icons.edit_outlined, size: 17),

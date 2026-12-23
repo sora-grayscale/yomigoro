@@ -92,11 +92,11 @@ http.Response candidates() => http.Response.bytes(
 void main() {
   setUpAll(setUpUi);
   setUp(() => HydratedBloc.storage = MemoryStorage());
-  for (final target in ['pile', 'wanted', 'read']) {
+  for (final target in ['pile', 'wanted', 'read', 'reading']) {
     final wanted = target == 'wanted';
     final read = target == 'read';
-    testWidgets(
-        'save once and undo without leaving results, wanted=$wanted read=$read',
+    final reading = target == 'reading';
+    testWidgets('save once and undo without leaving results, target=$target',
         (tester) async {
       NDLSearchService.resetForTesting();
       final shelf = _QuickShelf();
@@ -126,19 +126,31 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
-      expect(find.text('読了に追加'), wanted ? findsNothing : findsOneWidget);
-      final button = find.text(read
-          ? '読了に追加'
-          : wanted
-              ? 'ほしい本に追加'
-              : '積読に追加');
+      // one button, for where it was chosen to go; the others are a press
+      // away
+      final first = find.text(wanted ? 'ほしい本に追加' : '読了に追加');
+      expect(first, findsOneWidget);
+      expect(find.text('積読に追加'), findsNothing);
+      if (!wanted && !read) {
+        await tester.tap(find.byTooltip('ほかの場所に追加'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      final button =
+          wanted || read ? first : find.text(reading ? '読書中に追加' : '積読に追加').last;
       await tester.tap(button);
       await tester.tap(button);
       await tester.pump();
       final book = shelf.started.single;
       expect(book.isbn, '9784098501809');
-      expect(book.status, read ? BookStatus.read : BookStatus.forLater);
-      expect(book.readings, isEmpty);
+      expect(
+          book.status,
+          read
+              ? BookStatus.read
+              : reading
+                  ? BookStatus.inProgress
+                  : BookStatus.forLater);
+      expect(book.readings, reading ? hasLength(1) : isEmpty);
       expect(hasTag(book, privateTag), isTrue);
       expect(hasTag(book, wantTag), wanted);
       shelf.release.complete();
@@ -264,7 +276,13 @@ void main() {
       for (var frame = 0; frame < 20; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
-      await tester.tap(find.text('読了に追加'));
+      if (title == '葬送のフリーレン') {
+        await tester.tap(find.byTooltip('ほかの場所に追加'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      // the next book goes where the one before was put
+      await tester.tap(find.text('ほしい本に追加'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pump();
@@ -276,9 +294,9 @@ void main() {
     expect(
         shelf.started.map((b) => b.isbn), ['9784098501809', '9784101010137']);
     for (final book in shelf.started) {
-      expect(book.status, BookStatus.read);
+      expect(book.status, BookStatus.forLater);
       expect(book.readings, isEmpty);
-      expect(hasTag(book, wantTag), isFalse);
+      expect(hasTag(book, wantTag), isTrue);
     }
     ndl.complete(http.Response('', 503));
     await tester.pump();
@@ -301,10 +319,8 @@ void main() {
                   publisher: '新潮社'),
               source: 'Japan Search',
               owned: false,
-              wanted: false,
               onEdit: () => reviews++,
-              onAddRead: () => fail('unexpected read'),
-              onQuickAdd: () => fail('unexpected add')),
+              onAdd: (_) => fail('unexpected add')),
         ]),
         width: width,
         scale: scale);

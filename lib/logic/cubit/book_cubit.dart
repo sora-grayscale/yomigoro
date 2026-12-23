@@ -209,6 +209,9 @@ class BookCubit extends Cubit {
         .add(searchShelf(books, query, memos: BookMemos.texts));
   }
 
+  /// The last book the user added, for the shelf to go where it is
+  static final added = ValueNotifier<Book?>(null);
+
   Future<int> addBook(
     Book book, {
     bool refreshBooks = true,
@@ -258,6 +261,7 @@ class BookCubit extends Cubit {
       final saved = [
         for (var i = 0; i < ids.length; i++) books[i].copyWith(id: ids[i])
       ];
+      added.value = saved.last;
       unawaited(_refreshSearchAdd(books));
       for (var i = 0; i < saved.length; i++) {
         _searchQueue[saved[i]] = accepted[i];

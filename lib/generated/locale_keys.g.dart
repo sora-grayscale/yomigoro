@@ -21,6 +21,7 @@ abstract class LocaleKeys {
   static const book_format_ebook_plural = 'book_format_ebook_plural';
   static const book_format_audiobook_plural = 'book_format_audiobook_plural';
   static const book_format_all = 'book_format_all';
+  static const add_destination = 'add_destination';
   static const add_manually = 'add_manually';
   static const add_search = 'add_search';
   static const add_scan = 'add_scan';
@@ -517,6 +518,11 @@ abstract class LocaleKeys {
   static const added_to_pile = 'added_to_pile';
   static const quick_add_failed = 'quick_add_failed';
   static const undo_add_failed = 'undo_add_failed';
+  static const add_in_progress = 'add_in_progress';
+  static const added_in_progress = 'added_in_progress';
+  static const add_unfinished = 'add_unfinished';
+  static const added_unfinished = 'added_unfinished';
+  static const add_elsewhere = 'add_elsewhere';
   static const add_as_read = 'add_as_read';
   static const added_as_read = 'added_as_read';
   static const search_next = 'search_next';

@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart' show HydratedBloc;
 import 'package:openreads/core/helpers/search_text.dart';
 import 'package:openreads/ui/search_ol_screen/widgets/edition_card.dart';
+import 'package:openreads/ui/search_ol_screen/widgets/quick_add.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:openreads/logic/ja/scan_inbox.dart';
@@ -87,11 +88,17 @@ class SearchOLScreen extends StatefulWidget {
 
 class _SearchOLScreenState extends State<SearchOLScreen>
     with AutomaticKeepAliveClientMixin {
+  /// Where a book found goes, until another place is chosen for one: then
+  /// the next ones go there too
+  late ShelfTab _target = widget.wanted
+      ? ShelfTab.wanted
+      : ShelfTab.values.firstWhere((e) => e.status == widget.status);
+
   String? _newBookTags(List<String> defaultTags, {bool isManga = false}) =>
       newBookTags(
         defaultTags,
         isManga: isManga,
-        wanted: widget.wanted && widget.status == BookStatus.forLater,
+        wanted: _target == ShelfTab.wanted,
       );
 
   final _searchController = TextEditingController();
@@ -263,7 +270,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       title: title,
       subtitle: subtitle,
       author: author,
-      status: widget.status,
+      status: _target.status,
       favourite: false,
       pages: pagesMedian,
       isbn: (isbn != null && isbn.isNotEmpty) ? isbn[0] : null,
@@ -310,7 +317,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       publisher: (result.publishers?.isNotEmpty ?? false)
           ? result.publishers![0]
           : null,
-      status: widget.status,
+      status: _target.status,
       favourite: false,
       isbn: (result.isbn13 != null && result.isbn13!.isNotEmpty)
           ? result.isbn13![0]
@@ -343,7 +350,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   }
 
   Book _editionBook(NDLSearchResult result, String? isbn,
-      {BookStatus? quickStatus}) {
+      {ShelfTab? quickTarget}) {
     final defaultBookFormat = context.read<DefaultBooksFormatCubit>().state;
     final defaultTags = context.read<DefaultBookTagsCubit>().state;
 
@@ -357,14 +364,13 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       publisher: result.publisher,
       publicationYear: result.publicationYear,
       isbn: isbn != null ? normalizeISBN(isbn) ?? isbn : null,
-      status: quickStatus ?? widget.status,
+      status: (quickTarget ?? _target).status,
       favourite: false,
       bookFormat: defaultBookFormat,
       readings: List<Reading>.empty(growable: true),
-      tags: quickStatus != null
+      tags: quickTarget != null
           ? newBookTags(defaultTags.where((tag) => tag != wantTag).toList(),
-              isManga: result.isManga,
-              wanted: widget.wanted && quickStatus == BookStatus.forLater)
+              isManga: result.isManga, wanted: quickTarget == ShelfTab.wanted)
           : _newBookTags(defaultTags, isManga: result.isManga),
       dateAdded: addDate,
       dateModified: addDate,
@@ -493,7 +499,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
             : NDLSearchMode.general;
   }
 
-  final _savingISBNs = <String, BookStatus>{};
+  final _savingISBNs = <String>{};
   final _addedISBNs = <String>{};
   String? _addedQuery;
 
@@ -507,10 +513,15 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       });
 
   SearchAddition _prepareAddition(NDLSearchResult result, String isbn,
-      {required bool read, required bool supplement}) {
-    // Backfilling a shelf must not count earlier reads towards today's goal.
-    final book = _editionBook(result, isbn,
-        quickStatus: read ? BookStatus.read : BookStatus.forLater);
+      {required ShelfTab target, required bool supplement}) {
+    final book = _editionBook(result, isbn, quickTarget: target);
+    // Backfilling a shelf must not count earlier reads towards today's goal,
+    // but a book being read is begun today, as when it's added by hand.
+    if (target == ShelfTab.inProgress) {
+      final now = DateTime.now();
+      book.readings
+          .add(Reading(startDate: DateTime(now.year, now.month, now.day)));
+    }
     final pending = supplement ? _pendingEdition(isbn) : null;
     Future<Book?> enrich() async {
       final details = await OpenBDService().getBookByISBN(isbn: isbn);
@@ -549,17 +560,19 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   }
 
   Future<void> _quickAdd(NDLSearchResult result,
-      {required bool supplement, bool read = false}) async {
+      {required bool supplement, required ShelfTab target}) async {
     final isbn = normalizeISBN(result.isbn!)!;
-    if (_savingISBNs.containsKey(isbn) || _inLibrary([isbn])) return;
+    if (_savingISBNs.contains(isbn) || _inLibrary([isbn])) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final messenger = ScaffoldMessenger.of(context);
     final shelf = bookCubit;
     final query = _searchController.text;
-    final wanted = widget.wanted;
     final job =
-        _prepareAddition(result, isbn, read: read, supplement: supplement);
-    setState(() => _savingISBNs[isbn] = job.book.status);
+        _prepareAddition(result, isbn, target: target, supplement: supplement);
+    setState(() {
+      _savingISBNs.add(isbn);
+      _target = target;
+    });
     try {
       final saved = await shelf.addSearchBook(job.book, job.covers, job.enrich);
       if (saved == null) {
@@ -571,12 +584,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         _addedISBNs.add(isbn);
         if (_searchController.text == query) _addedQuery = query;
       }
-      final message = (read
-              ? LocaleKeys.added_as_read
-              : wanted
-                  ? LocaleKeys.added_to_wanted
-                  : LocaleKeys.added_to_pile)
-          .tr();
+      final message = quickAddedLabel(target);
       final title =
           [job.book.title, job.book.subtitle].whereType<String>().join(' ');
       _notify(messenger, '$message\n$title',
@@ -621,7 +629,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       final isbn = normalizeISBN(book.isbn!)!;
       if (seen.add(isbn) &&
           !_libraryISBNs.contains(isbn) &&
-          !_savingISBNs.containsKey(isbn)) {
+          !_savingISBNs.contains(isbn)) {
         yield book;
       }
     }
@@ -643,14 +651,14 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       enableDrag: false,
       builder: (_) => SearchBatchSheet(
         books: books,
-        wanted: widget.wanted,
-        save: (selected, status) {
+        target: _target,
+        save: (selected, target) {
           requested = selected.length;
+          if (mounted) setState(() => _target = target);
           return shelf.addSearchBatch([
             for (final result in selected)
               _prepareAddition(result, normalizeISBN(result.isbn!)!,
-                  read: status == BookStatus.read,
-                  supplement: sources.containsKey(result.isbn)),
+                  target: target, supplement: sources.containsKey(result.isbn)),
           ]);
         },
       ),
@@ -703,16 +711,14 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       book: book,
       source: source ?? 'NDL',
       owned: isbn != null && _inLibrary([isbn]),
-      wanted: widget.wanted,
-      savingStatus: isbn == null ? null : _savingISBNs[normalizeISBN(isbn)],
+      saving: isbn != null && _savingISBNs.contains(normalizeISBN(isbn)),
       cover: source == null && !suggestion && isbn != null
           ? OpenBDService.getHanmotoCoverUrl(isbn)
           : null,
-      onAddRead: eligible && !widget.wanted
-          ? () => _quickAdd(book, supplement: supplement, read: true)
+      target: _target,
+      onAdd: eligible
+          ? (target) => _quickAdd(book, supplement: supplement, target: target)
           : null,
-      onQuickAdd:
-          eligible ? () => _quickAdd(book, supplement: supplement) : null,
       onEdit: () {
         if (suggestion) {
           FocusManager.instance.primaryFocus?.unfocus();
@@ -1008,7 +1014,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
           return;
         } else if (choice == _JapaneseSearchFailedChoice.keepForLater) {
           // the screen is closed at once, it's saved meanwhile
-          ScanInbox.add([isbn], wanted: widget.wanted);
+          ScanInbox.add([isbn], wanted: _target == ShelfTab.wanted);
           if (!mounted) return;
           snackbarKey.currentState
             ?..hideCurrentSnackBar()
@@ -1218,7 +1224,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
               ? sharedTitle
               : '',
       author: searchType == OLSearchType.author ? text : '',
-      status: widget.status,
+      status: _target.status,
       isbn: isbnSearch
           ? normalizeISBN(text) ?? text
           : _isSharedTitle
@@ -1249,8 +1255,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       context,
       MaterialPageRoute(
         builder: (context) => SearchOLEditionsScreen(
-          status: widget.status,
-          wanted: widget.wanted,
+          status: _target.status,
+          wanted: _target == ShelfTab.wanted,
           editions: editions,
           title: item.title ?? '',
           subtitle: item.subtitle,

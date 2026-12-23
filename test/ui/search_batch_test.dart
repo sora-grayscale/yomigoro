@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:openreads/core/constants/enums/book_status.dart';
+import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/logic/bloc/open_library_search_bloc/open_library_search_bloc.dart';
 import 'package:openreads/logic/cubit/book_cubit.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
@@ -64,7 +64,7 @@ void main() {
               BlocProvider(create: (_) => DefaultBookTagsCubit()),
             ],
             child: SearchOLScreen(
-                status: BookStatus.forLater,
+                status: BookStatus.read,
                 query: '葬送のフリーレン',
                 ndlSearch: NDLSearchService(client: client),
                 quickSearch: JapaneseQuickSearch(client: client))),
@@ -102,9 +102,9 @@ void main() {
         tester,
         SearchBatchSheet(
             books: [volume('甲', 10), volume('乙', 1), volume('甲', 2)],
-            wanted: true,
-            save: (items, status) async {
-              expect(status, BookStatus.forLater);
+            target: ShelfTab.wanted,
+            save: (items, target) async {
+              expect(target, ShelfTab.wanted);
               attempts.add(items.map((b) => b.title).toList());
               throw StateError('test');
             }),
@@ -138,7 +138,7 @@ void main() {
               NDLSearchResult(title: 'ある物語 第$n巻', authors: ['甲']),
             NDLSearchResult(title: '別の本', authors: ['乙']),
           ],
-          wanted: false,
+          target: ShelfTab.read,
           save: (items, status) async {
             saved.addAll(items.map((book) => book.title));
             throw StateError('retry');
@@ -165,7 +165,7 @@ void main() {
         SearchBatchSheet(books: [
           for (final n in [1, 2, 2, 3])
             NDLSearchResult(title: '物語 第$n巻', authors: ['甲']),
-        ], wanted: false, save: (_, __) async => []),
+        ], target: ShelfTab.read, save: (_, __) async => []),
         width: 360,
         scale: 1);
     expect(find.text('何巻まで'), findsNothing);
@@ -178,7 +178,7 @@ void main() {
         SearchBatchSheet(books: [
           for (final n in [1, 2, 10])
             NDLSearchResult(title: '本の名前 第$n巻', authors: ['著者'])
-        ], wanted: false, save: (_, __) async => []),
+        ], target: ShelfTab.read, save: (_, __) async => []),
         width: width,
         scale: scale,
         height: 640);

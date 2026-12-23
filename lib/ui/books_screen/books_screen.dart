@@ -827,6 +827,15 @@ class _BooksScreenState extends State<BooksScreen>
     )..addListener(_onTabChanged);
   }
 
+  // chosen elsewhere, e.g. for a book being added
+  void _goToTab(ShelfTab tab) {
+    final index = _tabs.indexOf(tab);
+    if (index >= 0 && index != _tabController.index) {
+      _tabController.index = index;
+      context.read<SelectedBooksCubit>().resetSelection();
+    }
+  }
+
   @override
   bool get wantKeepAlive => true;
 
@@ -846,37 +855,43 @@ class _BooksScreenState extends State<BooksScreen>
   Widget build(BuildContext context) {
     super.build(context);
 
-    return BlocBuilder<BookListsOrderCubit, ShelfTabs>(
-      builder: (context, state) {
-        if (!listEquals(state.shown, _tabs)) {
-          final old = _tabController;
-          _setTabs(state.shown);
-          // the tab bar still listens to it until it is built
-          WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
-        }
+    return BlocListener<BooksTabIndexCubit, ShelfTab>(
+      listener: (_, tab) => _goToTab(tab),
+      child: BlocBuilder<BookListsOrderCubit, ShelfTabs>(
+        builder: (context, state) {
+          if (!listEquals(state.shown, _tabs)) {
+            final old = _tabController;
+            _setTabs(state.shown);
+            // the tab bar still listens to it until it is built
+            WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+          }
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(height: MediaQuery.of(context).padding.top),
-            const CurrentRead(),
-            // tabs, as they switch the list; chips are for filters
-            TabBar(
-              controller: _tabController,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              tabs: [for (final tab in _tabs) Tab(text: tab.title)],
-            ),
-            const SizedBox(height: 4),
-            Expanded(
-              child: TabBarView(
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: MediaQuery.of(context).padding.top),
+              const CurrentRead(),
+              // tabs, as they switch the list; chips are for filters
+              TabBar(
                 controller: _tabController,
-                children: [for (final tab in _tabs) _buildTab(tab)],
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                tabs: [for (final tab in _tabs) Tab(text: tab.title)],
               ),
-            ),
-          ],
-        );
-      },
+              const SizedBox(height: 4),
+              Expanded(
+                child: TabBarView(
+                  // anew with other tabs: the pages of before end where the
+                  // last of them did, and would pull it back there
+                  key: ObjectKey(_tabController),
+                  controller: _tabController,
+                  children: [for (final tab in _tabs) _buildTab(tab)],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
