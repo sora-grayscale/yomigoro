@@ -55,7 +55,11 @@ class BookCardGridDetailed extends StatelessWidget {
     final cover = ClipRRect(
       borderRadius: radius,
       child: Stack(fit: StackFit.expand, children: [
-        BookCover(book: book, heroTag: heroTag, marks: marks),
+        BookCover(
+            book: book,
+            heroTag: heroTag,
+            marks: marks,
+            withAuthor: overlay || !made),
         if (overlay && !made)
           Padding(
               padding: const EdgeInsets.fromLTRB(4, 28, 4, 4),
@@ -84,13 +88,26 @@ class BookCardGridDetailed extends StatelessWidget {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: cover),
+                    Expanded(
+                        child: made
+                            ? Semantics(
+                                label: [
+                                  book.title,
+                                  if (book.subtitle?.isNotEmpty == true)
+                                    book.subtitle!,
+                                ].join('、'),
+                                child: cover)
+                            : cover),
                     const SizedBox(height: 4),
-                    Text(book.title,
+                    // the title is on a made cover, and isn't said twice
+                    Text(made ? book.author : book.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: style.caption),
-                    Text(book.author,
+                        style: made
+                            ? style.caption?.copyWith(color: style.meta?.color)
+                            : style.caption),
+                    // the line is kept, for covers side by side to be alike
+                    Text(made ? '' : book.author,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: style.meta),
