@@ -9,6 +9,7 @@ import 'package:openreads/core/helpers/backup/backup.dart';
 import 'package:openreads/core/helpers/library_lookup.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/default_book_tags_cubit.dart';
+import 'package:openreads/logic/cubit/book_cubit.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
 import 'package:openreads/logic/ja/scan_inbox.dart';
 import 'package:openreads/main.dart';
@@ -268,6 +269,9 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
     ];
 
     final ids = await bookCubit.importAdditionalBooks(books);
+    if (ids.isNotEmpty) {
+      BookCubit.added.value = books.last.copyWith(id: ids.last);
+    }
     await ScanInbox.remove(found.map((e) => e.isbn));
     if (!mounted) return;
 

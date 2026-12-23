@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
+import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
 import 'package:openreads/logic/bloc/welcome_bloc/welcome_bloc.dart';
@@ -105,6 +106,69 @@ void main() {
     expect(find.byIcon(Icons.filter_list_rounded), findsNothing);
     expect(find.byTooltip('ほしい本を追加'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  forEachSize('where a book goes is seen and chosen',
+      (tester, width, scale) async {
+    await pumpAt(tester, home(), width: width, scale: scale);
+    ChoiceChip chip(String title) =>
+        tester.widget(find.widgetWithText(ChoiceChip, title));
+    Future<void> open() async {
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    expect(chip('読了').selected, isTrue);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'ほしい'));
+    await tester.pumpAndSettle();
+    expect(chip('ほしい').selected, isTrue);
+    expect(tester.takeException(), isNull);
+
+    final manual = find.byIcon(Icons.edit_note_rounded);
+    await tester.ensureVisible(manual);
+    final edit =
+        BlocProvider.of<EditBookCubit>(tester.element(find.byType(HomeScreen)));
+    await tester.tap(manual);
+    // the page to write it in is another test's
+    expect(tester.takeException(), isNull);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.idle();
+    expect(edit.state.status, BookStatus.forLater);
+    expect(edit.state.tags, wantTag);
+  });
+
+  for (final from in ['読了', '積読', 'ほしい']) {
+    testWidgets('books given up are gone to from $from', (tester) async {
+      await pumpAt(tester, home(), width: 360, scale: 1);
+      await tester.tap(find.widgetWithText(Tab, from));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PopupMenuButton<void>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('中断した本（1）'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 4);
+      expect(find.text('途中でやめた本'), findsWidgets);
+    });
+  }
+
+  testWidgets('the shelf goes where a book was added', (tester) async {
+    await pumpAt(tester, home(), width: 360, scale: 1);
+    final shelf = tester.widget<TabBar>(find.byType(TabBar)).controller!;
+    expect(shelf.index, 0);
+    final book = _book(9, '足した本', BookStatus.forLater);
+    BookCubit.added.value = book.copyWith(tags: wantTag);
+    await tester.pump();
+    expect(shelf.index, 3);
+    BookCubit.added.value = book;
+    await tester.pump();
+    expect(shelf.index, 2);
+    // a tab that isn't there comes for it
+    BookCubit.added.value = _book(10, 'やめた本', BookStatus.unfinished);
+    await tester.pumpAndSettle();
+    final now = tester.widget<TabBar>(find.byType(TabBar)).controller!;
+    expect(now.length, 5);
+    expect(now.index, 4);
   });
 
   forEachSize('what is new is told by a mark until it is opened',

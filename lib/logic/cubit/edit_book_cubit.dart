@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
+import 'package:openreads/logic/cubit/book_cubit.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/reading.dart';
 import 'package:openreads/model/book.dart';
@@ -22,7 +23,9 @@ class EditBookCubit extends Cubit<Book> {
   }
 
   Future<int> addNewBook(Uint8List? cover) async {
-    final bookID = await bookCubit.addBook(state, cover: cover);
+    final book = state;
+    final bookID = await bookCubit.addBook(book, cover: cover);
+    BookCubit.added.value = book.copyWith(id: bookID);
 
     return bookID;
   }

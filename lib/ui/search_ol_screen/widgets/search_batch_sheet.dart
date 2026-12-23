@@ -1,25 +1,28 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:openreads/core/constants/enums/book_status.dart';
+import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/core/helpers/search_selection.dart';
 import 'package:openreads/core/helpers/series_grouping.dart' show formatVolume;
 import 'package:openreads/core/helpers/series_parser.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/ndl_search_result.dart';
+import 'package:openreads/ui/search_ol_screen/widgets/quick_add.dart';
 
 /// A snapshot keeps the user's selection stable when another catalog replies.
 class SearchBatchSheet extends StatefulWidget {
   const SearchBatchSheet({
     super.key,
     required this.books,
-    required this.wanted,
+    this.target = ShelfTab.forLater,
     required this.save,
   });
 
   final List<NDLSearchResult> books;
-  final bool wanted;
-  final Future<List<Book>> Function(List<NDLSearchResult>, BookStatus) save;
+
+  /// Where they go unless another place is chosen
+  final ShelfTab target;
+  final Future<List<Book>> Function(List<NDLSearchResult>, ShelfTab) save;
 
   @override
   State<SearchBatchSheet> createState() => _SearchBatchSheetState();
@@ -64,7 +67,7 @@ class _SearchBatchSheetState extends State<SearchBatchSheet> {
   bool _saving = false;
   bool _failed = false;
 
-  Future<void> _save(BookStatus status) async {
+  Future<void> _save(ShelfTab target) async {
     if (_saving || _selected.isEmpty) return;
     setState(() {
       _saving = true;
@@ -75,7 +78,7 @@ class _SearchBatchSheetState extends State<SearchBatchSheet> {
         for (final i in _order)
           if (_selected.contains(i)) widget.books[i],
       ];
-      final saved = await widget.save(selected, status);
+      final saved = await widget.save(selected, target);
       if (mounted) Navigator.pop(context, saved);
     } catch (_) {
       if (mounted) {
@@ -206,35 +209,14 @@ class _SearchBatchSheetState extends State<SearchBatchSheet> {
                       if (_failed)
                         Text(LocaleKeys.quick_add_failed.tr(),
                             style: TextStyle(color: theme.colorScheme.error)),
-                      if (!widget.wanted)
-                        Text(LocaleKeys.batch_read_note.tr(),
-                            style: theme.textTheme.bodySmall),
+                      Text(LocaleKeys.batch_read_note.tr(),
+                          style: theme.textTheme.bodySmall),
                       if (_saving)
                         const LinearProgressIndicator()
                       else
-                        Wrap(
-                            spacing: 8,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              FilledButton.icon(
-                                  icon: Icon(widget.wanted
-                                      ? Icons.favorite_border_rounded
-                                      : Icons.bookmark_add_outlined),
-                                  label: Text((widget.wanted
-                                          ? LocaleKeys.add_to_wanted
-                                          : LocaleKeys.add_to_pile)
-                                      .tr()),
-                                  onPressed: disabled
-                                      ? null
-                                      : () => _save(BookStatus.forLater)),
-                              if (!widget.wanted)
-                                FilledButton.tonalIcon(
-                                    icon: const Icon(Icons.task_alt_rounded),
-                                    label: Text(LocaleKeys.add_as_read.tr()),
-                                    onPressed: disabled
-                                        ? null
-                                        : () => _save(BookStatus.read)),
-                            ]),
+                        QuickAddButton(
+                            target: widget.target,
+                            onAdd: disabled ? null : _save),
                     ])),
               ]),
             )));
