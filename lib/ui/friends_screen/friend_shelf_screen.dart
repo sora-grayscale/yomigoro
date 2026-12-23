@@ -9,10 +9,12 @@ import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
+import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
+import 'package:openreads/ui/friends_screen/friend_books.dart';
 import 'package:openreads/ui/friends_screen/friends_screen.dart';
-import 'package:openreads/ui/friends_screen/friend_widgets.dart';
 import 'package:openreads/ui/friends_screen/friend_works.dart';
+import 'package:openreads/ui/statistics_screen/widgets/book_records.dart';
 
 /// The books and works on a friend's card, apart from mine
 class FriendShelfScreen extends StatefulWidget {
@@ -36,10 +38,20 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
     DiaryCovers.load();
   }
 
-  // the latest first
-  static int _byDate(CardBook a, CardBook b) =>
-      (b.finishDate ?? b.startDate ?? DateTime(0))
-          .compareTo(a.finishDate ?? a.startDate ?? DateTime(0));
+  /// When it is of, and how many books and works are on it
+  String _summary(ReadingCard card) {
+    int books(BookStatus status) =>
+        card.books.where((e) => e.status == status).length;
+    final read = books(BookStatus.read);
+    final reading = books(BookStatus.inProgress);
+    final seen = card.works.where((e) => e.viewed).length;
+    return [
+      LocaleKeys.card_as_of.tr(args: [shortDate(card.updatedAt)]),
+      if (read > 0) '${LocaleKeys.books_finished.tr()}$read',
+      if (reading > 0) '${LocaleKeys.books_in_progress.tr()}$reading',
+      if (seen > 0) '${LocaleKeys.diary.tr()}$seen',
+    ].join(' · ');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,16 +71,6 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
                         showFriendOptions(context, friend, onShelf: true),
                   ),
             ],
-            bottom: card != null
-                ? PreferredSize(
-                    preferredSize: const Size.fromHeight(20),
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(LocaleKeys.card_as_of
-                          .tr(args: [shortDate(card.updatedAt)])),
-                    ),
-                  )
-                : null,
           ),
           body: card == null
               ? const SizedBox.shrink()
@@ -82,7 +84,12 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
       BuildContext context, FriendsState state, ReadingCard card) {
     final works = card.works.isNotEmpty && (_works ?? card.books.isEmpty);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: Text(_summary(card), style: DiaryText(context).meta),
+        ),
         // a card without works is as it was
         if (card.works.isNotEmpty)
           Padding(
@@ -135,74 +142,19 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
     FriendsState state,
     ReadingCard card,
     List<Book> library,
-  ) {
-    final textTheme = Theme.of(context).textTheme;
-    final keys = libraryKeys(library);
-    final recommendations = recommendationsFor(
-      [FriendCard(friendId: friendId, card: card)],
-      library,
-      hidden: state.hidden,
-    );
-
-    final sections = [
-      MapEntry(
-        LocaleKeys.books_in_progress.tr(),
-        card.books.where((e) => e.status == BookStatus.inProgress),
-      ),
-      MapEntry(
-        LocaleKeys.books_finished.tr(),
-        card.books.where((e) => e.status == BookStatus.read),
-      ),
-      MapEntry(
-        LocaleKeys.books_for_later.tr(),
-        card.books.where((e) => e.status == BookStatus.forLater && !e.wanted),
-      ),
-      MapEntry(
-        LocaleKeys.wanted_books.tr(),
-        card.books.where((e) => e.status == BookStatus.forLater && e.wanted),
-      ),
-      MapEntry(
-        LocaleKeys.books_unfinished.tr(),
-        card.books.where((e) => e.status == BookStatus.unfinished),
-      ),
-    ];
-
-    Widget header(String text) => Padding(
-          padding: const EdgeInsets.fromLTRB(8, 16, 8, 4),
-          child: Text(text, style: textTheme.titleMedium),
-        );
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 32),
-      children: [
-        if (recommendations.isNotEmpty) ...[
-          header(LocaleKeys.friends_recommendations.tr()),
-          for (final recommendation in recommendations)
-            RecommendationTile(
-              recommendation: recommendation,
-              onHide: () =>
-                  context.read<FriendsCubit>().hide(recommendation.keys),
-            ),
-        ],
-        for (final section in sections)
-          if (section.value.isNotEmpty) ...[
-            header('${section.key}（${section.value.length}）'),
-            for (final book in section.value.toList()..sort(_byDate))
-              CardBookTile(
-                book: book,
-                trailing: matchKeys(book.book).any(keys.contains)
-                    ? Tooltip(
-                        message: LocaleKeys.friend_shelf_owned.tr(),
-                        child: const Icon(Icons.check),
-                      )
-                    : IconButton(
-                        tooltip: LocaleKeys.add_to_wanted.tr(),
-                        onPressed: () => addFriendBookToWanted(context, book),
-                        icon: const Icon(Icons.add_shopping_cart),
-                      ),
-              ),
-          ],
-      ],
-    );
-  }
+  ) =>
+      FriendBooks(
+        name: card.fromName,
+        books: card.books,
+        library: library,
+        recommendations: recommendationsFor(
+          [FriendCard(friendId: friendId, card: card)],
+          library,
+          hidden: state.hidden,
+        ),
+        onAdd: (book) => addFriendBookToWanted(context, book),
+        onHide: (recommendation) =>
+            context.read<FriendsCubit>().hide(recommendation.keys),
+        onOpenMine: (book) => openShelfBook(context, book.id!, ''),
+      );
 }

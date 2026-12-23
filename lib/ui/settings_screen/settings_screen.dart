@@ -32,6 +32,7 @@ import 'package:openreads/ui/settings_screen/settings_backup_screen.dart';
 import 'package:openreads/ui/settings_screen/settings_apperance_screen.dart';
 import 'package:openreads/ui/settings_screen/widgets/widgets.dart';
 import 'package:openreads/ui/trash_screen/trash_screen.dart';
+import 'package:openreads/ui/release_notes_screen/release_notes_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:settings_ui/settings_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -48,7 +49,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static const repoUrl = 'https://github.com/sora-grayscale/yomigoro';
   // the app this one is built on
   static const upstreamRepoUrl = 'https://github.com/mateusz-bak/openreads';
-  static const releasesUrl = '$repoUrl/releases';
   static const licenceUrl = '$repoUrl/blob/master/LICENSE';
   static const ndlSearchApiUrl = 'https://ndlsearch.ndl.go.jp/help/api';
   static const githubIssuesUrl = '$repoUrl/issues';
@@ -865,12 +865,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             version: version,
                             context: context,
                           ),
-                          _buildURLSetting(
-                            title: LocaleKeys.changelog.tr(),
-                            description: LocaleKeys.changelog_description.tr(),
-                            url: releasesUrl,
-                            iconData: Icons.auto_awesome_rounded,
-                            context: context,
+                          SettingsTile.navigation(
+                            title: Text(LocaleKeys.changelog.tr(),
+                                style: const TextStyle(fontSize: 16)),
+                            leading: const Icon(Icons.auto_awesome_rounded),
+                            description:
+                                Text(LocaleKeys.changelog_description.tr()),
+                            onPressed: (context) => Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                  builder: (_) => const ReleaseNotesScreen()),
+                            ),
                           ),
                           _buildURLSetting(
                             title: LocaleKeys.source_code.tr(),

@@ -4,18 +4,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/book_sorting.dart';
-import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/book_screen/book_screen.dart';
+import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
+import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/wanted_screen/friend_recommendations_card.dart';
 import 'package:openreads/ui/wanted_screen/new_volumes_card.dart';
 
-/// The books with the tag ほしい, to buy. A bought book goes to 積読.
-class WantedScreen extends StatelessWidget {
-  const WantedScreen({super.key});
+/// The books with the tag ほしい, to buy, on the shelf. A bought book goes
+/// to 積読.
+class WantedList extends StatelessWidget {
+  const WantedList({super.key});
 
   List<Book> _wantedBooks(List<Book> books) {
     final wanted = books
@@ -39,23 +41,16 @@ class WantedScreen extends StatelessWidget {
         final books = _wantedBooks(library);
 
         return ListView.builder(
-          padding: EdgeInsets.fromLTRB(
-            8,
-            // the body is behind the app bar of the home screen
-            MediaQuery.of(context).padding.top + 8,
-            8,
-            100,
-          ),
-          // the new volumes and friends' picks first, then the books or
-          // a hint
+          key: const PageStorageKey('wanted'),
+          padding: const EdgeInsets.only(bottom: 100),
+          // new volumes of what I read, my books, then what friends liked
           itemCount: 2 + (books.isEmpty ? 1 : books.length),
           itemBuilder: (context, index) {
             if (index == 0) return NewVolumesCard(library: library);
-            if (index == 1) {
-              return FriendRecommendationsCard(library: library);
+            if (index <= books.length) {
+              return _WantedBookTile(book: books[index - 1]);
             }
-            index--;
-            if (books.isEmpty) {
+            if (books.isEmpty && index == 1) {
               return Padding(
                 padding: const EdgeInsets.all(32),
                 child: Text(
@@ -64,7 +59,7 @@ class WantedScreen extends StatelessWidget {
                 ),
               );
             }
-            return _WantedBookTile(book: books[index - 1]);
+            return FriendRecommendationsCard(library: library);
           },
         );
       },
@@ -106,66 +101,62 @@ class _WantedBookTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final cover = book.getCoverFile();
+    final style = DiaryText(context);
     final details = [
       book.author,
       book.label,
       releaseDateOf(book),
     ].whereType<String>().where((e) => e.isNotEmpty).join(' · ');
+    const width = 48.0;
 
-    return Card.filled(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(cornerRadius),
-        onTap: () => _open(context),
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 48,
-                height: 70,
-                child: cover != null
-                    ? Hero(
-                        tag: _heroTag,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: Image.file(cover, fit: BoxFit.cover),
-                        ),
-                      )
-                    : const Icon(Icons.menu_book_outlined),
+    return InkWell(
+      onTap: () => _open(context),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Row(
+          children: [
+            SizedBox(
+              width: width,
+              height: width * 1.5,
+              child: BookCover(
+                book: book,
+                heroTag: _heroTag,
+                cacheWidth:
+                    (width * MediaQuery.devicePixelRatioOf(context)).ceil(),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      [book.title, book.subtitle]
-                          .whereType<String>()
-                          .where((e) => e.isNotEmpty)
-                          .join(' '),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleSmall,
-                    ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    [book.title, book.subtitle]
+                        .whereType<String>()
+                        .where((e) => e.isNotEmpty)
+                        .join(' '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: style.title,
+                  ),
+                  if (details.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
                       details,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall,
+                      style: style.meta,
                     ),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(width: 8),
-              FilledButton.tonal(
-                onPressed: () => _markBought(context),
-                child: Text(LocaleKeys.mark_bought.tr()),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 12),
+            OutlinedButton(
+              onPressed: () => _markBought(context),
+              child: Text(LocaleKeys.mark_bought.tr()),
+            ),
+          ],
         ),
       ),
     );

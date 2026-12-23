@@ -7,3 +7,4 @@ export 'sort_type.dart';
 export 'display_type.dart';
 export 'developer_preset.dart';
 export 'book_grouping.dart';
+export 'shelf_tab.dart';
