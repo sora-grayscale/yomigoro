@@ -28,6 +28,9 @@ concurrency:
 permissions:
   # to add the IPA to the release
   contents: write
+  # to sign where the files were built, and from which commit
+  id-token: write
+  attestations: write
 
 env:
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
@@ -106,6 +109,14 @@ jobs:
           python3 "$GITHUB_WORKSPACE/tool/sidestore_source.py" ./*.ipa "$TAG" --repo "$REPO" \
             --notes "$GITHUB_WORKSPACE/docs/releases/$TAG.md"
           cat sidestore.json
+
+      # an attestation names the commit of the run: on a manual run started
+      # from another branch that isn't the commit of the tag being built
+      - name: Attest where the IPA was built
+        if: github.ref == format('refs/tags/{0}', steps.version.outputs.tag)
+        uses: actions/attest@v4
+        with:
+          subject-path: build/ipa/*.ipa
 
       # release_apk.yml publishes the release for the same tag; it is usually
       # done before the iOS build is, but wait for it rather than race it

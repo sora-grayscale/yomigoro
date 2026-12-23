@@ -15,6 +15,9 @@ concurrency:
 
 permissions:
   contents: write
+  # to sign where the files were built, and from which commit
+  id-token: write
+  attestations: write
 
 env:
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
@@ -94,6 +97,12 @@ jobs:
             "$APKSIGNER" verify "$apk"
           done
           sha256sum openreads-"$TAG"-*.apk > SHA256SUMS.txt
+
+      # checked with: gh attestation verify <file> -R <this repository>
+      - name: Attest where the APKs were built
+        uses: actions/attest@v4
+        with:
+          subject-path: build/app/outputs/flutter-apk/openreads-${{ github.ref_name }}-*.apk
 
       - name: Publish the release
         working-directory: build/app/outputs/flutter-apk
