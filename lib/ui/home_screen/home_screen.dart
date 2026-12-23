@@ -115,6 +115,11 @@ class _HomeScreenState extends State<HomeScreen> {
       .state
       .at(context.read<BooksTabIndexCubit>().state);
 
+  static ShelfTab _watchTab(BuildContext context) => context
+      .watch<BookListsOrderCubit>()
+      .state
+      .at(context.watch<BooksTabIndexCubit>().state);
+
   // a book added from the wanted books is wanted
   bool get _addingWanted => _tab() == ShelfTab.wanted;
 
@@ -517,8 +522,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ? const MultiSelectFAB()
             : FloatingActionButton(
                 onPressed: _onFabPressed,
-                tooltip: context.select<BooksTabIndexCubit, bool>(
-                        (tab) => tab.state == ShelfTab.wanted)
+                tooltip: _watchTab(context) == ShelfTab.wanted
                     ? LocaleKeys.add_wanted_book.tr()
                     : LocaleKeys.add_book.tr(),
                 // the books waiting in 「あとで登録」, not to be forgotten;
@@ -573,10 +577,7 @@ class _HomeScreenState extends State<HomeScreen> {
         // sorting and filters at hand, with a dot when books are hidden
         if (currentPageIndex == _booksPage)
           Builder(builder: (context) {
-            final tab = context
-                .watch<BookListsOrderCubit>()
-                .state
-                .at(context.watch<BooksTabIndexCubit>().state);
+            final tab = _watchTab(context);
             // they are in the order of their series, and all are there
             if (tab == ShelfTab.wanted) return const SizedBox.shrink();
             final filtered =

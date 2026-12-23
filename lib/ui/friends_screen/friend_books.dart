@@ -544,6 +544,19 @@ class RecommendationRow extends StatelessWidget {
   }
 }
 
+/// The book of mine that is this one: of the same edition if I have it
+Book? _mine(CardBook book, List<Book> library) {
+  final keys = matchKeys(book.book);
+  Book? found;
+  for (final each in library) {
+    if (each.deleted) continue;
+    final shared = matchKeys(each).where(keys.contains);
+    if (shared.any((key) => key.startsWith('isbn:'))) return each;
+    if (shared.isNotEmpty) found ??= each;
+  }
+  return found;
+}
+
 /// A friend's book: what they thought of it, and a way to want it or to
 /// open mine
 Future<void> showFriendBook(
@@ -557,14 +570,7 @@ Future<void> showFriendBook(
   ValueChanged<Recommendation>? onHide,
   ValueChanged<Book>? onOpenMine,
 }) {
-  final keys = matchKeys(book.book);
-  Book? mine;
-  for (final each in library) {
-    if (!each.deleted && matchKeys(each).any(keys.contains)) {
-      mine = each;
-      break;
-    }
-  }
+  final mine = _mine(book, library);
 
   return showModalBottomSheet<void>(
     context: context,
@@ -574,14 +580,16 @@ Future<void> showFriendBook(
     builder: (sheet) {
       final style = DiaryText(sheet);
       final rating = recommendation?.rating ?? book.rating ?? 0;
-      final date = book.finishDate;
+      // the stars are of the volume they liked most, not of the one shown
+      final whole = recommendation?.isSeries ?? false;
+      final date = whole ? null : book.finishDate;
       final details = [
         name,
         if (rating > 0) ratingText(rating),
-        if (book.favourite) '♥',
+        if (book.favourite && !whole) '♥',
         if (book.status == BookStatus.read && date != null)
           diaryDateText(sheet, DateFormat('yyyy-MM-dd', 'en').format(date)),
-        if (book.finishCount > 1)
+        if (book.finishCount > 1 && !whole)
           LocaleKeys.diary_times.tr(args: ['${book.finishCount}']),
         if (book.status == BookStatus.inProgress && _hasProgress(book))
           _progress(book),
@@ -634,7 +642,7 @@ Future<void> showFriendBook(
               FilledButton.tonalIcon(
                 onPressed: () {
                   Navigator.pop(sheet);
-                  onOpenMine(mine!);
+                  onOpenMine(mine);
                 },
                 icon: const Icon(Icons.check_rounded),
                 label: Text(LocaleKeys.friend_book_open_mine.tr()),

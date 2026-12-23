@@ -116,6 +116,22 @@ void main() {
     });
   });
 
+  test('the tab of before is opened, by its place in the order of then',
+      () async {
+    await HydratedBloc.storage.write('BooksTabIndexCubit', {
+      'books_tab_index': 1,
+    });
+    await HydratedBloc.storage.write('BookListsOrderCubit', {
+      'book_lists_order': ['read', 'forLater', 'inProgress', 'unfinished'],
+    });
+    expect(BooksTabIndexCubit().state, ShelfTab.forLater);
+    await HydratedBloc.storage.write('BooksTabIndexCubit', {
+      'books_tab_index': 2,
+    });
+    // also once the order was written with ほしい in it
+    expect(BooksTabIndexCubit().state, ShelfTab.inProgress);
+  });
+
   test('the last tab is never hidden', () {
     final cubit = BookListsOrderCubit();
     for (final tab in ShelfTab.values) {

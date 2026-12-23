@@ -45,13 +45,8 @@ class _Note extends StatelessWidget {
 /// What is new since the version used before: the last one in full, and one
 /// sentence of each that was skipped
 Future<void> showNewReleaseNotes(BuildContext page) async {
+  final notes = await ReleaseNotes.all();
   final before = await ReleaseNotes.markSeen();
-  final List<ReleaseNote> notes;
-  try {
-    notes = await ReleaseNotes.all();
-  } catch (_) {
-    return;
-  }
   if (notes.isEmpty || !page.mounted) return;
   final skipped = [
     if (before != null)

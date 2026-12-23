@@ -108,11 +108,16 @@ class ReleaseNotes {
   static Future<List<ReleaseNote>> all() async {
     final files = await _files();
     final numbers = files.keys.toList()..sort((a, b) => b.compareTo(a));
-    return [
-      for (final number in numbers)
+    final notes = <ReleaseNote>[];
+    for (final number in numbers) {
+      try {
         // read once, so they aren't kept
-        ReleaseNote.parse(
-            number, await bundle.loadString(files[number]!, cache: false)),
-    ];
+        notes.add(ReleaseNote.parse(
+            number, await bundle.loadString(files[number]!, cache: false)));
+      } catch (_) {
+        // the others are told without it
+      }
+    }
+    return notes;
   }
 }
