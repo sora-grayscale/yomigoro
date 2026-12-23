@@ -102,6 +102,8 @@ flutter:
     - assets/icons/
     - assets/translations/
     - assets/fonts/licenses/
+    # told in the app too
+    - docs/releases/
   fonts:
     - family: Montserrat
       fonts:

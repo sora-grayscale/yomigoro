@@ -173,6 +173,10 @@ abstract class LocaleKeys {
   static const source_code = 'source_code';
   static const source_code_description = 'source_code_description';
   static const changelog = 'changelog';
+  static const release_notes_new = 'release_notes_new';
+  static const release_notes_before = 'release_notes_before';
+  static const release_notes_all = 'release_notes_all';
+  static const release_notes_web = 'release_notes_web';
   static const changelog_description = 'changelog_description';
   static const licence = 'licence';
   static const book_data_sources = 'book_data_sources';

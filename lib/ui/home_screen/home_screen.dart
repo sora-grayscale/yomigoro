@@ -23,6 +23,7 @@ import 'package:openreads/logic/cubit/books_tab_index_cubit.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
 import 'package:openreads/logic/cubit/edit_book_cubit.dart';
 import 'package:openreads/logic/cubit/selected_books_cubit.dart';
+import 'package:openreads/logic/ja/release_notes.dart';
 import 'package:openreads/logic/ja/scan_inbox.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
@@ -36,6 +37,7 @@ import 'package:openreads/logic/cubit/card_sync_cubit.dart';
 import 'package:openreads/logic/ja/card_sync_state.dart';
 import 'package:openreads/ui/bulk_scan_screen/bulk_scan_screen.dart';
 import 'package:openreads/ui/library_check_screen/library_check_screen.dart';
+import 'package:openreads/ui/release_notes_screen/release_notes_screen.dart';
 import 'package:openreads/ui/search_ol_screen/search_ol_screen.dart';
 import 'package:openreads/ui/search_page/search_page.dart';
 import 'package:openreads/ui/settings_screen/settings_screen.dart';
@@ -317,6 +319,7 @@ class _HomeScreenState extends State<HomeScreen> {
     appBarHeight = AppBar().preferredSize.height;
 
     super.initState();
+    ReleaseNotes.load();
 
     // reading cards opened from another app, also while on the welcome
     // screen they wait for this one
@@ -546,6 +549,20 @@ class _HomeScreenState extends State<HomeScreen> {
       // the page, the name of the app is on the phone already
       title: Text(_pageTitle),
       actions: [
+        // there until it was opened, and says nothing by itself
+        ValueListenableBuilder<bool>(
+          valueListenable: ReleaseNotes.unseen,
+          builder: (context, unseen, _) => unseen
+              ? IconButton(
+                  onPressed: () => showNewReleaseNotes(context),
+                  tooltip: LocaleKeys.release_notes_new.tr(),
+                  icon: Badge(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    child: const Icon(Icons.auto_awesome_outlined),
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
         currentPageIndex == _booksPage
             ? IconButton(
                 onPressed: _goToSearchInUserBooksPage,

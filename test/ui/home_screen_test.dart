@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hydrated_bloc/hydrated_bloc.dart';
+import 'package:openreads/core/constants/enums/enums.dart';
+import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
+import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
+import 'package:openreads/logic/bloc/welcome_bloc/welcome_bloc.dart';
+import 'package:openreads/logic/cubit/book_cubit.dart';
+import 'package:openreads/logic/cubit/book_lists_order_cubit.dart';
+import 'package:openreads/logic/cubit/books_tab_index_cubit.dart';
+import 'package:openreads/logic/cubit/card_sync_cubit.dart';
+import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
+import 'package:openreads/logic/cubit/edit_book_cubit.dart';
+import 'package:openreads/logic/cubit/friends_cubit.dart';
+import 'package:openreads/logic/cubit/selected_books_cubit.dart';
+import 'package:openreads/logic/ja/new_volumes_checker.dart';
+import 'package:openreads/logic/ja/release_notes.dart';
+import 'package:openreads/main.dart' show bookCubit;
+import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/home_screen/home_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'harness.dart';
+
+Book _book(int id, String title, BookStatus status) => Book(
+    id: id,
+    title: title,
+    author: '森見 登美彦',
+    status: status,
+    readings: [],
+    dateAdded: DateTime(2026),
+    dateModified: DateTime(2026));
+
+class _Shelf extends Fake implements BookCubit {
+  @override
+  final List<Book> allBooksNow = [
+    _book(1, '読了の本', BookStatus.read),
+    _book(4, '途中でやめた本', BookStatus.unfinished),
+  ];
+
+  Stream<List<Book>> _of(BookStatus? status) =>
+      Stream.multi((stream) => stream.add(allBooksNow
+          .where((e) => status == null || e.status == status)
+          .toList()));
+
+  @override
+  Stream<List<Book>> get allBooks => _of(null);
+  @override
+  Stream<List<Book>> get finishedBooks => _of(BookStatus.read);
+  @override
+  Stream<List<Book>> get inProgressBooks => _of(BookStatus.inProgress);
+  @override
+  Stream<List<Book>> get toReadBooks => _of(BookStatus.forLater);
+  @override
+  Stream<List<Book>> get unfinishedBooks => _of(BookStatus.unfinished);
+}
+
+void main() {
+  setUpAll(() async {
+    await setUpUi();
+    // the list of the files is read once: a test can't wait for the read
+    // another began
+    SharedPreferences.setMockInitialValues({});
+    await ReleaseNotes.load();
+  });
+  setUp(() {
+    HydratedBloc.storage = MemoryStorage();
+    NewVolumesChecker.instance.reset();
+    SharedPreferences.setMockInitialValues({});
+    bookCubit = _Shelf();
+  });
+
+  Widget home() => MultiBlocProvider(providers: [
+        BlocProvider(create: (_) => ThemeBloc()),
+        BlocProvider(create: (_) => WelcomeBloc()),
+        BlocProvider(create: (_) => ChallengeBloc()),
+        BlocProvider(create: (_) => SelectedBooksCubit()),
+        BlocProvider(create: (_) => BookListsOrderCubit()),
+        BlocProvider(create: (_) => BooksTabIndexCubit()),
+        BlocProvider(create: (_) => DefaultBooksFormatCubit()),
+        BlocProvider(create: (_) => EditBookCubit()),
+        BlocProvider(create: (_) => FriendsCubit()),
+        BlocProvider(create: (_) => CardSyncCubit()),
+      ], child: const HomeScreen());
+
+  forEachSize('books given up are gone to from the menu',
+      (tester, width, scale) async {
+    await pumpAt(tester, home(), width: width, scale: scale);
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.widgetWithText(Tab, '中断'), findsNothing);
+
+    await tester.tap(find.byType(PopupMenuButton<void>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('中断した本（1）'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(Tab, '中断'), findsOneWidget);
+
+    // the wanted books have nothing to sort
+    expect(find.byIcon(Icons.filter_list_rounded), findsOneWidget);
+    await tester.ensureVisible(find.widgetWithText(Tab, 'ほしい'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Tab, 'ほしい'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.filter_list_rounded), findsNothing);
+    expect(find.byTooltip('ほしい本を追加'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  forEachSize('what is new is told by a mark until it is opened',
+      (tester, width, scale) async {
+    Future<void> real() async {
+      // files are read in real time, one after another
+      for (var i = 0; i < 40; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 2)));
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    await pumpAt(tester, home(), width: width, scale: scale);
+    await tester.runAsync(ReleaseNotes.load);
+    await tester.pumpAndSettle();
+    final mark = find.byTooltip('新しくなったこと');
+    expect(mark, findsOneWidget);
+    await tester.tap(mark);
+    await real();
+    expect(find.textContaining('新しくなったこと · ja.'), findsOneWidget);
+    expect(mark, findsNothing);
+
+    await tester.ensureVisible(find.text('これまでの変更をすべて見る'));
+    await tester.tap(find.text('これまでの変更をすべて見る'));
+    await real();
+    expect(find.byType(ExpansionTile), findsWidgets);
+    expect(tester.takeException(), isNull);
+
+    // and not the next time
+    await tester.runAsync(ReleaseNotes.load);
+    expect(ReleaseNotes.unseen.value, isFalse);
+  });
+}
