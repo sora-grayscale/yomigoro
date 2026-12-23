@@ -4,11 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/logic/bloc/stats_bloc/stats_bloc.dart';
+import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading.dart';
 import 'package:openreads/model/reading_log_entry.dart';
 import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
+import 'package:openreads/ui/statistics_screen/widgets/seen_year.dart';
 import 'package:openreads/ui/statistics_screen/widgets/statistics.dart';
 import 'package:openreads/ui/statistics_screen/widgets/widgets.dart';
 
@@ -222,5 +225,116 @@ void main() {
     for (var most = 1; most < 3000; most++) {
       expect((most / chartStep(most)).ceil(), inInclusiveRange(1, 4));
     }
+  });
+
+  group('what was seen', () {
+    String id(int n) => '00000000-0000-4000-8000-${'$n'.padLeft(12, '0')}';
+    const at = '2026-12-01T00:00:00Z';
+    var entries = 0;
+    Map<String, Object?> entry(int work, String date, [int? rating]) => {
+          'id': id(100 + ++entries),
+          'work_id': id(work),
+          'type': 'viewing',
+          'date': date,
+          if (rating != null) 'rating': rating,
+          'created': at,
+          'updated': at,
+        };
+    final year = _now.year;
+
+    setUp(() {
+      ReadingLog.entries.value = const [];
+      Statistics.seen.value = false;
+      Diary.current.value = DiaryFile([
+        for (final work in const [
+          [1, 'movie', 'ハウルの動く城'],
+          [2, 'movie', 'エブリシング・エブリウェア・オール・アット・ワンス'],
+          [3, 'drama', '孤独のグルメ'],
+          [4, 'anime', '葬送のフリーレン'],
+        ])
+          {
+            'id': id(work[0] as int),
+            'kind': work[1],
+            'title': work[2],
+            'created': at,
+            'updated': at,
+          },
+      ], [
+        entry(1, '$year-01-03', 50),
+        entry(2, '$year-02-03', 25),
+        for (var i = 1; i < 13; i++)
+          entry(3, '$year-01-${'$i'.padLeft(2, '0')}'),
+        entry(4, '${year - 2}-05-01', 45),
+      ]);
+    });
+    tearDown(() => Diary.current.value = const DiaryFile([], []));
+
+    Future<void> pump(WidgetTester tester, StatsLoaded? state,
+        {double width = 412, double scale = 1}) async {
+      final challenge = ChallengeBloc();
+      addTearDown(challenge.close);
+      await pumpAt(
+        tester,
+        BlocProvider.value(
+          value: challenge,
+          child: Statistics(
+              state: state, books: const [], setChallenge: (_, __, ___) {}),
+        ),
+        width: width,
+        scale: scale,
+        height: 5200,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> open(WidgetTester tester, int year) async {
+      final tab = find.widgetWithText(Tab, '$year');
+      await tester.ensureVisible(tab);
+      await tester.pumpAndSettle();
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+    }
+
+    forEachSize('has its years without a book finished',
+        (tester, width, scale) async {
+      await pump(tester, null, width: width, scale: scale);
+      expect(find.byType(SegmentedButton<bool>), findsNothing);
+      expect(find.byType(Tab), findsNWidgets(3));
+      expect(find.text('ハウルの動く城'), findsWidgets);
+      await open(tester, year);
+      expect(find.textContaining('12件', findRichText: true), findsWidgets);
+      expect(find.text('気に入った作品'), findsOneWidget);
+      // not one with ★2.5
+      expect(find.text('★2.5'), findsNothing);
+      expect(find.text('葬送のフリーレン'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('is chosen beside the books, where there are both',
+        (tester) async {
+      final state = await _load(tester, _books);
+      await pump(tester, state);
+      expect(find.byType(SeenYear), findsNothing);
+      await tester.tap(find.descendant(
+          of: find.byType(SegmentedButton<bool>), matching: find.text('鑑賞')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SeenYear), findsOneWidget);
+      expect(find.byType(BookRecords), findsNothing);
+      // only books last year, only works the year before
+      await open(tester, year - 1);
+      expect(find.byType(SegmentedButton<bool>), findsNothing);
+      expect(find.byType(BookRecords), findsOneWidget);
+      await open(tester, year - 2);
+      expect(find.byType(SeenYear), findsOneWidget);
+      await open(tester, year);
+      expect(find.byType(SeenYear), findsOneWidget);
+    });
+
+    testWidgets('nothing read or seen says what comes here', (tester) async {
+      Diary.current.value = const DiaryFile([], []);
+      await pump(tester, null);
+      expect(find.byType(Tab), findsNothing);
+      expect(find.textContaining('ここに統計が表示されます'), findsOneWidget);
+    });
   });
 }

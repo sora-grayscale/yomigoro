@@ -99,6 +99,13 @@ type cases struct {
 		Month   string              `json:"month"`
 		Days    map[string][]string `json:"days"`
 	} `json:"months"`
+	Years []struct {
+		Name    string
+		Works   []Row
+		Entries []Row
+		Years   []string
+		Seen    map[string]YearSeen
+	} `json:"years"`
 	Fresh []struct {
 		Name   string      `json:"name"`
 		Works  []Row       `json:"works"`
@@ -373,6 +380,19 @@ func TestSameShared(t *testing.T) {
 	for _, c := range load(t).SameShared {
 		if got := SameShared(c.A, c.B); got != c.Expect || SameShared(c.B, c.A) != got {
 			t.Errorf("%s: got %v", c.Name, got)
+		}
+	}
+}
+
+func TestYears(t *testing.T) {
+	for _, c := range load(t).Years {
+		if got := Years(c.Entries); !reflect.DeepEqual(got, c.Years) {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.Years)
+		}
+		for year, want := range c.Seen {
+			if got := Year(c.Works, c.Entries, year); !reflect.DeepEqual(got, want) {
+				t.Errorf("%s %q: got %v, want %v", c.Name, year, got, want)
+			}
 		}
 	}
 }

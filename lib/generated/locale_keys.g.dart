@@ -782,6 +782,10 @@ abstract class LocaleKeys {
   static const calendar_read = 'calendar_read';
   static const calendar_seen = 'calendar_seen';
   static const calendar_reading = 'calendar_reading';
+  static const stats_works = 'stats_works';
+  static const stats_viewings = 'stats_viewings';
+  static const stats_seen_by_month = 'stats_seen_by_month';
+  static const stats_liked = 'stats_liked';
   static const calendar_empty = 'calendar_empty';
   static const calendar_deleted_book = 'calendar_deleted_book';
   static const diary_filter_in_records = 'diary_filter_in_records';

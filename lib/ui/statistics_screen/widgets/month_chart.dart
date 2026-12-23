@@ -49,6 +49,9 @@ class MonthChart extends StatelessWidget {
   /// With the month, 1 to 12
   final ValueChanged<int>? onMonthTap;
 
+  /// No values, for what has no formats
+  static const none = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
   static const _plot = 132.0;
 
   /// One hue in steps, far enough apart for any colour of the theme and
