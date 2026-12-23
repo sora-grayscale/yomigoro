@@ -92,6 +92,19 @@ class _FriendsViewState extends State<FriendsView> {
   bool? _works;
 
   @override
+  void didUpdateWidget(FriendsView old) {
+    super.didUpdateWidget(old);
+    // what came while the other kind was looked at is not missed
+    if (_works != null &&
+        widget.events.any((e) =>
+            (e.work != null) != _works &&
+            widget.news.contains(e.key) &&
+            !old.events.any((before) => before.key == e.key))) {
+      _works = null;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final books = widget.events.any((e) => e.book != null);
@@ -103,10 +116,8 @@ class _FriendsViewState extends State<FriendsView> {
         if (chosen == null || chosen == (event.work != null)) event,
     ];
     // what is new is there at once, wherever its date puts it
-    final shown = _allEvents
-        ? 30
-        : max(_events,
-            all.lastIndexWhere((e) => widget.news.contains(e.key)) + 1);
+    final shown = max(_allEvents ? 30 : _events,
+        all.lastIndexWhere((e) => widget.news.contains(e.key)) + 1);
     final events = all.take(shown).toList();
 
     Widget header(String text) => Padding(
