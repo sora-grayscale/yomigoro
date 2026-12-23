@@ -75,7 +75,7 @@ class _AddBookSheetState extends State<AddBookSheet> {
                     color: colors.outlineVariant,
                     borderRadius: BorderRadius.circular(8))),
             const SizedBox(height: 16),
-            if (widget.tabs.isNotEmpty) ...[
+            if (widget.tabs.length > 1) ...[
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(LocaleKeys.add_destination.tr(),

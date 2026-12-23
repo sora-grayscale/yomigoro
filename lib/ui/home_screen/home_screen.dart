@@ -244,9 +244,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final book = BookCubit.added.value;
     if (book == null) return;
     final tab = ShelfTab.of(book);
-    if (context.read<BookListsOrderCubit>().state.shown.contains(tab)) {
-      context.read<BooksTabIndexCubit>().setTab(tab);
-    }
+    final tabs = context.read<BookListsOrderCubit>();
+    context.read<BooksTabIndexCubit>().setTab(tab);
+    // a book is never added to where it can't be seen
+    if (!tabs.state.shown.contains(tab)) tabs.visit(tab);
   }
 
   void _addBookManually() {

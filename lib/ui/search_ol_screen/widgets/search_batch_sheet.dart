@@ -7,6 +7,7 @@ import 'package:openreads/core/helpers/series_grouping.dart' show formatVolume;
 import 'package:openreads/core/helpers/series_parser.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/ndl_search_result.dart';
+import 'package:openreads/ui/search_ol_screen/widgets/quick_add.dart';
 
 /// A snapshot keeps the user's selection stable when another catalog replies.
 class SearchBatchSheet extends StatefulWidget {
@@ -14,11 +15,15 @@ class SearchBatchSheet extends StatefulWidget {
     super.key,
     required this.books,
     required this.wanted,
+    this.status = BookStatus.forLater,
     required this.save,
   });
 
   final List<NDLSearchResult> books;
   final bool wanted;
+
+  /// Where the books were chosen to go, the first of the buttons
+  final BookStatus status;
   final Future<List<Book>> Function(List<NDLSearchResult>, BookStatus) save;
 
   @override
@@ -85,6 +90,15 @@ class _SearchBatchSheetState extends State<SearchBatchSheet> {
         });
       }
     }
+  }
+
+  Widget _saveButton(BookStatus target, {required VoidCallback? onPressed}) {
+    final icon = Icon(quickAddIcon(target, wanted: widget.wanted));
+    final label = Text(quickAddLabel(target, wanted: widget.wanted));
+    return widget.wanted || target == widget.status
+        ? FilledButton.icon(onPressed: onPressed, icon: icon, label: label)
+        : FilledButton.tonalIcon(
+            onPressed: onPressed, icon: icon, label: label);
   }
 
   @override
@@ -206,7 +220,8 @@ class _SearchBatchSheetState extends State<SearchBatchSheet> {
                       if (_failed)
                         Text(LocaleKeys.quick_add_failed.tr(),
                             style: TextStyle(color: theme.colorScheme.error)),
-                      if (!widget.wanted)
+                      if (quickAddTargets(widget.status, wanted: widget.wanted)
+                          .contains(BookStatus.read))
                         Text(LocaleKeys.batch_read_note.tr(),
                             style: theme.textTheme.bodySmall),
                       if (_saving)
@@ -216,24 +231,12 @@ class _SearchBatchSheetState extends State<SearchBatchSheet> {
                             spacing: 8,
                             alignment: WrapAlignment.center,
                             children: [
-                              FilledButton.icon(
-                                  icon: Icon(widget.wanted
-                                      ? Icons.favorite_border_rounded
-                                      : Icons.bookmark_add_outlined),
-                                  label: Text((widget.wanted
-                                          ? LocaleKeys.add_to_wanted
-                                          : LocaleKeys.add_to_pile)
-                                      .tr()),
-                                  onPressed: disabled
-                                      ? null
-                                      : () => _save(BookStatus.forLater)),
-                              if (!widget.wanted)
-                                FilledButton.tonalIcon(
-                                    icon: const Icon(Icons.task_alt_rounded),
-                                    label: Text(LocaleKeys.add_as_read.tr()),
-                                    onPressed: disabled
-                                        ? null
-                                        : () => _save(BookStatus.read)),
+                              for (final target in quickAddTargets(
+                                  widget.status,
+                                  wanted: widget.wanted))
+                                _saveButton(target,
+                                    onPressed:
+                                        disabled ? null : () => _save(target)),
                             ]),
                     ])),
               ]),

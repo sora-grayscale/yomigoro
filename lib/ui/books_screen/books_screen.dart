@@ -832,6 +832,7 @@ class _BooksScreenState extends State<BooksScreen>
     final index = _tabs.indexOf(tab);
     if (index >= 0 && index != _tabController.index) {
       _tabController.index = index;
+      context.read<SelectedBooksCubit>().resetSelection();
     }
   }
 
@@ -880,6 +881,9 @@ class _BooksScreenState extends State<BooksScreen>
               const SizedBox(height: 4),
               Expanded(
                 child: TabBarView(
+                  // anew with other tabs: the pages of before end where the
+                  // last of them did, and would pull it back there
+                  key: ObjectKey(_tabController),
                   controller: _tabController,
                   children: [for (final tab in _tabs) _buildTab(tab)],
                 ),

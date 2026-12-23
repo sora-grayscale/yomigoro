@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:openreads/core/constants/enums/book_status.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/model/ndl_search_result.dart';
+import 'package:openreads/ui/search_ol_screen/widgets/quick_add.dart';
 
 /// One edition, whether it arrived as a suggestion or a final match.
 class EditionCard extends StatelessWidget {
@@ -15,8 +16,8 @@ class EditionCard extends StatelessWidget {
     required this.wanted,
     this.savingStatus,
     required this.onEdit,
-    required this.onQuickAdd,
-    this.onAddRead,
+    required this.onAdd,
+    this.status = BookStatus.forLater,
     this.cover,
   });
 
@@ -26,15 +27,32 @@ class EditionCard extends StatelessWidget {
   final bool wanted;
   final BookStatus? savingStatus;
   final VoidCallback onEdit;
-  final VoidCallback? onQuickAdd;
-  final VoidCallback? onAddRead;
+
+  /// Adds it at once, null when it can't be
+  final void Function(BookStatus status)? onAdd;
+
+  /// Where the book was chosen to go, the first of the buttons
+  final BookStatus status;
   final String? cover;
+
+  Widget _addButton(BookStatus target, {required bool first}) {
+    final onPressed = savingStatus != null ? null : () => onAdd!(target);
+    final icon = savingStatus == target
+        ? _spinner
+        : Icon(quickAddIcon(target, wanted: wanted), size: 19);
+    final label = Text(quickAddLabel(target, wanted: wanted));
+    return first
+        ? FilledButton.icon(onPressed: onPressed, icon: icon, label: label)
+        : FilledButton.tonalIcon(
+            onPressed: onPressed, icon: icon, label: label);
+  }
+
+  static const _spinner = SizedBox.square(
+      dimension: 18, child: CircularProgressIndicator(strokeWidth: 2));
 
   @override
   Widget build(BuildContext context) {
     final saving = savingStatus != null;
-    const spinner = SizedBox.square(
-        dimension: 18, child: CircularProgressIndicator(strokeWidth: 2));
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final info = [
@@ -145,29 +163,9 @@ class EditionCard extends StatelessWidget {
                     icon: const Icon(Icons.check_circle_rounded, size: 18),
                     label: Text(LocaleKeys.on_shelf.tr()),
                   )
-                else if (onQuickAdd != null)
-                  FilledButton.icon(
-                    onPressed: saving ? null : onQuickAdd,
-                    icon: savingStatus == BookStatus.forLater
-                        ? spinner
-                        : Icon(
-                            wanted
-                                ? Icons.favorite_border_rounded
-                                : Icons.bookmark_add_outlined,
-                            size: 19),
-                    label: Text((wanted
-                            ? LocaleKeys.add_to_wanted
-                            : LocaleKeys.add_to_pile)
-                        .tr()),
-                  ),
-                if (!owned && onAddRead != null)
-                  FilledButton.tonalIcon(
-                    onPressed: saving ? null : onAddRead,
-                    icon: savingStatus == BookStatus.read
-                        ? spinner
-                        : const Icon(Icons.task_alt_rounded, size: 19),
-                    label: Text(LocaleKeys.add_as_read.tr()),
-                  ),
+                else if (onAdd != null)
+                  for (final target in quickAddTargets(status, wanted: wanted))
+                    _addButton(target, first: wanted || target == status),
                 TextButton.icon(
                   onPressed: saving ? null : onEdit,
                   icon: const Icon(Icons.edit_outlined, size: 17),

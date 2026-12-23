@@ -138,6 +138,20 @@ void main() {
     expect(edit.state.tags, wantTag);
   });
 
+  for (final from in ['読了', '積読', 'ほしい']) {
+    testWidgets('books given up are gone to from $from', (tester) async {
+      await pumpAt(tester, home(), width: 360, scale: 1);
+      await tester.tap(find.widgetWithText(Tab, from));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PopupMenuButton<void>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('中断した本（1）'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 4);
+      expect(find.text('途中でやめた本'), findsWidgets);
+    });
+  }
+
   testWidgets('the shelf goes where a book was added', (tester) async {
     await pumpAt(tester, home(), width: 360, scale: 1);
     final shelf = tester.widget<TabBar>(find.byType(TabBar)).controller!;
@@ -149,10 +163,12 @@ void main() {
     BookCubit.added.value = book;
     await tester.pump();
     expect(shelf.index, 2);
-    // a tab that isn't there is not gone to
+    // a tab that isn't there comes for it
     BookCubit.added.value = _book(10, 'やめた本', BookStatus.unfinished);
-    await tester.pump();
-    expect(shelf.index, 2);
+    await tester.pumpAndSettle();
+    final now = tester.widget<TabBar>(find.byType(TabBar)).controller!;
+    expect(now.length, 5);
+    expect(now.index, 4);
   });
 
   forEachSize('what is new is told by a mark until it is opened',

@@ -92,11 +92,11 @@ http.Response candidates() => http.Response.bytes(
 void main() {
   setUpAll(setUpUi);
   setUp(() => HydratedBloc.storage = MemoryStorage());
-  for (final target in ['pile', 'wanted', 'read']) {
+  for (final target in ['pile', 'wanted', 'read', 'reading']) {
     final wanted = target == 'wanted';
     final read = target == 'read';
-    testWidgets(
-        'save once and undo without leaving results, wanted=$wanted read=$read',
+    final reading = target == 'reading';
+    testWidgets('save once and undo without leaving results, target=$target',
         (tester) async {
       NDLSearchService.resetForTesting();
       final shelf = _QuickShelf();
@@ -113,7 +113,7 @@ void main() {
                 BlocProvider(create: (_) => OpenLibrarySearchBloc()),
               ],
               child: SearchOLScreen(
-                status: BookStatus.read,
+                status: reading ? BookStatus.inProgress : BookStatus.read,
                 wanted: wanted,
                 query: '葬送のフリーレン',
                 ndlSearch:
@@ -126,19 +126,38 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
-      expect(find.text('読了に追加'), wanted ? findsNothing : findsOneWidget);
+      expect(find.text('読了に追加'),
+          wanted || reading ? findsNothing : findsOneWidget);
+      // the one chosen as the book is added comes first
+      expect(
+          find.widgetWithText(
+              FilledButton,
+              wanted
+                  ? 'ほしい本に追加'
+                  : reading
+                      ? '読書中に追加'
+                      : '読了に追加'),
+          findsOneWidget);
       final button = find.text(read
           ? '読了に追加'
           : wanted
               ? 'ほしい本に追加'
-              : '積読に追加');
+              : reading
+                  ? '読書中に追加'
+                  : '積読に追加');
       await tester.tap(button);
       await tester.tap(button);
       await tester.pump();
       final book = shelf.started.single;
       expect(book.isbn, '9784098501809');
-      expect(book.status, read ? BookStatus.read : BookStatus.forLater);
-      expect(book.readings, isEmpty);
+      expect(
+          book.status,
+          read
+              ? BookStatus.read
+              : reading
+                  ? BookStatus.inProgress
+                  : BookStatus.forLater);
+      expect(book.readings, reading ? hasLength(1) : isEmpty);
       expect(hasTag(book, privateTag), isTrue);
       expect(hasTag(book, wantTag), wanted);
       shelf.release.complete();
@@ -303,8 +322,7 @@ void main() {
               owned: false,
               wanted: false,
               onEdit: () => reviews++,
-              onAddRead: () => fail('unexpected read'),
-              onQuickAdd: () => fail('unexpected add')),
+              onAdd: (_) => fail('unexpected add')),
         ]),
         width: width,
         scale: scale);

@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart' show HydratedBloc;
 import 'package:openreads/core/helpers/search_text.dart';
 import 'package:openreads/ui/search_ol_screen/widgets/edition_card.dart';
+import 'package:openreads/ui/search_ol_screen/widgets/quick_add.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:openreads/logic/ja/scan_inbox.dart';
@@ -507,10 +508,15 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       });
 
   SearchAddition _prepareAddition(NDLSearchResult result, String isbn,
-      {required bool read, required bool supplement}) {
-    // Backfilling a shelf must not count earlier reads towards today's goal.
-    final book = _editionBook(result, isbn,
-        quickStatus: read ? BookStatus.read : BookStatus.forLater);
+      {required BookStatus status, required bool supplement}) {
+    final book = _editionBook(result, isbn, quickStatus: status);
+    // Backfilling a shelf must not count earlier reads towards today's goal,
+    // but a book being read is begun today, as when it's added by hand.
+    if (status == BookStatus.inProgress) {
+      final now = DateTime.now();
+      book.readings
+          .add(Reading(startDate: DateTime(now.year, now.month, now.day)));
+    }
     final pending = supplement ? _pendingEdition(isbn) : null;
     Future<Book?> enrich() async {
       final details = await OpenBDService().getBookByISBN(isbn: isbn);
@@ -549,7 +555,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   }
 
   Future<void> _quickAdd(NDLSearchResult result,
-      {required bool supplement, bool read = false}) async {
+      {required bool supplement, required BookStatus status}) async {
     final isbn = normalizeISBN(result.isbn!)!;
     if (_savingISBNs.containsKey(isbn) || _inLibrary([isbn])) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -558,7 +564,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     final query = _searchController.text;
     final wanted = widget.wanted;
     final job =
-        _prepareAddition(result, isbn, read: read, supplement: supplement);
+        _prepareAddition(result, isbn, status: status, supplement: supplement);
     setState(() => _savingISBNs[isbn] = job.book.status);
     try {
       final saved = await shelf.addSearchBook(job.book, job.covers, job.enrich);
@@ -571,12 +577,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         _addedISBNs.add(isbn);
         if (_searchController.text == query) _addedQuery = query;
       }
-      final message = (read
-              ? LocaleKeys.added_as_read
-              : wanted
-                  ? LocaleKeys.added_to_wanted
-                  : LocaleKeys.added_to_pile)
-          .tr();
+      final message = quickAddedLabel(status, wanted: wanted);
       final title =
           [job.book.title, job.book.subtitle].whereType<String>().join(' ');
       _notify(messenger, '$message\n$title',
@@ -644,13 +645,13 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       builder: (_) => SearchBatchSheet(
         books: books,
         wanted: widget.wanted,
+        status: widget.status,
         save: (selected, status) {
           requested = selected.length;
           return shelf.addSearchBatch([
             for (final result in selected)
               _prepareAddition(result, normalizeISBN(result.isbn!)!,
-                  read: status == BookStatus.read,
-                  supplement: sources.containsKey(result.isbn)),
+                  status: status, supplement: sources.containsKey(result.isbn)),
           ]);
         },
       ),
@@ -708,11 +709,10 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       cover: source == null && !suggestion && isbn != null
           ? OpenBDService.getHanmotoCoverUrl(isbn)
           : null,
-      onAddRead: eligible && !widget.wanted
-          ? () => _quickAdd(book, supplement: supplement, read: true)
+      status: widget.status,
+      onAdd: eligible
+          ? (status) => _quickAdd(book, supplement: supplement, status: status)
           : null,
-      onQuickAdd:
-          eligible ? () => _quickAdd(book, supplement: supplement) : null,
       onEdit: () {
         if (suggestion) {
           FocusManager.instance.primaryFocus?.unfocus();
