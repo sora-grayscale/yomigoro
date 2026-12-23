@@ -79,6 +79,8 @@ class _AddBookSheetState extends State<AddBookSheet> {
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(LocaleKeys.add_destination.tr(),
+                    semanticsLabel:
+                        '${LocaleKeys.add_destination.tr()} ${_tab?.title ?? ''}',
                     style: DiaryText(context).meta),
               ),
               const SizedBox(height: 4),
@@ -126,20 +128,24 @@ class _AddBookSheetState extends State<AddBookSheet> {
             if (mobile && widget.bulkScan != null)
               action(Icons.library_add_rounded, LocaleKeys.bulk_scan.tr(),
                   widget.bulkScan!),
+            if (mobile && widget.checkLibrary != null)
+              action(Icons.playlist_add_check_rounded,
+                  LocaleKeys.check_library.tr(), widget.checkLibrary!),
             if (widget.openInbox != null)
               ValueListenableBuilder<List<InboxEntry>>(
                 valueListenable: ScanInbox.entries,
                 builder: (context, entries, _) => entries.isEmpty
                     ? const SizedBox.shrink()
-                    : action(
-                        Icons.inbox_rounded,
-                        LocaleKeys.scan_inbox_count
-                            .tr(args: ['${entries.length}']),
-                        widget.openInbox!),
+                    // apart, as where they go is asked on their page
+                    : Column(children: [
+                        const Divider(),
+                        action(
+                            Icons.inbox_rounded,
+                            LocaleKeys.scan_inbox_count
+                                .tr(args: ['${entries.length}']),
+                            widget.openInbox!),
+                      ]),
               ),
-            if (mobile && widget.checkLibrary != null)
-              action(Icons.playlist_add_check_rounded,
-                  LocaleKeys.check_library.tr(), widget.checkLibrary!),
           ],
         ),
       ),

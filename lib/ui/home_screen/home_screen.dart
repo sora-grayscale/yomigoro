@@ -18,6 +18,7 @@ import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
+import 'package:openreads/logic/cubit/book_cubit.dart';
 import 'package:openreads/logic/cubit/book_lists_order_cubit.dart';
 import 'package:openreads/logic/cubit/books_tab_index_cubit.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
@@ -235,14 +236,17 @@ class _HomeScreenState extends State<HomeScreen> {
             useSafeArea: true,
             builder: buildSheet,
           );
-    if (!mounted || action == null) return;
+    if (mounted) action?.call();
+  }
 
-    // the shelf goes along, for the book to be seen where it was put; the
-    // books of the inbox ask on their own page
-    if (action != _openInbox) {
-      context.read<BooksTabIndexCubit>().setTab(_addTo);
+  // the shelf goes along, for a book added to be seen where it was put
+  void _showAdded() {
+    final book = BookCubit.added.value;
+    if (book == null) return;
+    final tab = ShelfTab.of(book);
+    if (context.read<BookListsOrderCubit>().state.shown.contains(tab)) {
+      context.read<BooksTabIndexCubit>().setTab(tab);
     }
-    action();
   }
 
   void _addBookManually() {
@@ -332,6 +336,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    BookCubit.added.removeListener(_showAdded);
     _barsHidden.dispose();
     super.dispose();
   }
@@ -342,6 +347,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     super.initState();
     ReleaseNotes.load();
+    BookCubit.added.addListener(_showAdded);
 
     // reading cards opened from another app, also while on the welcome
     // screen they wait for this one

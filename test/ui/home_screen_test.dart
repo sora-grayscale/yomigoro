@@ -136,11 +136,23 @@ void main() {
     await tester.idle();
     expect(edit.state.status, BookStatus.forLater);
     expect(edit.state.tags, wantTag);
-    // and the shelf is there when the page is left
-    final shelf = tester
-        .widget<TabBar>(find.byType(TabBar, skipOffstage: false))
-        .controller!;
+  });
+
+  testWidgets('the shelf goes where a book was added', (tester) async {
+    await pumpAt(tester, home(), width: 360, scale: 1);
+    final shelf = tester.widget<TabBar>(find.byType(TabBar)).controller!;
+    expect(shelf.index, 0);
+    final book = _book(9, '足した本', BookStatus.forLater);
+    BookCubit.added.value = book.copyWith(tags: wantTag);
+    await tester.pump();
     expect(shelf.index, 3);
+    BookCubit.added.value = book;
+    await tester.pump();
+    expect(shelf.index, 2);
+    // a tab that isn't there is not gone to
+    BookCubit.added.value = _book(10, 'やめた本', BookStatus.unfinished);
+    await tester.pump();
+    expect(shelf.index, 2);
   });
 
   forEachSize('what is new is told by a mark until it is opened',
