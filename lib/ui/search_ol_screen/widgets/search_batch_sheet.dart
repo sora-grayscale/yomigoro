@@ -209,9 +209,8 @@ class _SearchBatchSheetState extends State<SearchBatchSheet> {
                       if (_failed)
                         Text(LocaleKeys.quick_add_failed.tr(),
                             style: TextStyle(color: theme.colorScheme.error)),
-                      if (widget.target == ShelfTab.read)
-                        Text(LocaleKeys.batch_read_note.tr(),
-                            style: theme.textTheme.bodySmall),
+                      Text(LocaleKeys.batch_read_note.tr(),
+                          style: theme.textTheme.bodySmall),
                       if (_saving)
                         const LinearProgressIndicator()
                       else

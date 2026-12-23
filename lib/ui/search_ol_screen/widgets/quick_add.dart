@@ -71,58 +71,65 @@ class QuickAddButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onAdd = saving ? null : this.onAdd;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 8),
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadiusDirectional.horizontal(
-                    start: _corner, end: _inner),
-              ),
-            ),
-            onPressed: onAdd == null ? null : () => onAdd(target),
-            icon: saving
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : Icon(_icon(target), size: 19),
-            label: Text(_label(target)),
-          ),
-        ),
-        const SizedBox(width: 2),
-        MenuAnchor(
-          menuChildren: [
-            for (final other in ShelfTab.values)
-              if (other != target)
-                MenuItemButton(
-                  leadingIcon: Icon(_icon(other), size: 20),
-                  onPressed: onAdd == null ? null : () => onAdd(other),
-                  child: Text(_label(other)),
-                ),
-          ],
-          builder: (context, menu, _) => Tooltip(
-            message: LocaleKeys.add_elsewhere.tr(),
-            child: FilledButton(
+    // of one height, also when the words are on two lines
+    return IntrinsicHeight(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: FilledButton.icon(
               style: FilledButton.styleFrom(
                 minimumSize: const Size(48, 48),
-                padding: EdgeInsets.zero,
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 8),
                 shape: const RoundedRectangleBorder(
                   borderRadius: BorderRadiusDirectional.horizontal(
-                      start: _inner, end: _corner),
+                      start: _corner, end: _inner),
                 ),
               ),
-              onPressed: onAdd == null
-                  ? null
-                  : () => menu.isOpen ? menu.close() : menu.open(),
-              child: const Icon(Icons.arrow_drop_down_rounded),
+              onPressed: onAdd == null ? null : () => onAdd(target),
+              icon: saving
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(_icon(target), size: 19),
+              label: Text(_label(target)),
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 2),
+          MenuAnchor(
+            // a press beside the menu closes it, and adds nothing
+            consumeOutsideTap: true,
+            menuChildren: [
+              for (final other in ShelfTab.values)
+                // nobody gives up a book as they find it
+                if (other != target && other != ShelfTab.unfinished)
+                  MenuItemButton(
+                    leadingIcon: Icon(_icon(other), size: 20),
+                    onPressed: onAdd == null ? null : () => onAdd(other),
+                    child: Text(_label(other)),
+                  ),
+            ],
+            builder: (context, menu, _) => Tooltip(
+              message: LocaleKeys.add_elsewhere.tr(),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  padding: EdgeInsets.zero,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadiusDirectional.horizontal(
+                        start: _inner, end: _corner),
+                  ),
+                ),
+                onPressed: onAdd == null
+                    ? null
+                    : () => menu.isOpen ? menu.close() : menu.open(),
+                child: const Icon(Icons.arrow_drop_down_rounded),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

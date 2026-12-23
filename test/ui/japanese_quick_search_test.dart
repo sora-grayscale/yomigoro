@@ -14,6 +14,7 @@ import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
 import 'package:openreads/logic/cubit/default_book_tags_cubit.dart';
 import 'package:openreads/ui/search_ol_screen/widgets/edition_card.dart';
+import 'package:openreads/ui/search_ol_screen/widgets/quick_add.dart';
 import 'package:openreads/model/ndl_search_result.dart';
 import 'package:openreads/main.dart' show bookCubit;
 import 'package:openreads/model/book.dart';
@@ -113,7 +114,7 @@ void main() {
                 BlocProvider(create: (_) => OpenLibrarySearchBloc()),
               ],
               child: SearchOLScreen(
-                status: BookStatus.read,
+                status: wanted ? BookStatus.forLater : BookStatus.read,
                 wanted: wanted,
                 query: '葬送のフリーレン',
                 ndlSearch:
@@ -301,6 +302,34 @@ void main() {
     ndl.complete(http.Response('', 503));
     await tester.pump();
     await tester.pump();
+  });
+
+  forEachSize('the arrow is as high as the button and adds elsewhere',
+      (tester, width, scale) async {
+    final added = <ShelfTab>[];
+    await pumpAt(
+        tester,
+        Align(
+            alignment: Alignment.topLeft,
+            child:
+                QuickAddButton(target: ShelfTab.inProgress, onAdd: added.add)),
+        width: width,
+        scale: scale);
+    final arrow = find.byTooltip('ほかの場所に追加');
+    expect(tester.getSize(arrow).height,
+        tester.getSize(find.widgetWithText(FilledButton, '読書中に追加')).height);
+    await tester.tap(arrow);
+    await tester.pumpAndSettle();
+    expect(find.text('中断に追加'), findsNothing);
+    // a press beside the menu only closes it
+    await tester.tap(find.text('読書中に追加'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(added, isEmpty);
+    await tester.tap(arrow);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ほしい本に追加'));
+    await tester.pumpAndSettle();
+    expect(added, [ShelfTab.wanted]);
   });
 
   forEachSize('edition actions wrap and the title opens review',
