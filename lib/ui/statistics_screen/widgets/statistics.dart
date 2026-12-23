@@ -99,6 +99,9 @@ class Statistics extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
+      // a year come or gone moves the others: not another year's page under
+      // the tab
+      key: ValueKey(state.years.join(',')),
       length: state.years.length + 1,
       child: Column(
         children: [

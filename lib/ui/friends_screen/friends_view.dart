@@ -99,7 +99,7 @@ class _FriendsViewState extends State<FriendsView> {
         widget.events.any((e) =>
             (e.work != null) != _works &&
             widget.news.contains(e.key) &&
-            !old.events.any((before) => before.key == e.key))) {
+            !old.news.contains(e.key))) {
       _works = null;
     }
   }

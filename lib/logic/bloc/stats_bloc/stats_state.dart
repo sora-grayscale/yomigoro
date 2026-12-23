@@ -91,13 +91,7 @@ class StatsLoaded extends StatsState {
       ];
 }
 
+/// No book was finished
 class StatsError extends StatsState {
-  final String msg;
-
-  const StatsError(
-    this.msg,
-  );
-
-  @override
-  List<Object> get props => [msg];
+  const StatsError();
 }

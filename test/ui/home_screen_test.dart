@@ -16,11 +16,14 @@ import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
 import 'package:openreads/logic/cubit/edit_book_cubit.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
 import 'package:openreads/logic/cubit/selected_books_cubit.dart';
+import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/ja/new_volumes_checker.dart';
 import 'package:openreads/logic/ja/release_notes.dart';
 import 'package:openreads/main.dart' show bookCubit;
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
+import 'package:openreads/ui/diary_screen/diary_screen.dart';
 import 'package:openreads/ui/home_screen/home_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,11 +39,15 @@ Book _book(int id, String title, BookStatus status) => Book(
     dateModified: DateTime(2026));
 
 class _Shelf extends Fake implements BookCubit {
+  _Shelf([List<Book>? books])
+      : allBooksNow = books ??
+            [
+              _book(1, '読了の本', BookStatus.read),
+              _book(4, '途中でやめた本', BookStatus.unfinished),
+            ];
+
   @override
-  final List<Book> allBooksNow = [
-    _book(1, '読了の本', BookStatus.read),
-    _book(4, '途中でやめた本', BookStatus.unfinished),
-  ];
+  final List<Book> allBooksNow;
 
   Stream<List<Book>> _of(BookStatus? status) =>
       Stream.multi((stream) => stream.add(allBooksNow
@@ -153,6 +160,168 @@ void main() {
     expect(find.textContaining('新着', findRichText: true), findsOneWidget);
     expect(friends.state.seen, hasLength(1));
     expect(mark, findsNothing);
+
+    // left, what comes is not taken as seen, and what was new isn't any more
+    await tester.tap(find.text('本棚').last);
+    await tester.pumpAndSettle();
+    final card = friends.state.cards['f']!;
+    friends.emit(friends.state.copyWith(cards: {
+      'f': ReadingCard(fromId: 'c', fromName: 'さくら', updatedAt: now, books: [
+        ...card.books,
+        CardBook(
+            title: '次の本',
+            author: '著者',
+            status: BookStatus.read,
+            finishDate: DateTime(now.year, now.month, now.day)),
+      ]),
+    }));
+    await tester.pumpAndSettle();
+    expect(mark, findsOneWidget);
+    await tester.tap(find.text('友達'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('新着', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('a page is left as it was, and pressed again goes to its top',
+      (tester) async {
+    Diary.current.value = DiaryFile([
+      for (var i = 0; i < 40; i++)
+        {
+          'id': '00000000-0000-4000-8000-${'$i'.padLeft(12, '0')}',
+          'kind': 'movie',
+          'title': '映画 $i',
+          'wanted': '2026-12-02T00:00:00Z',
+          'created': '2026-12-01T00:00:00Z',
+          'updated': '2026-12-01T00:00:00Z',
+        },
+    ], const []);
+    DiaryScreen.queue.value = true;
+    addTearDown(() {
+      DiaryScreen.queue.value = false;
+      Diary.current.value = const DiaryFile([], []);
+    });
+    await pumpAt(tester, home(), width: 360, scale: 1);
+    Future<void> go(String page) async {
+      await tester.tap(find.widgetWithText(NavigationDestination, page));
+      await tester.pumpAndSettle();
+    }
+
+    double place() => tester
+        .state<ScrollableState>(find
+            .descendant(
+                of: find.byType(DiaryScreen),
+                matching: find.byWidgetPredicate(
+                    (e) => e is Scrollable && e.axis == Axis.vertical))
+            .last)
+        .position
+        .pixels;
+
+    await go('鑑賞');
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    // the bars are back
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 60));
+    await tester.pumpAndSettle();
+    final left = place();
+    expect(left, greaterThan(100));
+
+    await go('友達');
+    await go('鑑賞');
+    expect(place(), left);
+    await go('鑑賞');
+    expect(place(), 0);
+  });
+
+  testWidgets('a tab of the shelf pressed again leaves the others',
+      (tester) async {
+    bookCubit = _Shelf([
+      for (var i = 0; i < 40; i++)
+        // no numbers, which would make a series of them
+        _book(i, String.fromCharCode(0x4e00 + i),
+            i.isEven ? BookStatus.read : BookStatus.forLater),
+    ]);
+    await pumpAt(tester, home(), width: 360, scale: 1);
+    double place() =>
+        PrimaryScrollController.of(tester.element(find.byType(NavigationBar)))
+            .positions
+            .map((e) => e.pixels)
+            .reduce((a, b) => a + b);
+    Future<void> down() async {
+      await tester.dragFrom(const Offset(180, 500), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      // the bars are back
+      await tester.dragFrom(const Offset(180, 300), const Offset(0, 60));
+      await tester.pumpAndSettle();
+    }
+
+    await down();
+    final first = place();
+    expect(first, greaterThan(100));
+    await tester.tap(find.widgetWithText(Tab, '積読'));
+    await tester.pumpAndSettle();
+    await down();
+    expect(place(), greaterThan(first + 100));
+    await tester.tap(find.widgetWithText(NavigationDestination, '本棚'));
+    await tester.pumpAndSettle();
+    expect(place(), first);
+  });
+
+  testWidgets('friends come back to with news are at their top',
+      (tester) async {
+    await pumpAt(tester, home(), width: 360, scale: 1);
+    final friends =
+        BlocProvider.of<FriendsCubit>(tester.element(find.byType(HomeScreen)));
+    friends.see(const []);
+    final now = DateTime.now();
+    void card(int books) => friends.emit(friends.state.copyWith(friends: [
+          Friend(
+              friendId: 'f',
+              cardId: 'c',
+              name: 'さくら',
+              updatedAt: now,
+              bookCount: books),
+        ], cards: {
+          'f':
+              ReadingCard(fromId: 'c', fromName: 'さくら', updatedAt: now, books: [
+            for (var i = 0; i < books; i++)
+              CardBook(
+                  title: '友達の本 $i',
+                  author: '著者',
+                  status: BookStatus.read,
+                  finishDate: DateTime(now.year, now.month, now.day)),
+          ]),
+        }));
+    Future<void> go(String page) async {
+      await tester.tap(find.widgetWithText(NavigationDestination, page));
+      await tester.pumpAndSettle();
+    }
+
+    double place() =>
+        PrimaryScrollController.of(tester.element(find.byType(NavigationBar)))
+            .positions
+            .single
+            .pixels;
+
+    card(20);
+    await go('友達');
+    await tester.dragFrom(const Offset(180, 500), const Offset(0, -250));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(180, 300), const Offset(0, 60));
+    await tester.pumpAndSettle();
+    final left = place();
+    expect(left, greaterThan(100));
+
+    await go('鑑賞');
+    await go('友達');
+    expect(place(), left);
+
+    await go('鑑賞');
+    card(21);
+    await tester.pumpAndSettle();
+    expect(friends.state.seen, hasLength(20));
+    await go('友達');
+    expect(place(), 0);
+    expect(friends.state.seen, hasLength(21));
   });
 
   forEachSize('where a book goes is seen and chosen',

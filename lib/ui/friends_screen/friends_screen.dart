@@ -19,6 +19,7 @@ import 'package:openreads/ui/friends_screen/friend_qr_screen.dart';
 import 'package:openreads/ui/friends_screen/friend_shelf_screen.dart';
 import 'package:openreads/ui/friends_screen/friend_works.dart';
 import 'package:openreads/ui/friends_screen/friends_view.dart';
+import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
 
 /// Friends' reading: what they read lately and the books they liked (#32)
 class FriendsScreen extends StatefulWidget {
@@ -31,18 +32,31 @@ class FriendsScreen extends StatefulWidget {
 class _FriendsScreenState extends State<FriendsScreen> {
   // marked until the page is left, though they're seen now
   final _news = <String>{};
+  bool _shown = true;
+  // come back to, and not looked at for news yet
+  bool _back = false;
 
   void _see(FriendsState state, List<FriendEvent> events) {
+    final back = _back;
+    _back = false;
     final news = state.news(events);
     if (news.isEmpty) return;
     _news.addAll(news);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<FriendsCubit>().see(events);
+      if (!mounted) return;
+      context.read<FriendsCubit>().see(events);
+      // the news is at the top, not where the page was left
+      final scroll = PrimaryScrollController.maybeOf(context);
+      if (back && scroll != null && scroll.hasClients) scroll.jumpTo(0);
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final shown = KeptPages.shownOf(context);
+    if (shown && !_shown) _back = true;
+    if (!shown) _news.clear();
+    _shown = shown;
     // the settings of the posters
     DiaryCovers.load();
     return BlocBuilder<CardSyncCubit, CardSyncState>(
@@ -58,8 +72,11 @@ class _FriendsScreenState extends State<FriendsScreen> {
             }
             final view = ValueListenableBuilder<DiaryFile>(
               valueListenable: Diary.current,
-              builder: (context, diary, _) =>
-                  _buildView(context, state, sync, snapshot.data!, diary),
+              // nothing is seen while another page is shown
+              builder: (context, diary, _) => WhenShown(
+                builder: (context) =>
+                    _buildView(context, state, sync, snapshot.data!, diary),
+              ),
             );
             return sync.enabled
                 ? RefreshIndicator(
@@ -85,7 +102,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
       friends: state.friends,
       cards: state.cards,
       events: events,
-      news: _news,
+      // a copy, to tell what is new from the time before
+      news: {..._news},
       recommendations: recommendationsFor(friends, books, hidden: state.hidden),
       together: wantedTogether(diary, friends),
       mine: mine.like,

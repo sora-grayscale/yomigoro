@@ -12,6 +12,7 @@ import 'package:openreads/resources/cover_finder.dart';
 import 'package:openreads/ui/diary_screen/diary_motion.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
+import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// The corners of every cover, small or large
@@ -50,6 +51,7 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
   DiaryCover? _cover;
   int _finding = 0;
   bool _none = false;
+  bool _shown = false;
 
   @override
   void initState() {
@@ -57,7 +59,19 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
     _cover = DiaryCovers.known(widget.work);
     DiaryCovers.enabled.addListener(_find);
     DiaryCovers.round.addListener(_find);
-    _find();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = KeptPages.shownOf(context);
+    if (shown == _shown) return;
+    _shown = shown;
+    // also when come back to: one not found is looked for again
+    if (shown) {
+      _cover = DiaryCovers.known(widget.work);
+      _find();
+    }
   }
 
   @override
@@ -79,6 +93,8 @@ class _DiaryCoverImageState extends State<DiaryCoverImage> {
   }
 
   Future<void> _find() async {
+    // nothing is asked for on a page that isn't looked at
+    if (!_shown) return;
     // only the latest asked for counts: a row may be of another work by now
     final finding = ++_finding;
     // one of the user's own taken away goes at once, not when another is found
