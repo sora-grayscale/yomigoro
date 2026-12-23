@@ -153,6 +153,7 @@ void main() {
     expect(find.textContaining('新着', findRichText: true), findsOneWidget);
     expect(friends.state.seen, hasLength(1));
     expect(mark, findsNothing);
+  });
 
   forEachSize('where a book goes is seen and chosen',
       (tester, width, scale) async {
