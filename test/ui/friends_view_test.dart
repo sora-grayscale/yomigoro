@@ -8,6 +8,7 @@ import 'package:openreads/logic/cubit/friends_cubit.dart';
 import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/model/reading_card.dart';
 import 'package:openreads/ui/friends_screen/friend_book_jacket.dart';
+import 'package:openreads/ui/friends_screen/friend_books.dart';
 import 'package:openreads/ui/friends_screen/friends_view.dart';
 
 import 'harness.dart';
@@ -144,14 +145,22 @@ void main() {
 
   testWidgets('8 events first, all of them on more', (tester) async {
     await pumpAt(tester, _view(), width: 412, scale: 1.0, height: 20000);
-    // a jacket for each event and pick
-    expect(find.byType(FriendBookJacket), findsNWidgets(8 + 3));
+    // a jacket for each event, and for the picks beside each other
+    Finder picks() => find.descendant(
+        of: find.byType(RecommendationRow),
+        matching: find.byType(FriendBookJacket));
+    final beside = picks().evaluate().length;
+    expect(beside, greaterThan(2));
+    expect(find.byType(FriendBookJacket), findsNWidgets(8 + beside));
     await tester.tap(find.text('もっと見る'));
     await tester.pump();
-    expect(find.byType(FriendBookJacket), findsNWidgets(30 + 3));
-    await tester.tap(find.text('すべて見る'));
-    await tester.pump();
-    expect(find.byType(RecommendationCard), findsNWidgets(5));
+    expect(find.byType(FriendBookJacket), findsNWidgets(30 + beside));
+
+    // adding one is in what a press on it opens
+    await tester.tap(picks().first);
+    await tester.pumpAndSettle();
+    expect(find.text('ほしい本に追加'), findsOneWidget);
+    expect(find.text('興味なし'), findsOneWidget);
   });
 
   for (final theme in themes.entries) {

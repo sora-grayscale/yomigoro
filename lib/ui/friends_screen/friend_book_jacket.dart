@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/ndl_search_result.dart';
 import 'package:openreads/model/reading_card.dart';
+import 'package:openreads/ui/diary_screen/diary_cover.dart';
 
 /// The covers of my books by ISBN. A friend's book shows a cover only
 /// when I have the same book: fetching one would tell cover services
@@ -45,8 +46,8 @@ class LibraryCovers {
   }
 }
 
-/// A cover of a friend's book: mine of the same book, or its first
-/// letter on a colour picked by the title
+/// A cover of a friend's book: mine of the same book, or one made of its
+/// title
 class FriendBookJacket extends StatelessWidget {
   const FriendBookJacket({
     super.key,
@@ -61,56 +62,34 @@ class FriendBookJacket extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final height = width * 1.5;
-    final radius = BorderRadius.circular(width / 8);
     final cover = covers.coverOf(book);
+    final made = TitleCover(
+      title: book.title,
+      // the volume first, books of a series differ by it alone
+      foot: [
+        if (book.subtitle?.isNotEmpty == true) book.subtitle!,
+        if (book.author.isNotEmpty) book.author,
+      ].join(' · '),
+    );
 
-    if (cover != null) {
-      return ClipRRect(
-        borderRadius: radius,
-        child: Image.file(
-          cover,
-          width: width,
-          height: height,
-          fit: BoxFit.cover,
-          // not decoded at the size of the photo
-          cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
-          errorBuilder: (_, __, ___) => _letter(scheme, width, height, radius),
-        ),
-      );
-    }
-    return _letter(scheme, width, height, radius);
-  }
-
-  Widget _letter(
-    ColorScheme scheme,
-    double width,
-    double height,
-    BorderRadius radius,
-  ) {
-    final colors = [
-      [scheme.primaryContainer, scheme.onPrimaryContainer],
-      [scheme.secondaryContainer, scheme.onSecondaryContainer],
-      [scheme.tertiaryContainer, scheme.onTertiaryContainer],
-    ][book.title.hashCode.abs() % 3];
-    final title = book.title.trim();
-
+    // the title is told beside every one of them
     return ExcludeSemantics(
-      child: Container(
+      child: SizedBox(
         width: width,
         height: height,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: colors[0], borderRadius: radius),
-        child: Text(
-          title.isEmpty ? '?' : title.characters.first,
-          // the size of the cover, not of the text setting
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(
-            fontSize: width * 0.45,
-            fontWeight: FontWeight.bold,
-            color: colors[1],
-          ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(diaryCoverRadius),
+          child: cover == null
+              ? made
+              : Image.file(
+                  cover,
+                  fit: BoxFit.cover,
+                  // not decoded at the size of the photo
+                  cacheWidth:
+                      (width * MediaQuery.devicePixelRatioOf(context)).round(),
+                  errorBuilder: (_, __, ___) => made,
+                ),
         ),
       ),
     );

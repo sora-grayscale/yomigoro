@@ -9,7 +9,7 @@ import 'package:openreads/model/reading_card.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/ui/friends_screen/friend_book_jacket.dart';
-import 'package:openreads/ui/friends_screen/friend_widgets.dart';
+import 'package:openreads/ui/friends_screen/friend_books.dart';
 import 'package:openreads/ui/friends_screen/friend_works.dart';
 
 /// The 友達 tab: friends, what they read lately and the books they liked.
@@ -79,18 +79,13 @@ class FriendsView extends StatefulWidget {
 
 class _FriendsViewState extends State<FriendsView> {
   static const _events = 8;
-  static const _recommendations = 3;
 
   var _allEvents = false;
-  var _allRecommendations = false;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final events = widget.events.take(_allEvents ? 30 : _events).toList();
-    final recommendations = _allRecommendations
-        ? widget.recommendations
-        : widget.recommendations.take(_recommendations).toList();
 
     Widget header(String text) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -151,18 +146,22 @@ class _FriendsViewState extends State<FriendsView> {
                 () => setState(() => _allEvents = true)),
           if (widget.recommendations.isNotEmpty) ...[
             header(LocaleKeys.friends_recommendations.tr()),
-            for (final recommendation in recommendations)
-              RecommendationCard(
-                key: ValueKey(recommendation.keys.join('\n')),
-                recommendation: recommendation,
+            RecommendationRow(
+              recommendations: widget.recommendations,
+              covers: widget.covers,
+              named: true,
+              onOpen: (recommendation) => showFriendBook(
+                context,
+                name: recommendation.from.join('・'),
+                book: recommendation.book,
+                // none of them is mine
+                library: const [],
                 covers: widget.covers,
-                onAdd: () => widget.onAddToWanted(recommendation.book),
-                onHide: () => widget.onHide(recommendation),
+                recommendation: recommendation,
+                onAdd: widget.onAddToWanted,
+                onHide: widget.onHide,
               ),
-            if (!_allRecommendations &&
-                widget.recommendations.length > _recommendations)
-              more(LocaleKeys.show_all.tr(),
-                  () => setState(() => _allRecommendations = true)),
+            ),
           ],
         ],
       ],
@@ -448,103 +447,6 @@ class _EventTile extends StatelessWidget {
                     ),
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A book friends liked, with a button to add it to my wanted books
-class RecommendationCard extends StatelessWidget {
-  const RecommendationCard({
-    super.key,
-    required this.recommendation,
-    required this.covers,
-    required this.onAdd,
-    required this.onHide,
-    this.margin = const EdgeInsets.fromLTRB(16, 4, 16, 4),
-  });
-
-  final Recommendation recommendation;
-  final LibraryCovers covers;
-  final VoidCallback onAdd;
-  final VoidCallback onHide;
-  final EdgeInsets margin;
-
-  String get _title {
-    final volume = recommendation.book.book.seriesInfo.volume;
-    return recommendation.isSeries && volume != null
-        ? LocaleKeys.recommend_series_from.tr(args: [
-            recommendation.title,
-            volume == volume.roundToDouble() ? '${volume.toInt()}' : '$volume',
-          ])
-        : recommendation.title;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final book = recommendation.book;
-    final details = [
-      book.author,
-      if (recommendation.rating > 0) ratingText(recommendation.rating),
-    ].where((e) => e.isNotEmpty).join(' · ');
-
-    return Card.filled(
-      margin: margin,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            FriendBookJacket(book: book, covers: covers, width: 48),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  if (details.isNotEmpty)
-                    Text(
-                      details,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  Text(
-                    LocaleKeys.recommended_by
-                        .tr(args: [recommendation.from.join('・')]),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  FilledButton.tonalIcon(
-                    onPressed: onAdd,
-                    icon: const Icon(Icons.bookmark_add_outlined),
-                    label: Text(LocaleKeys.add_to_wanted.tr()),
-                  ),
-                ],
-              ),
-            ),
-            PopupMenuButton<void>(
-              itemBuilder: (_) => [
-                PopupMenuItem<void>(
-                  onTap: onHide,
-                  child: Text(LocaleKeys.not_interested.tr()),
-                ),
-              ],
             ),
           ],
         ),

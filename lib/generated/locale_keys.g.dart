@@ -445,6 +445,10 @@ abstract class LocaleKeys {
   static const added_to_wanted = 'added_to_wanted';
   static const remove_friend = 'remove_friend';
   static const remove_friend_question = 'remove_friend_question';
+  static const friend_books_more = 'friend_books_more';
+  static const friend_section_count = 'friend_section_count';
+  static const friend_no_books = 'friend_no_books';
+  static const friend_book_open_mine = 'friend_book_open_mine';
   static const friend_shelf_owned = 'friend_shelf_owned';
   static const card_future = 'card_future';
   static const card_replaces = 'card_replaces';
