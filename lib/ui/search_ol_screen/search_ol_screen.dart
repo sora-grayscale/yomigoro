@@ -90,7 +90,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     with AutomaticKeepAliveClientMixin {
   /// Where a book found goes, until another place is chosen for one: then
   /// the next ones go there too
-  late ShelfTab _target = widget.wanted
+  late ShelfTab _target = widget.wanted && widget.status == BookStatus.forLater
       ? ShelfTab.wanted
       : ShelfTab.values.firstWhere((e) => e.status == widget.status);
 
