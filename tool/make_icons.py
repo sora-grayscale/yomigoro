@@ -1,131 +1,135 @@
-"""Generates the よみごろ icon, a ripe persimmon with a bookmark in it, as SVG, Android vector drawables and PNGs for Android and iOS.
+"""Makes the icons of よみごろ, an open book as the letter Y with a bookmark
+for its stem, for Android, iOS and the app from tool/icon.png.
 
-Usage: uv run --with cairosvg --with pillow python tool/make_icons.py . <out>
+Usage: uv run --with pillow python tool/make_icons.py . <out>
+
+<out> gets a sheet of them to look at.
 """
-import io
 import json
+import math
 import os
 import sys
 
-import cairosvg
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw
 
 repo, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
 
-INDIGO = '#1F3A5F'
-CREAM = '#FBF3E2'
-PERSIMMON = '#F28A3A'
-LEAF = '#8FB06A'
+# also ic_launcher_background in android/app/src/main/res/values/colors.xml
+INDIGO = '#1E1B4B'
 
-# The art on a 1024 canvas, centred on (512, 490)
-FRUIT = ('M512,316 C566,296 652,292 712,328 C786,372 812,462 792,556 '
-         'C764,684 652,756 512,756 C372,756 260,684 232,556 '
-         'C212,462 238,372 312,328 C372,292 458,296 512,316 Z')
-# two leaves to the sides and two over the front
-CALYX = ('M512,304 C548,262 616,246 716,262 C680,322 614,350 550,342 '
-         'C562,378 554,418 526,462 C516,444 512,428 512,412 '
-         'C512,428 508,444 498,462 C470,418 462,378 474,342 '
-         'C410,350 344,322 308,262 C408,246 476,262 512,304 Z')
-STEM = 'M494,304 L490,232 Q490,222 500,222 H524 Q534,222 534,232 L530,304 Z'
-BOOKMARK = 'M576,304 C622,298 666,304 696,320 V648 L636,594 L576,648 Z'
-# in one colour the leaves and the bookmark are cut out of the fruit
-BOOKMARK_MONO = 'M580,368 H696 V648 L638,594 L580,648 Z'
-STEM_MONO = 'M494,280 L490,232 Q490,222 500,222 H524 Q534,222 534,232 L530,280 L512,294 Z'
+ART = Image.open(f'{repo}/tool/icon.png').convert('RGBA')
 
 
-def art(mono=None):
-    if mono:
-        return [(f'{FRUIT} {CALYX} {BOOKMARK_MONO}', mono), (STEM_MONO, mono)]
-    return [(FRUIT, PERSIMMON), (BOOKMARK, CREAM), (STEM, LEAF), (CALYX, LEAF)]
+def _circle():
+    """The middle of the art and how far it reaches from there"""
+    small = 256
+    alpha = ART.getchannel('A').resize((small, small), Image.LANCZOS)
+    dots = [(x, y) for y in range(small) for x in range(small)
+            if alpha.getpixel((x, y)) >= 64]
+    xs, ys = [x for x, _ in dots], [y for _, y in dots]
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    k = ART.width / small
+    reach = max(math.hypot(x - cx, y - cy) for x, y in dots)
+    return (cx + 0.5) * k, (cy + 0.5) * k, (reach + 0.5) * k
 
 
-# On an adaptive icon (108dp, 72 of them seen) the art stays within the
-# safe zone of 66dp, a radius of 313; on a whole square it is larger.
-ADAPTIVE = 0.88
-FULL = 1.12
+CX, CY, RADIUS = _circle()
+
+# The share of a side the radius of the art has. On an adaptive icon
+# (108dp, 72 of them seen) it stays within the safe zone of 66dp; on a
+# whole square it is as large as it looks there.
+ADAPTIVE = 30 / 108
+FULL = 0.43
+SEEN = 72 / 108
 
 
-def svg(parts, background=None, scale=ADAPTIVE, size=1024, clip=None):
-    body = ''.join(f'<path d="{d}" fill="{c}" fill-rule="evenodd"/>' for d, c in parts)
-    body = f'<g transform="translate(512 512) scale({scale}) translate(-512 -490)">{body}</g>'
-    bg = f'<rect width="1024" height="1024" fill="{background}"/>' if background else ''
-    clip_def = ''
-    if clip == 'round':
-        clip_def = '<clipPath id="c"><circle cx="512" cy="512" r="512"/></clipPath>'
-    elif clip == 'square':
-        clip_def = '<clipPath id="c"><rect width="1024" height="1024" rx="180"/></clipPath>'
-    inner = bg + body
-    if clip:
-        inner = f'<g clip-path="url(#c)">{inner}</g>'
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" '
-            f'width="{size}" height="{size}"><defs>{clip_def}</defs>{inner}</svg>')
+def place(size, share, art=ART):
+    """The art on a clear square, in the middle"""
+    side = round(ART.width * share * size / RADIUS)
+    left = round(size / 2 - CX * side / ART.width)
+    top = round(size / 2 - CY * side / ART.width)
+    square = Image.new('RGBA', (size, size))
+    square.paste(art.resize((side, side), Image.LANCZOS), (left, top))
+    return square
 
 
-def png(svg_text, size, opaque=False):
-    data = cairosvg.svg2png(bytestring=svg_text.encode(), output_width=size, output_height=size)
-    image = Image.open(io.BytesIO(data)).convert('RGBA')
-    if opaque:
-        image = image.convert('RGB')
+def mask(size, shape):
+    big = Image.new('L', (size * 4, size * 4))
+    draw = ImageDraw.Draw(big)
+    box = (0, 0, size * 4 - 1, size * 4 - 1)
+    if shape == 'round':
+        draw.ellipse(box, fill=255)
+    else:
+        draw.rounded_rectangle(box, size * 4 * 180 / 1024, fill=255)
+    return big.resize((size, size), Image.LANCZOS)
+
+
+def icon(size, shape=None, share=FULL, color=INDIGO, art=ART):
+    image = Image.new('RGBA', (size, size), color)
+    image.alpha_composite(place(size, share, art))
+    if shape:
+        image.putalpha(mask(size, shape))
     return image
 
 
-def vector(parts):
-    paths = ''.join(
-        f'\n    <path\n        android:fillColor="{c}"\n        android:fillType="evenOdd"\n        android:pathData="{d}"/>'
-        for d, c in parts)
-    return ('<?xml version="1.0" encoding="utf-8"?>\n'
-            '<!-- よみごろ: a ripe persimmon with a bookmark in it. Generated by\n'
-            '     make_icons.py; the art stays inside the 66dp safe zone. -->\n'
-            '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
-            '    android:width="108dp"\n    android:height="108dp"\n'
-            '    android:viewportWidth="1024"\n    android:viewportHeight="1024">'
-            f'\n  <group\n      android:pivotX="512"\n      android:pivotY="490"\n'
-            f'      android:scaleX="{ADAPTIVE}"\n      android:scaleY="{ADAPTIVE}"\n'
-            f'      android:translateY="22">{paths}\n  </group>\n</vector>\n')
+def one_colour(color='#000000'):
+    """In one colour the pages are told apart by how much of it they have"""
+    light = ART.convert('RGB').getchannel('G')
+    red = ART.convert('RGB').getchannel('R')
+    # the corner and the end of the bookmark, which are orange, are full
+    strength = ImageChops.lighter(
+        light.point([min(255, round(105 + v * 0.8)) for v in range(256)]),
+        red.point([255 if v > 200 else 0 for v in range(256)]))
+    image = Image.new('RGBA', ART.size, color)
+    image.putalpha(ImageChops.multiply(ART.getchannel('A'), strength))
+    return image
 
 
-full = svg(art(), INDIGO, FULL)
-open(f'{out}/icon-full.svg', 'w').write(full)
-open(f'{out}/icon-foreground.svg', 'w').write(svg(art()))
-open(f'{out}/icon-monochrome.svg', 'w').write(svg(art('#000000')))
+MONO = one_colour()
 
 res = f'{repo}/android/app/src/main/res'
-open(f'{res}/drawable-v21/ic_launcher_foreground.xml', 'w').write(vector(art()))
-open(f'{res}/drawable-v33/ic_launcher_monochrome.xml', 'w').write(vector(art('#FF000000')))
-
-# legacy launcher icons (before Android 8): a rounded square and a circle
-for folder, size in {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}.items():
-    png(svg(art(), INDIGO, FULL, clip='square'), size).save(f'{res}/mipmap-{folder}/ic_launcher.png')
-    png(svg(art(), INDIGO, FULL, clip='round'), size).save(f'{res}/mipmap-{folder}/ic_launcher_round.png')
+for folder, scale in {
+        'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}.items():
+    os.makedirs(f'{res}/drawable-{folder}', exist_ok=True)
+    layer = round(108 * scale)
+    place(layer, ADAPTIVE).save(
+        f'{res}/drawable-{folder}/ic_launcher_foreground.png', optimize=True)
+    place(layer, ADAPTIVE, MONO).save(
+        f'{res}/drawable-{folder}/ic_launcher_monochrome.png', optimize=True)
+    # before Android 8: a rounded square and a circle
+    size = round(48 * scale)
+    icon(size, 'square').save(f'{res}/mipmap-{folder}/ic_launcher.png')
+    icon(size, 'round', ADAPTIVE / SEEN).save(f'{res}/mipmap-{folder}/ic_launcher_round.png')
 
 # iOS: opaque squares, the system rounds the corners
 appicon = f'{repo}/ios/Runner/Assets.xcassets/AppIcon.appiconset'
 for image in json.load(open(f'{appicon}/Contents.json'))['images']:
     points = float(image['size'].split('x')[0])
     size = round(points * int(image['scale'][0]))
-    png(full, size, opaque=True).save(f'{appicon}/{image["filename"]}')
+    icon(size).convert('RGB').save(f'{appicon}/{image["filename"]}')
 
-# the logo in the app and the sources for flutter_launcher_icons
+# the logo in the app, the stores and the README
 icons = f'{repo}/assets/icons'
-png(svg(art(), INDIGO, FULL, clip='square'), 1024).save(f'{icons}/icon_cropped.png')
-png(full, 1024).save(f'{icons}/icon.png')
-png(full, 1024, opaque=True).save(f'{icons}/gplay-icon.png')
-png(svg(art('#000000')), 1024).save(f'{icons}/ic_launcher_monochrome.png')
-png(svg(art('#000000'), scale=FULL), 1024).save(f'{icons}/icon_monochrome.png')
-open(f'{icons}/ic_launcher_foreground.svg', 'w').write(svg(art()))
-open(f'{icons}/ic_launcher_monochrome.svg', 'w').write(svg(art('#000000')))
+icon(512, 'square').save(f'{icons}/icon_cropped.png', optimize=True)
+icon(1024).convert('RGB').save(f'{icons}/gplay-icon.png', optimize=True)
+for path in ('doc/gplay/gplay-icon.png',
+             'fastlane/metadata/android/en-US/images/icon.png'):
+    icon(512).save(f'{repo}/{path}', optimize=True)
+icon(224, 'square').save(f'{repo}/doc/media/icon.png', optimize=True)
 
-# a sheet to check: full, circle mask, squircle-ish, monochrome tinted, 48px, 24px
+# a sheet to look at: as in a store, masked by a launcher, themed, small
 sheet = Image.new('RGB', (1420, 360), '#DDDDDD')
+themed = one_colour('#1B3A6B')
 x = 20
-for text in (full, svg(art(), INDIGO, clip='round'), svg(art(), INDIGO, clip='square'),
-             svg(art('#1B3A6B'), '#D8E2FF', clip='round')):
-    sheet.paste(png(text, 300), (x, 30), png(text, 300))
+for image in (
+        icon(300, 'square'),
+        icon(300, 'round', ADAPTIVE / SEEN),
+        icon(300, 'square', ADAPTIVE / SEEN),
+        icon(300, 'round', ADAPTIVE / SEEN, '#D8E2FF', themed)):
+    sheet.paste(image, (x, 30), image)
     x += 320
-small48 = png(svg(art(), INDIGO, clip='round'), 48)
-small24 = png(svg(art(), INDIGO, clip='round'), 24)
-sheet.paste(small48, (1310, 60), small48)
-sheet.paste(small24, (1322, 140), small24)
+for size, y in ((48, 60), (24, 140)):
+    image = icon(size, 'round', ADAPTIVE / SEEN)
+    sheet.paste(image, (1322, y), image)
 sheet.save(f'{out}/sheet.png')
-print('done')
