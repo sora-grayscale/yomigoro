@@ -1,25 +1,40 @@
 import 'package:flutter/material.dart';
 
-/// [kept] stays built while [other] is shown over it, e.g. the shelf with
-/// its tab, scroll and filters as they were when coming back to it. While
-/// hidden it isn't painted, tapped, focused, read out or animated, its
+/// The pages of the bar at the bottom, of which the one at [index] is
+/// shown. A page is built when it's first gone to and stays built, with its
+/// scroll, filters and what was opened as they were when coming back to it.
+/// While hidden it isn't painted, tapped, focused, read out or animated, its
 /// heroes don't fly, and its lists aren't scrolled by the page's own
 /// scrolling (a status bar tap, a Page Down key).
-class KeptPage extends StatefulWidget {
-  const KeptPage({super.key, required this.kept, this.other});
+class KeptPages extends StatefulWidget {
+  const KeptPages({super.key, required this.index, required this.pages});
 
-  final Widget kept;
+  final int index;
+  final List<Widget> pages;
 
-  /// Shown instead of [kept], built anew each time
-  final Widget? other;
+  /// Whether the page [context] is in is the one shown; the page is built
+  /// again when that changes. True outside of [KeptPages].
+  static bool shownOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_Shown>()?.shown ?? true;
 
   @override
-  State<KeptPage> createState() => _KeptPageState();
+  State<KeptPages> createState() => _KeptPagesState();
 }
 
-class _KeptPageState extends State<KeptPage> {
+class _Shown extends InheritedWidget {
+  const _Shown({required this.shown, required super.child});
+
+  final bool shown;
+
+  @override
+  bool updateShouldNotify(_Shown old) => shown != old.shown;
+}
+
+class _KeptPagesState extends State<KeptPages> {
   // what the hidden lists are attached to instead of the page's
   final _hidden = ScrollController();
+
+  final _visited = <int>{};
 
   @override
   void dispose() {
@@ -27,32 +42,38 @@ class _KeptPageState extends State<KeptPage> {
     super.dispose();
   }
 
+  Widget _page(int index, ScrollController? primary) {
+    final shown = index == widget.index;
+    return Offstage(
+      key: ValueKey(index),
+      offstage: !shown,
+      child: ExcludeFocus(
+        excluding: !shown,
+        child: TickerMode(
+          enabled: shown,
+          child: HeroMode(
+            enabled: shown,
+            // the same widget either way, so the lists keep their place
+            // as they move from one controller to the other
+            child: PrimaryScrollController(
+              controller: shown && primary != null ? primary : _hidden,
+              child: _Shown(shown: shown, child: widget.pages[index]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final shown = widget.other == null;
+    _visited.add(widget.index);
     final primary = PrimaryScrollController.maybeOf(context);
     return Stack(
       fit: StackFit.expand,
       children: [
-        Offstage(
-          offstage: !shown,
-          child: ExcludeFocus(
-            excluding: !shown,
-            child: TickerMode(
-              enabled: shown,
-              child: HeroMode(
-                enabled: shown,
-                // the same widget either way, so the lists keep their place
-                // as they move from one controller to the other
-                child: PrimaryScrollController(
-                  controller: shown && primary != null ? primary : _hidden,
-                  child: widget.kept,
-                ),
-              ),
-            ),
-          ),
-        ),
-        if (widget.other != null) widget.other!,
+        for (var i = 0; i < widget.pages.length; i++)
+          if (_visited.contains(i)) _page(i, primary),
       ],
     );
   }

@@ -5,6 +5,7 @@ import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/logic/diary/diary_covers.dart';
+import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_going.dart';
 import 'package:openreads/ui/diary_screen/diary_import_action.dart';
@@ -93,6 +94,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // built again when shown again, as the day may be another
+    KeptPages.shownOf(context);
     // the button to record is the home screen's, so the snack bars there
     // don't cover it
     return Scaffold(

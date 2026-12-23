@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
+import 'package:openreads/core/themes/app_motion.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/helpers/incoming_cards.dart';
@@ -459,6 +460,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     onTap: (index) {
                       context.read<SelectedBooksCubit>().resetSelection();
                       _barsHidden.show();
+                      if (index == currentPageIndex) return _toTop();
                       setState(() {
                         currentPageIndex = index;
                       });
@@ -477,23 +479,27 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // the shelf is kept while another page is shown: coming back, it's at
   // the tab and scroll of before
-  Widget _buildScaffoldBody() => KeptPage(
-        kept: const BooksScreen(),
-        other: _buildOtherPage(),
+  // in the order of the bar at the bottom
+  Widget _buildScaffoldBody() => KeptPages(
+        index: currentPageIndex,
+        pages: const [
+          BooksScreen(),
+          DiaryScreen(),
+          FriendsScreen(),
+          StatisticsScreen(),
+        ],
       );
 
-  Widget? _buildOtherPage() {
-    switch (currentPageIndex) {
-      case _booksPage:
-        return null;
-      case _diaryPage:
-        return const DiaryScreen();
-      case _friendsPage:
-        return const FriendsScreen();
-      case _statisticsPage:
-        return const StatisticsScreen();
-      default:
-        return const SizedBox.shrink();
+  /// The page shown is chosen again: to its top, as pages are left where
+  /// they were
+  void _toTop() {
+    final scroll = PrimaryScrollController.maybeOf(context);
+    if (scroll == null || !scroll.hasClients) return;
+    for (final position in scroll.positions) {
+      context.reduceMotion
+          ? position.jumpTo(0)
+          : position.animateTo(0,
+              duration: AppMotion.medium, curve: AppMotion.enter);
     }
   }
 

@@ -19,6 +19,7 @@ import 'package:openreads/ui/friends_screen/friend_qr_screen.dart';
 import 'package:openreads/ui/friends_screen/friend_shelf_screen.dart';
 import 'package:openreads/ui/friends_screen/friend_works.dart';
 import 'package:openreads/ui/friends_screen/friends_view.dart';
+import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
 
 /// Friends' reading: what they read lately and the books they liked (#32)
 class FriendsScreen extends StatefulWidget {
@@ -31,8 +32,11 @@ class FriendsScreen extends StatefulWidget {
 class _FriendsScreenState extends State<FriendsScreen> {
   // marked until the page is left, though they're seen now
   final _news = <String>{};
+  bool _shown = true;
 
   void _see(FriendsState state, List<FriendEvent> events) {
+    // nothing is seen while another page is shown
+    if (!_shown) return _news.clear();
     final news = state.news(events);
     if (news.isEmpty) return;
     _news.addAll(news);
@@ -43,6 +47,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _shown = KeptPages.shownOf(context);
     // the settings of the posters
     DiaryCovers.load();
     return BlocBuilder<CardSyncCubit, CardSyncState>(
@@ -85,7 +90,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
       friends: state.friends,
       cards: state.cards,
       events: events,
-      news: _news,
+      // a copy, to tell what is new from the time before
+      news: {..._news},
       recommendations: recommendationsFor(friends, books, hidden: state.hidden),
       together: wantedTogether(diary, friends),
       mine: mine.like,

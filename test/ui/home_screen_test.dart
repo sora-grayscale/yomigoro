@@ -16,11 +16,14 @@ import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
 import 'package:openreads/logic/cubit/edit_book_cubit.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
 import 'package:openreads/logic/cubit/selected_books_cubit.dart';
+import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/ja/new_volumes_checker.dart';
 import 'package:openreads/logic/ja/release_notes.dart';
 import 'package:openreads/main.dart' show bookCubit;
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
+import 'package:openreads/ui/diary_screen/diary_screen.dart';
 import 'package:openreads/ui/home_screen/home_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -153,6 +156,76 @@ void main() {
     expect(find.textContaining('新着', findRichText: true), findsOneWidget);
     expect(friends.state.seen, hasLength(1));
     expect(mark, findsNothing);
+
+    // left, what comes is not taken as seen, and what was new isn't any more
+    await tester.tap(find.text('本棚').last);
+    await tester.pumpAndSettle();
+    final card = friends.state.cards['f']!;
+    friends.emit(friends.state.copyWith(cards: {
+      'f': ReadingCard(fromId: 'c', fromName: 'さくら', updatedAt: now, books: [
+        ...card.books,
+        CardBook(
+            title: '次の本',
+            author: '著者',
+            status: BookStatus.read,
+            finishDate: DateTime(now.year, now.month, now.day)),
+      ]),
+    }));
+    await tester.pumpAndSettle();
+    expect(mark, findsOneWidget);
+    await tester.tap(find.text('友達'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('新着', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('a page is left as it was, and pressed again goes to its top',
+      (tester) async {
+    Diary.current.value = DiaryFile([
+      for (var i = 0; i < 40; i++)
+        {
+          'id': '00000000-0000-4000-8000-${'$i'.padLeft(12, '0')}',
+          'kind': 'movie',
+          'title': '映画 $i',
+          'wanted': '2026-12-02T00:00:00Z',
+          'created': '2026-12-01T00:00:00Z',
+          'updated': '2026-12-01T00:00:00Z',
+        },
+    ], const []);
+    DiaryScreen.queue.value = true;
+    addTearDown(() {
+      DiaryScreen.queue.value = false;
+      Diary.current.value = const DiaryFile([], []);
+    });
+    await pumpAt(tester, home(), width: 360, scale: 1);
+    Future<void> go(String page) async {
+      await tester.tap(find.widgetWithText(NavigationDestination, page));
+      await tester.pumpAndSettle();
+    }
+
+    double place() => tester
+        .state<ScrollableState>(find
+            .descendant(
+                of: find.byType(DiaryScreen),
+                matching: find.byWidgetPredicate(
+                    (e) => e is Scrollable && e.axis == Axis.vertical))
+            .last)
+        .position
+        .pixels;
+
+    await go('鑑賞');
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    // the bars are back
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 60));
+    await tester.pumpAndSettle();
+    final left = place();
+    expect(left, greaterThan(100));
+
+    await go('友達');
+    await go('鑑賞');
+    expect(place(), left);
+    await go('鑑賞');
+    expect(place(), 0);
   });
 
   forEachSize('where a book goes is seen and chosen',

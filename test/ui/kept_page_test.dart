@@ -24,19 +24,29 @@ class _CounterState extends State<_Counter> {
       );
 }
 
+/// Never gone to, so never built
+class _Never extends StatelessWidget {
+  const _Never();
+
+  @override
+  Widget build(BuildContext context) => throw StateError('built');
+}
+
 Widget _page({required bool other}) => MaterialApp(
       home: Scaffold(
-        body: KeptPage(
-          kept: const _Counter(),
-          other: other
-              ? ListView(
-                  children: [
-                    const Hero(tag: 'shared', child: Text('other page')),
-                    for (var i = 0; i < 50; i++)
-                      SizedBox(height: 80, child: Text('other $i')),
-                  ],
-                )
-              : null,
+        body: KeptPages(
+          index: other ? 1 : 0,
+          pages: [
+            const _Counter(),
+            ListView(
+              children: [
+                const Hero(tag: 'shared', child: Text('other page')),
+                for (var i = 0; i < 50; i++)
+                  SizedBox(height: 80, child: Text('other $i')),
+              ],
+            ),
+            const _Never(),
+          ],
         ),
       ),
     );
@@ -59,12 +69,16 @@ void main() {
     await tester.tap(find.text('other page'));
     // the page's scrolling (e.g. a status bar tap) moves only what's shown
     final primary =
-        PrimaryScrollController.of(tester.element(find.byType(KeptPage)));
+        PrimaryScrollController.of(tester.element(find.byType(KeptPages)));
     expect(primary.positions.length, 1);
-    final heroMode = tester.widget<HeroMode>(
-      find.byType(HeroMode, skipOffstage: false),
-    );
-    expect(heroMode.enabled, isFalse);
+    final heroModes =
+        tester.widgetList<HeroMode>(find.byType(HeroMode, skipOffstage: false));
+    expect(heroModes.map((e) => e.enabled), [false, true]);
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    final other =
+        tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
+    expect(other, greaterThan(0));
 
     await tester.pumpWidget(_page(other: false));
     expect(
@@ -75,5 +89,12 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, 1000));
     await tester.pumpAndSettle();
     expect(find.text('taps 1'), findsOneWidget);
+
+    // the other one is kept too
+    await tester.pumpWidget(_page(other: true));
+    expect(
+      tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
+      other,
+    );
   });
 }

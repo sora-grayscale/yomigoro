@@ -11,6 +11,7 @@ import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 
 import 'package:openreads/ui/diary_screen/diary_style.dart';
+import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
 import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
 import 'package:openreads/ui/statistics_screen/widgets/statistics.dart';
 
@@ -25,11 +26,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   late FocusNode _focusNode;
   final _stats = StatsBloc();
   List<Book>? _books;
+  bool _shown = true;
 
   /// The numbers of the shelf as it is now, e.g. after a book opened from
   /// here was finished
   StatsBloc _statsOf(List<Book> books) {
-    if (!identical(books, _books)) {
+    // counted once it's looked at, not at every change of the shelf
+    if (_shown && !identical(books, _books)) {
       _books = books;
       _stats.add(StatsLoad(books));
     }
@@ -61,6 +64,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _shown = KeptPages.shownOf(context);
     return BlocBuilder<ThemeBloc, ThemeState>(
       builder: (context, state) {
         if (state is SetThemeState) {
