@@ -120,10 +120,14 @@ class _HomeScreenState extends State<HomeScreen> {
       .state
       .at(context.watch<BooksTabIndexCubit>().state);
 
-  // a book added from the wanted books is wanted
-  bool get _addingWanted => _tab() == ShelfTab.wanted;
+  /// Where the book being added goes: the tab shown, unless another was
+  /// chosen for it
+  ShelfTab _addTo = ShelfTab.read;
 
-  BookStatus _getStatusForNewBook() => _tab().status;
+  // a book added to the wanted books is wanted
+  bool get _addingWanted => _addTo == ShelfTab.wanted;
+
+  BookStatus _getStatusForNewBook() => _addTo.status;
 
   void _setEmptyBookForEditScreen() {
     final status = _getStatusForNewBook();
@@ -193,6 +197,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _onFabPressed() async {
+    _addTo = _tab();
+    final tabs = context.read<BookListsOrderCubit>().state.shown;
+
     Widget buildSheet(BuildContext sheet) {
       void choose(VoidCallback action) {
         if (ModalRoute.of(sheet)?.isCurrent == true) {
@@ -202,6 +209,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
       return SingleChildScrollView(
         child: AddBookSheet(
+          tabs: tabs,
+          tab: _addTo,
+          onTab: (tab) => _addTo = tab,
           addManually: () => choose(_addBookManually),
           searchInOpenLibrary: () => choose(_searchInOpenLibrary),
           scanBarcode: () => choose(_scanBarcode),
@@ -225,7 +235,14 @@ class _HomeScreenState extends State<HomeScreen> {
             useSafeArea: true,
             builder: buildSheet,
           );
-    if (mounted) action?.call();
+    if (!mounted || action == null) return;
+
+    // the shelf goes along, for the book to be seen where it was put; the
+    // books of the inbox ask on their own page
+    if (action != _openInbox) {
+      context.read<BooksTabIndexCubit>().setTab(_addTo);
+    }
+    action();
   }
 
   void _addBookManually() {

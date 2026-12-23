@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
+import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
 import 'package:openreads/logic/bloc/welcome_bloc/welcome_bloc.dart';
@@ -105,6 +106,41 @@ void main() {
     expect(find.byIcon(Icons.filter_list_rounded), findsNothing);
     expect(find.byTooltip('ほしい本を追加'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  forEachSize('where a book goes is seen and chosen',
+      (tester, width, scale) async {
+    await pumpAt(tester, home(), width: width, scale: scale);
+    ChoiceChip chip(String title) =>
+        tester.widget(find.widgetWithText(ChoiceChip, title));
+    Future<void> open() async {
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    expect(chip('読了').selected, isTrue);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'ほしい'));
+    await tester.pumpAndSettle();
+    expect(chip('ほしい').selected, isTrue);
+    expect(tester.takeException(), isNull);
+
+    final manual = find.byIcon(Icons.edit_note_rounded);
+    await tester.ensureVisible(manual);
+    final edit =
+        BlocProvider.of<EditBookCubit>(tester.element(find.byType(HomeScreen)));
+    await tester.tap(manual);
+    // the page to write it in is another test's
+    expect(tester.takeException(), isNull);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.idle();
+    expect(edit.state.status, BookStatus.forLater);
+    expect(edit.state.tags, wantTag);
+    // and the shelf is there when the page is left
+    final shelf = tester
+        .widget<TabBar>(find.byType(TabBar, skipOffstage: false))
+        .controller!;
+    expect(shelf.index, 3);
   });
 
   forEachSize('what is new is told by a mark until it is opened',

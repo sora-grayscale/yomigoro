@@ -17,6 +17,7 @@
     "book_format_ebook_plural": "E-books",
     "book_format_audiobook_plural": "Audiobooks",
     "book_format_all": "All book formats",
+    "add_destination": "Add to",
     "add_manually": "Add book manually",
     "add_search": "Search in Open Library",
     "add_scan": "Scan a barcode",

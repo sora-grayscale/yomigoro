@@ -21,6 +21,7 @@ abstract class LocaleKeys {
   static const book_format_ebook_plural = 'book_format_ebook_plural';
   static const book_format_audiobook_plural = 'book_format_audiobook_plural';
   static const book_format_all = 'book_format_all';
+  static const add_destination = 'add_destination';
   static const add_manually = 'add_manually';
   static const add_search = 'add_search';
   static const add_scan = 'add_scan';
