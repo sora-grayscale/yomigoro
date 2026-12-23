@@ -4,6 +4,7 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
+import 'package:openreads/ui/diary_screen/diary_motion.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 
@@ -119,6 +120,8 @@ class DiaryEntryItem extends StatelessWidget {
   final DiaryItem item;
   final VoidCallback onOpenWork;
 
+  static String tagOf(DiaryRow entry) => 'entry ${entry['id']}';
+
   /// Whether the day is told, not where all are of one
   final bool dated;
 
@@ -232,12 +235,18 @@ class DiaryEntryItem extends StatelessWidget {
                 onTap: onOpenWork,
                 child: Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: DiaryCoverImage(
-                    work: item.work!,
-                    // the words need the room when they are large
-                    width: MediaQuery.textScalerOf(context).scale(1) > 1.5
-                        ? 40
-                        : 56,
+                  child: DiaryLanding(
+                    entryId: entry['id'],
+                    child: DiaryCoverHero(
+                      tag: tagOf(entry),
+                      child: DiaryCoverImage(
+                        work: item.work!,
+                        // the words need the room when they are large
+                        width: MediaQuery.textScalerOf(context).scale(1) > 1.5
+                            ? 40
+                            : 56,
+                      ),
+                    ),
                   ),
                 ),
               ),
