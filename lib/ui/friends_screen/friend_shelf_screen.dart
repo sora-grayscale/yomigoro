@@ -12,6 +12,7 @@ import 'package:openreads/model/reading_card.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/ui/friends_screen/friend_books.dart';
+import 'package:openreads/ui/friends_screen/friend_layout.dart';
 import 'package:openreads/ui/friends_screen/friends_screen.dart';
 import 'package:openreads/ui/friends_screen/friend_works.dart';
 import 'package:openreads/ui/statistics_screen/widgets/book_records.dart';
@@ -36,6 +37,7 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
   void initState() {
     super.initState();
     DiaryCovers.load();
+    FriendLayout.load();
   }
 
   /// When it is of, and how many books and works are on it
@@ -62,6 +64,9 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
           appBar: AppBar(
             title: Text(card?.fromName ?? ''),
             actions: [
+              if (card != null &&
+                  (card.books.isNotEmpty || card.works.isNotEmpty))
+                const FriendLayoutButton(),
               for (final friend in state.friends)
                 if (friend.friendId == friendId)
                   IconButton(
@@ -83,57 +88,62 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
   Widget _buildBody(
       BuildContext context, FriendsState state, ReadingCard card) {
     final works = card.works.isNotEmpty && (_works ?? card.books.isEmpty);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-          child: Text(_summary(card), style: DiaryText(context).meta),
-        ),
-        // a card without works is as it was
-        if (card.works.isNotEmpty)
+    return ValueListenableBuilder<bool>(
+      valueListenable: FriendLayout.list,
+      builder: (context, list, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: [
-                  for (final works in [false, true])
-                    ButtonSegment(
-                      value: works,
-                      label: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          works
-                              ? LocaleKeys.friend_works.tr()
-                              : LocaleKeys.friend_books.tr(),
-                          maxLines: 1,
-                          softWrap: false,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text(_summary(card), style: DiaryText(context).meta),
+          ),
+          // a card without works is as it was
+          if (card.works.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final works in [false, true])
+                      ButtonSegment(
+                        value: works,
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            works
+                                ? LocaleKeys.friend_works.tr()
+                                : LocaleKeys.friend_books.tr(),
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
                         ),
                       ),
-                    ),
-                ],
-                selected: {works},
-                onSelectionChanged: (chosen) =>
-                    setState(() => _works = chosen.first),
+                  ],
+                  selected: {works},
+                  onSelectionChanged: (chosen) =>
+                      setState(() => _works = chosen.first),
+                ),
               ),
             ),
+          Expanded(
+            child: works
+                ? FriendWorks(
+                    name: card.fromName, works: card.works, list: list)
+                : StreamBuilder<List<Book>>(
+                    stream: bookCubit.allBooks,
+                    builder: (context, snapshot) {
+                      if (!snapshot.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      return _buildList(
+                          context, state, card, snapshot.data!, list);
+                    },
+                  ),
           ),
-        Expanded(
-          child: works
-              ? FriendWorks(name: card.fromName, works: card.works)
-              : StreamBuilder<List<Book>>(
-                  stream: bookCubit.allBooks,
-                  builder: (context, snapshot) {
-                    if (!snapshot.hasData) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    return _buildList(context, state, card, snapshot.data!);
-                  },
-                ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -142,10 +152,12 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
     FriendsState state,
     ReadingCard card,
     List<Book> library,
+    bool list,
   ) =>
       FriendBooks(
         name: card.fromName,
         books: card.books,
+        list: list,
         library: library,
         recommendations: recommendationsFor(
           [FriendCard(friendId: friendId, card: card)],

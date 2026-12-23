@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:openreads/core/helpers/friends.dart';
@@ -20,6 +22,7 @@ class FriendsView extends StatefulWidget {
     required this.friends,
     required this.cards,
     required this.events,
+    this.news = const {},
     required this.recommendations,
     this.together = const [],
     this.mine = _none,
@@ -43,6 +46,9 @@ class FriendsView extends StatefulWidget {
   final List<Friend> friends;
   final Map<String, ReadingCard> cards;
   final List<FriendEvent> events;
+
+  /// The keys of the events not seen before
+  final Set<String> news;
   final List<Recommendation> recommendations;
 
   /// What friends and I all want to see
@@ -82,10 +88,26 @@ class _FriendsViewState extends State<FriendsView> {
 
   var _allEvents = false;
 
+  // books or works alone, null for both
+  bool? _works;
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final events = widget.events.take(_allEvents ? 30 : _events).toList();
+    final books = widget.events.any((e) => e.book != null);
+    final works = widget.events.any((e) => e.work != null);
+    // nothing to choose between when there are only books, or only works
+    final chosen = books && works ? _works : null;
+    final all = [
+      for (final event in widget.events)
+        if (chosen == null || chosen == (event.work != null)) event,
+    ];
+    // what is new is there at once, wherever its date puts it
+    final shown = _allEvents
+        ? 30
+        : max(_events,
+            all.lastIndexWhere((e) => widget.news.contains(e.key)) + 1);
+    final events = all.take(shown).toList();
 
     Widget header(String text) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -121,6 +143,27 @@ class _FriendsViewState extends State<FriendsView> {
             onOpen: (id) => widget.onOpenMyWork?.call(id),
           ),
           header(LocaleKeys.friends_activity.tr()),
+          if (books && works)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  for (final choice in [null, false, true])
+                    ChoiceChip(
+                      label: Text((choice == null
+                              ? LocaleKeys.friends_activity_all
+                              : choice
+                                  ? LocaleKeys.friend_works
+                                  : LocaleKeys.friend_books)
+                          .tr()),
+                      labelStyle: diaryChipText(context, choice == chosen),
+                      selected: choice == chosen,
+                      onSelected: (_) => setState(() => _works = choice),
+                    ),
+                ],
+              ),
+            ),
           if (events.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -135,13 +178,14 @@ class _FriendsViewState extends State<FriendsView> {
             _EventTile(
               key: ObjectKey(event.work ?? event.book),
               event: event,
+              isNew: widget.news.contains(event.key),
               covers: widget.covers,
               mine: event.work == null ? null : widget.mine(event.work!),
               onTap: () => event.work == null
                   ? widget.onOpenFriend(event.friendId)
                   : widget.onOpenWork?.call(event.name, event.work!),
             ),
-          if (!_allEvents && widget.events.length > _events)
+          if (!_allEvents && all.length > shown)
             more(LocaleKeys.show_more.tr(),
                 () => setState(() => _allEvents = true)),
           if (widget.recommendations.isNotEmpty) ...[
@@ -378,12 +422,14 @@ class _EventTile extends StatelessWidget {
   const _EventTile({
     super.key,
     required this.event,
+    required this.isNew,
     required this.covers,
     required this.mine,
     required this.onTap,
   });
 
   final FriendEvent event;
+  final bool isNew;
   final LibraryCovers covers;
   final DiaryRow? mine;
   final VoidCallback onTap;
@@ -423,8 +469,18 @@ class _EventTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '$action · ${shortDate(event.date)}',
+                  Text.rich(
+                    TextSpan(children: [
+                      if (isNew)
+                        TextSpan(
+                          text: '${LocaleKeys.friend_event_new.tr()} · ',
+                          style: TextStyle(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      TextSpan(text: '$action · ${shortDate(event.date)}'),
+                    ]),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

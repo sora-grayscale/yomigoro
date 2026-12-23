@@ -1,8 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/welcome_bloc/welcome_bloc.dart';
+import 'package:openreads/logic/cubit/friends_cubit.dart';
 
 class HomeNavigationBar extends StatefulWidget {
   const HomeNavigationBar({
@@ -51,7 +53,7 @@ class _HomeNavigationBarState extends State<HomeNavigationBar> {
             label: LocaleKeys.diary.tr(),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.group_outlined),
+            icon: const _FriendsIcon(),
             selectedIcon: const Icon(Icons.group_rounded),
             label: LocaleKeys.friends.tr(),
           ),
@@ -64,5 +66,25 @@ class _HomeNavigationBarState extends State<HomeNavigationBar> {
         ],
       );
     });
+  }
+}
+
+/// With a dot, and no number, while friends have something new
+class _FriendsIcon extends StatelessWidget {
+  const _FriendsIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    final news = context.select((FriendsCubit cubit) => cubit.state
+        .news(friendEvents(cubit.state.friendCards, DateTime.now()))
+        .isNotEmpty);
+    return Badge(
+      isLabelVisible: news,
+      backgroundColor: Theme.of(context).colorScheme.primary,
+      child: Icon(
+        Icons.group_outlined,
+        semanticLabel: news ? LocaleKeys.friends_news.tr() : null,
+      ),
+    );
   }
 }

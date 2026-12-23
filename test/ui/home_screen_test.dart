@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
+import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
 import 'package:openreads/logic/bloc/welcome_bloc/welcome_bloc.dart';
@@ -18,6 +19,7 @@ import 'package:openreads/logic/ja/new_volumes_checker.dart';
 import 'package:openreads/logic/ja/release_notes.dart';
 import 'package:openreads/main.dart' show bookCubit;
 import 'package:openreads/model/book.dart';
+import 'package:openreads/model/reading_card.dart';
 import 'package:openreads/ui/home_screen/home_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -105,6 +107,51 @@ void main() {
     expect(find.byIcon(Icons.filter_list_rounded), findsNothing);
     expect(find.byTooltip('ほしい本を追加'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('news from friends are marked until they were seen',
+      (tester) async {
+    await pumpAt(tester, home(), width: 360, scale: 1);
+    final friends =
+        BlocProvider.of<FriendsCubit>(tester.element(find.byType(HomeScreen)));
+    // what the app does once the cards are read
+    friends.see(const []);
+    final mark = find.bySemanticsLabel(RegExp('友達に新しい記録'));
+    await tester.pumpAndSettle();
+    expect(mark, findsNothing);
+
+    final now = DateTime.now();
+    friends.emit(friends.state.copyWith(friends: [
+      Friend(
+          friendId: 'f',
+          cardId: 'c',
+          name: 'さくら',
+          updatedAt: now,
+          bookCount: 1),
+    ], cards: {
+      'f': ReadingCard(fromId: 'c', fromName: 'さくら', updatedAt: now, books: [
+        CardBook(
+            title: '友達の本',
+            author: '著者',
+            status: BookStatus.read,
+            finishDate: DateTime(now.year, now.month, now.day)),
+      ]),
+    }));
+    await tester.pumpAndSettle();
+    expect(mark, findsOneWidget);
+    final saved = friends.fromJson(friends.toJson(friends.state)!)!;
+    expect(saved.seen, isEmpty);
+    // kept by no version before: nothing is news
+    expect(
+        FriendsState(friends: friends.state.friends, cards: friends.state.cards)
+            .news(friendEvents(friends.state.friendCards, now)),
+        isEmpty);
+
+    await tester.tap(find.text('友達'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('新着', findRichText: true), findsOneWidget);
+    expect(friends.state.seen, hasLength(1));
+    expect(mark, findsNothing);
   });
 
   forEachSize('what is new is told by a mark until it is opened',
