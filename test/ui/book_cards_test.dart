@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/logic/cubit/selected_books_cubit.dart';
@@ -37,6 +38,8 @@ Book _book({
 
 void main() {
   setUpAll(setUpUi);
+  // the display chosen in one test isn't of the next
+  setUp(() => HydratedBloc.storage = MemoryStorage());
 
   final cards = <String, Widget Function(Book)>{
     'list': (book) => BookCardList(
@@ -114,6 +117,13 @@ void main() {
     );
     final size = tester.getSize(find.byType(TitleCover));
     expect(size.height / size.width, closeTo(1.5, 0.02));
+    // the title is on the cover, the author under it, and each once
+    expect(find.text(_book().title), findsNothing);
+    expect(find.text('著者'), findsOneWidget);
+    expect(tester.widget<TitleCover>(find.byType(TitleCover)).foot,
+        isNot(contains('著者')));
+    expect(find.bySemanticsLabel(RegExp(RegExp.escape(_book().title))),
+        findsOneWidget);
     // two across where titles are large, three else
     expect(size.width, scale > 1.5 ? greaterThan(140) : lessThan(140));
   });

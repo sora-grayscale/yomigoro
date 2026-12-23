@@ -13,6 +13,7 @@ class BookCover extends StatelessWidget {
     this.heroTag,
     this.marks = 0,
     this.cacheWidth,
+    this.withAuthor = true,
   });
 
   final Book book;
@@ -26,6 +27,9 @@ class BookCover extends StatelessWidget {
 
   /// For small covers, not to hold large pictures
   final int? cacheWidth;
+
+  /// Whether a made cover says the author, who may be written under it
+  final bool withAuthor;
 
   /// All a cover alone says, for screen readers
   static String label(Book book) => [
@@ -42,7 +46,7 @@ class BookCover extends StatelessWidget {
       // the volume first, books of a series differ by it alone
       foot: [
         if (book.subtitle?.isNotEmpty == true) book.subtitle!,
-        if (book.author.isNotEmpty) book.author,
+        if (withAuthor && book.author.isNotEmpty) book.author,
       ].join(' · '),
       top: marks == 0 ? 0 : 4 + marks * 20,
     );
