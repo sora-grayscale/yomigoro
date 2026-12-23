@@ -109,6 +109,8 @@ App Store にはありません。無料の Apple アカウントと [SideStore]
 
 更新しても本棚はそのまま残ります。IPA とソースはリリースの公開後に別のジョブで作るので、APK より遅れて添付されます。
 
+Android 版との違い：ほかのアプリから本のページを共有して追加する機能はありません。友達の `.orcard` は「ファイル」アプリや共有メニューから「よみごろ」で開くと取り込めます。
+
 ### ファイルの検証（任意）
 
 v2.13.0-ja.54 以降の APK と IPA には、GitHub Actions がこのリポジトリのどのコミットから作ったかの署名（attestation）が付きます。[GitHub CLI](https://cli.github.com/) で確かめられます。
@@ -118,8 +120,6 @@ gh attestation verify <ファイル> -R sora-grayscale/yomigoro
 ```
 
 GitHub Actions が使えず、手元の Mac で作って添付した IPA には付きません。
-
-Android 版との違い：ほかのアプリから本のページを共有して追加する機能はありません。友達の `.orcard` は「ファイル」アプリや共有メニューから「よみごろ」で開くと取り込めます。
 
 ### 機種変更に備える
 
