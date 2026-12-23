@@ -6,6 +6,7 @@ import 'package:openreads/logic/diary/diary_next.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
+import 'package:openreads/logic/diary/diary_year.dart';
 
 // the same cases as core/diary in Go
 final _cases = jsonDecode(File('core/testdata/diary.json').readAsStringSync())
@@ -30,6 +31,7 @@ void main() {
       'kinds',
       'fresh',
       'months',
+      'years',
       'wanted',
       'share',
       'same_shared',
@@ -247,6 +249,22 @@ void main() {
       test(c['name'], () {
         expect(
             diaryWanted(_rows(c['works']), _rows(c['entries'])), c['expect']);
+      });
+    }
+  });
+
+  group('DiaryYear', () {
+    for (final c in _cases['years'] as List) {
+      test(c['name'], () {
+        final entries = _rows(c['entries']);
+        expect(diaryYears(entries), c['years']);
+        for (final seen in (c['seen'] as Map).entries) {
+          expect(
+              DiaryYear.of(_rows(c['works']), entries, seen.key as String)
+                  .toJSON(),
+              seen.value,
+              reason: '${seen.key}');
+        }
       });
     }
   });

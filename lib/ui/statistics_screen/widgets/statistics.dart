@@ -6,12 +6,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
 import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
+import 'package:openreads/ui/statistics_screen/widgets/seen_year.dart';
+import 'package:openreads/ui/statistics_screen/widgets/year_tabs.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/logic/bloc/stats_bloc/stats_bloc.dart';
+import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/diary/diary_year.dart';
 import 'package:openreads/main.dart';
 
 import 'package:openreads/model/book_read_stat.dart';
@@ -24,7 +30,8 @@ import 'package:openreads/ui/statistics_screen/widgets/widgets.dart';
 import 'package:openreads/ui/year_summary_screen/year_summary_screen.dart';
 
 class Statistics extends StatelessWidget {
-  final StatsLoaded state;
+  /// Of the books, null when none was finished
+  final StatsLoaded? state;
 
   /// The books of the shelf, for the calendar
   final List<Book> books;
@@ -56,7 +63,7 @@ class Statistics extends StatelessWidget {
     return challenges;
   }
 
-  void _openYearSummary(BuildContext context, int year) {
+  void _openYearSummary(BuildContext context, StatsLoaded state, int year) {
     YearlyChallenge? challenge;
     final challengeState = context.read<ChallengeBloc>().state;
     if (challengeState is SetChallengeState &&
@@ -96,84 +103,86 @@ class Statistics extends StatelessWidget {
     );
   }
 
+  /// Whether what was seen is shown, not the books, where there are both
+  static final seen = ValueNotifier(false);
+
   @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      // a year come or gone moves the others: not another year's page under
-      // the tab
-      key: ValueKey(state.years.join(',')),
-      length: state.years.length + 1,
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: TabBar(
-                  tabAlignment: TabAlignment.start,
-                  isScrollable: true,
-                  tabs: _buildYearsTabBars(context, state.years),
-                ),
-              ),
-            ],
-          ),
-          Expanded(
-            child: TabBarView(
-              children: _buildYearsTabBarViews(context, state),
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) => ValueListenableBuilder<DiaryFile>(
+        valueListenable: Diary.current,
+        builder: (context, diary, _) =>
+            WhenShown(builder: (context) => _build(context, diary)),
+      );
+
+  Widget _build(BuildContext context, DiaryFile diary) {
+    final seenYears = diaryYears(diary.entries).map(int.parse).toSet();
+    final years = {...?state?.years, ...seenYears}.toList()
+      ..sort((a, b) => b.compareTo(a));
+    return YearTabs(
+      years: years,
+      pageOf: (year) => _buildYear(
+        context,
+        diary,
+        year,
+        seen: year == null
+            ? diary.entries.any((e) => e['type'] == diaryViewing)
+            : seenYears.contains(year),
       ),
     );
   }
 
-  List<Widget> _buildYearsTabBars(BuildContext context, List<int> years) {
-    final tabs = List<Widget>.empty(growable: true);
-
-    tabs.add(Tab(
-      child: Text(
-        LocaleKeys.all_years.tr(),
-      ),
-    ));
-
-    for (var year in years) {
-      tabs.add(Tab(
-        child: Text(
-          '$year',
-        ),
-      ));
-    }
-
-    return tabs;
-  }
-
-  List<Widget> _buildYearsTabBarViews(
-    BuildContext context,
-    StatsLoaded state,
-  ) {
-    final tabs = List<Widget>.empty(growable: true);
-
-    for (final year in [null, ...state.years]) {
-      tabs.add(SingleChildScrollView(
-        // the last clear of the button to add
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-        child: Column(
+  Widget _buildYear(BuildContext context, DiaryFile diary, int? year,
+      {required bool seen}) {
+    final state = this.state;
+    final read = state != null && (year == null || state.years.contains(year));
+    return SingleChildScrollView(
+      // the last clear of the button to add
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+      child: ValueListenableBuilder<bool>(
+        valueListenable: Statistics.seen,
+        builder: (context, chosen, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // the one place to see all that was read and seen
             CoversCalendar(books: books, year: year),
-            _buildFigures(state, year),
-            _buildReadingGoal(context, state, year),
-            _buildRecords(state, year),
-            _buildFinishedBooksByMonth(context, state, year),
-            _buildFinishedPagesByMonth(context, state, year),
-            if (year == null) ..._buildShelf(context),
-            ..._buildTopCounts(context, state, year),
+            if (read && seen)
+              Padding(
+                padding: const EdgeInsets.only(top: 28),
+                child: SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      label: Text(LocaleKeys.friend_books.tr()),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      label: Text(LocaleKeys.diary.tr()),
+                    ),
+                  ],
+                  selected: {chosen},
+                  onSelectionChanged: (selected) =>
+                      Statistics.seen.value = selected.first,
+                ),
+              ),
+            if (seen && (chosen || !read))
+              SeenYear(diary: diary, year: year)
+            else if (read) ...[
+              _buildFigures(state, year),
+              _buildReadingGoal(context, state, year),
+              _buildRecords(state, year),
+              _buildFinishedBooksByMonth(context, state, year),
+              _buildFinishedPagesByMonth(context, state, year),
+              if (year == null) ..._buildShelf(context, state),
+              ..._buildTopCounts(context, state, year),
+            ] else ...[
+              const SizedBox(height: 28),
+              Text(LocaleKeys.add_books_and_come_back.tr(),
+                  style: DiaryText(context).meta),
+            ],
           ],
         ),
-      ));
-    }
-
-    return tabs;
+      ),
+    );
   }
 
   void _openMonth(BuildContext context, int? year, int month) {
@@ -278,7 +287,7 @@ class Statistics extends StatelessWidget {
     }
 
     final onSharePressed = state.years.contains(goalYear)
-        ? () => _openYearSummary(context, goalYear)
+        ? () => _openYearSummary(context, state, goalYear)
         : null;
 
     return BlocBuilder<ChallengeBloc, ChallengeState>(
@@ -345,7 +354,7 @@ class Statistics extends StatelessWidget {
 
   // the books by what is done with them, and those to read and read as
   // piles
-  List<Widget> _buildShelf(BuildContext context) {
+  List<Widget> _buildShelf(BuildContext context, StatsLoaded state) {
     // wanted books aren't owned yet
     final toRead =
         state.forLaterBooks.where((e) => !hasTag(e, wantTag)).toList();

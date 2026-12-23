@@ -49,7 +49,10 @@ class MonthChart extends StatelessWidget {
   /// With the month, 1 to 12
   final ValueChanged<int>? onMonthTap;
 
-  static const _plot = 132.0;
+  /// No values, for what has no formats
+  static const none = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+  static const _leastPlot = 132.0;
 
   /// One hue in steps, far enough apart for any colour of the theme and
   /// any eyes (the legend has the numbers too)
@@ -103,6 +106,8 @@ class MonthChart extends StatelessWidget {
         .reduce((a, b) => a.width > b.width ? a : b);
     // room over the highest line for the number of the highest month
     final head = sizeOf(numbers.format(most), valueStyle).height + 4;
+    // the numbers of the lines aren't over one another
+    final plot = max(_leastPlot, lines * (axis.height + 4));
     final highest = totals.indexOf(most);
 
     return Column(
@@ -122,7 +127,7 @@ class MonthChart extends StatelessWidget {
           final every = [1, 2, 3, 6]
               .firstWhere((e) => slot * e >= widest, orElse: () => 12);
           final foot = axis.height + 6;
-          double heightOf(int value) => _plot * value / top;
+          double heightOf(int value) => plot * value / top;
 
           Widget month(int i) {
             final parts = [
@@ -161,7 +166,7 @@ class MonthChart extends StatelessWidget {
           }
 
           return SizedBox(
-            height: head + _plot + foot,
+            height: head + plot + foot,
             child: Stack(
               clipBehavior: Clip.none,
               children: [
@@ -169,7 +174,7 @@ class MonthChart extends StatelessWidget {
                   Positioned(
                     left: 0,
                     width: width,
-                    bottom: foot + _plot * i / lines,
+                    bottom: foot + plot * i / lines,
                     child: Container(
                       height: 1,
                       color: style.colors.outlineVariant
@@ -178,7 +183,7 @@ class MonthChart extends StatelessWidget {
                   ),
                   Positioned(
                     right: 0,
-                    bottom: foot + _plot * i / lines - axis.height / 2,
+                    bottom: foot + plot * i / lines - axis.height / 2,
                     child: ExcludeSemantics(
                       child: Text(numbers.format(i * step), style: labelStyle),
                     ),

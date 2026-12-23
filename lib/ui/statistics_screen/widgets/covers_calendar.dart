@@ -104,11 +104,13 @@ class _CoversCalendarState extends State<CoversCalendar>
 
   bool _in(String month) => int.parse(month.substring(0, 4)) == widget.year;
 
+  static String _digits(int year) => '$year'.padLeft(4, '0');
+
   /// This month in this year, else the last with something in it
   String _lastOfYear(int year) {
     if (_in(_now)) return _now;
     final months = _months();
-    return months.isEmpty ? '$year-12' : months.first;
+    return months.isEmpty ? '${_digits(year)}-12' : months.first;
   }
 
   void _show(String month) => setState(() {
@@ -188,9 +190,10 @@ class _CoversCalendarState extends State<CoversCalendar>
     final newest =
         months.isEmpty || months.first.compareTo(now) < 0 ? now : months.first;
     final year = widget.year;
-    final back = _month.compareTo(year == null ? '1900-01' : '$year-01') > 0;
+    final back =
+        _month.compareTo(year == null ? '1900-01' : '${_digits(year)}-01') > 0;
     final on = _month.compareTo(newest) < 0 &&
-        (year == null || _month.compareTo('$year-12') < 0);
+        (year == null || _month.compareTo('${_digits(year)}-12') < 0);
     final still = MediaQuery.disableAnimationsOf(context);
     final style = DiaryText(context);
     final numbers =

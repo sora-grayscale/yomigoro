@@ -1,20 +1,16 @@
 import 'dart:io';
 
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
-import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/logic/bloc/stats_bloc/stats_bloc.dart';
 import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 
-import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
-import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
 import 'package:openreads/ui/statistics_screen/widgets/statistics.dart';
 
 class StatisticsScreen extends StatefulWidget {
@@ -82,30 +78,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                             focusNode: _focusNode,
                             child: BlocBuilder<StatsBloc, StatsState>(
                               builder: (context, state) {
-                                if (state is StatsLoaded) {
+                                if (state is! StatsLoading) {
                                   return Statistics(
-                                    state: state,
+                                    state: state is StatsLoaded ? state : null,
                                     books: snapshot.data!,
                                     setChallenge: _setChallenge,
-                                  );
-                                } else if (state is StatsError) {
-                                  // no book finished, but others read or
-                                  // works seen
-                                  return SingleChildScrollView(
-                                    padding: const EdgeInsets.fromLTRB(
-                                        16, 0, 16, 100),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        CoversCalendar(books: snapshot.data!),
-                                        const SizedBox(height: 28),
-                                        Text(
-                                            LocaleKeys.add_books_and_come_back
-                                                .tr(),
-                                            style: DiaryText(context).meta),
-                                      ],
-                                    ),
                                   );
                                 } else {
                                   return Center(
