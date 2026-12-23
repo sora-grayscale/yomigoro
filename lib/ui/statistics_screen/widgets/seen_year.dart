@@ -25,8 +25,8 @@ class SeenYear extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final seen =
-        DiaryYear.of(diary.works, diary.entries, year?.toString() ?? '');
+    final seen = DiaryYear.of(
+        diary.works, diary.entries, year?.toString().padLeft(4, '0') ?? '');
     final numbers = NumberFormat.decimalPattern(dateFormat.locale);
     final works = {for (final work in diary.works) work['id']: work};
     final liked =

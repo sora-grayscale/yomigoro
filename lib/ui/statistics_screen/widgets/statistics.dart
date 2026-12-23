@@ -9,6 +9,7 @@ import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
 import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
 import 'package:openreads/ui/statistics_screen/widgets/seen_year.dart';
+import 'package:openreads/ui/statistics_screen/widgets/year_tabs.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
@@ -116,64 +117,17 @@ class Statistics extends StatelessWidget {
     final seenYears = diaryYears(diary.entries).map(int.parse).toSet();
     final years = {...?state?.years, ...seenYears}.toList()
       ..sort((a, b) => b.compareTo(a));
-    return DefaultTabController(
-      // a year come or gone moves the others: not another year's page under
-      // the tab
-      key: ValueKey(years.join(',')),
-      length: years.length + 1,
-      child: Column(
-        children: [
-          // all alone there is nothing to choose
-          if (years.isNotEmpty)
-            Row(
-              children: [
-                Expanded(
-                  child: TabBar(
-                    tabAlignment: TabAlignment.start,
-                    isScrollable: true,
-                    tabs: _buildYearsTabBars(context, years),
-                  ),
-                ),
-              ],
-            ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                for (final year in [null, ...years])
-                  _buildYear(
-                    context,
-                    diary,
-                    year,
-                    seen: year == null
-                        ? diary.entries.any((e) => e['type'] == diaryViewing)
-                        : seenYears.contains(year),
-                  ),
-              ],
-            ),
-          ),
-        ],
+    return YearTabs(
+      years: years,
+      pageOf: (year) => _buildYear(
+        context,
+        diary,
+        year,
+        seen: year == null
+            ? diary.entries.any((e) => e['type'] == diaryViewing)
+            : seenYears.contains(year),
       ),
     );
-  }
-
-  List<Widget> _buildYearsTabBars(BuildContext context, List<int> years) {
-    final tabs = List<Widget>.empty(growable: true);
-
-    tabs.add(Tab(
-      child: Text(
-        LocaleKeys.all_years.tr(),
-      ),
-    ));
-
-    for (var year in years) {
-      tabs.add(Tab(
-        child: Text(
-          '$year',
-        ),
-      ));
-    }
-
-    return tabs;
   }
 
   Widget _buildYear(BuildContext context, DiaryFile diary, int? year,

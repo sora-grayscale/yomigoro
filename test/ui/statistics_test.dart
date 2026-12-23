@@ -330,6 +330,32 @@ void main() {
       expect(find.byType(SeenYear), findsOneWidget);
     });
 
+    testWidgets('the year chosen stays when others come', (tester) async {
+      await pump(tester, null);
+      await open(tester, year - 2);
+      expect(find.text('葬送のフリーレン'), findsWidgets);
+      final diary = Diary.current.value;
+      Diary.current.value = DiaryFile(diary.works, [
+        ...diary.entries,
+        entry(1, '$year-06-01'),
+        entry(1, '${year - 1}-06-01'),
+        // before the tabs had four digits, and one of no date
+        entry(1, '0099'),
+        entry(1, ''),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.byType(Tab), findsNWidgets(5));
+      expect(tester.widget<SeenYear>(find.byType(SeenYear)).year, year - 2);
+      await open(tester, 99);
+      expect(tester.widget<SeenYear>(find.byType(SeenYear)).year, 99);
+      expect(find.text('ハウルの動く城'), findsNothing);
+      expect(tester.takeException(), isNull);
+      // the year is gone with its last viewing
+      Diary.current.value = diary;
+      await tester.pumpAndSettle();
+      expect(tester.widget<SeenYear>(find.byType(SeenYear)).year, isNull);
+    });
+
     testWidgets('nothing read or seen says what comes here', (tester) async {
       Diary.current.value = const DiaryFile([], []);
       await pump(tester, null);

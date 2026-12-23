@@ -78,6 +78,6 @@ class DiaryYear {
 /// The years with viewings, the newest first
 List<String> diaryYears(Iterable<DiaryRow> entries) => {
       for (final entry in diaryTimeline(entries))
-        if (entry['type'] == diaryViewing && entry['date'] is String)
+        if (entry['type'] == diaryViewing && !diaryBlank(entry['date']))
           (entry['date'] as String).substring(0, 4),
     }.toList();
