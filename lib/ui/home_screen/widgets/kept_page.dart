@@ -30,6 +30,28 @@ class _Shown extends InheritedWidget {
   bool updateShouldNotify(_Shown old) => shown != old.shown;
 }
 
+/// Built only while its page is the one shown: hidden, it stays as it was
+/// last, and what changed meanwhile is there when it's shown again.
+class WhenShown extends StatefulWidget {
+  const WhenShown({super.key, required this.builder});
+
+  final WidgetBuilder builder;
+
+  @override
+  State<WhenShown> createState() => _WhenShownState();
+}
+
+class _WhenShownState extends State<WhenShown> {
+  Widget? _last;
+
+  @override
+  Widget build(BuildContext context) {
+    final last = _last;
+    if (last != null && !KeptPages.shownOf(context)) return last;
+    return _last = widget.builder(context);
+  }
+}
+
 class _KeptPagesState extends State<KeptPages> {
   // what the hidden lists are attached to instead of the page's
   final _hidden = ScrollController();

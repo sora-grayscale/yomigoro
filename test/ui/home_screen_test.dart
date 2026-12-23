@@ -39,11 +39,15 @@ Book _book(int id, String title, BookStatus status) => Book(
     dateModified: DateTime(2026));
 
 class _Shelf extends Fake implements BookCubit {
+  _Shelf([List<Book>? books])
+      : allBooksNow = books ??
+            [
+              _book(1, '読了の本', BookStatus.read),
+              _book(4, '途中でやめた本', BookStatus.unfinished),
+            ];
+
   @override
-  final List<Book> allBooksNow = [
-    _book(1, '読了の本', BookStatus.read),
-    _book(4, '途中でやめた本', BookStatus.unfinished),
-  ];
+  final List<Book> allBooksNow;
 
   Stream<List<Book>> _of(BookStatus? status) =>
       Stream.multi((stream) => stream.add(allBooksNow
@@ -226,6 +230,98 @@ void main() {
     expect(place(), left);
     await go('鑑賞');
     expect(place(), 0);
+  });
+
+  testWidgets('a tab of the shelf pressed again leaves the others',
+      (tester) async {
+    bookCubit = _Shelf([
+      for (var i = 0; i < 40; i++)
+        // no numbers, which would make a series of them
+        _book(i, String.fromCharCode(0x4e00 + i),
+            i.isEven ? BookStatus.read : BookStatus.forLater),
+    ]);
+    await pumpAt(tester, home(), width: 360, scale: 1);
+    double place() =>
+        PrimaryScrollController.of(tester.element(find.byType(NavigationBar)))
+            .positions
+            .map((e) => e.pixels)
+            .reduce((a, b) => a + b);
+    Future<void> down() async {
+      await tester.dragFrom(const Offset(180, 500), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      // the bars are back
+      await tester.dragFrom(const Offset(180, 300), const Offset(0, 60));
+      await tester.pumpAndSettle();
+    }
+
+    await down();
+    final first = place();
+    expect(first, greaterThan(100));
+    await tester.tap(find.widgetWithText(Tab, '積読'));
+    await tester.pumpAndSettle();
+    await down();
+    expect(place(), greaterThan(first + 100));
+    await tester.tap(find.widgetWithText(NavigationDestination, '本棚'));
+    await tester.pumpAndSettle();
+    expect(place(), first);
+  });
+
+  testWidgets('friends come back to with news are at their top',
+      (tester) async {
+    await pumpAt(tester, home(), width: 360, scale: 1);
+    final friends =
+        BlocProvider.of<FriendsCubit>(tester.element(find.byType(HomeScreen)));
+    friends.see(const []);
+    final now = DateTime.now();
+    void card(int books) => friends.emit(friends.state.copyWith(friends: [
+          Friend(
+              friendId: 'f',
+              cardId: 'c',
+              name: 'さくら',
+              updatedAt: now,
+              bookCount: books),
+        ], cards: {
+          'f':
+              ReadingCard(fromId: 'c', fromName: 'さくら', updatedAt: now, books: [
+            for (var i = 0; i < books; i++)
+              CardBook(
+                  title: '友達の本 $i',
+                  author: '著者',
+                  status: BookStatus.read,
+                  finishDate: DateTime(now.year, now.month, now.day)),
+          ]),
+        }));
+    Future<void> go(String page) async {
+      await tester.tap(find.widgetWithText(NavigationDestination, page));
+      await tester.pumpAndSettle();
+    }
+
+    double place() =>
+        PrimaryScrollController.of(tester.element(find.byType(NavigationBar)))
+            .positions
+            .single
+            .pixels;
+
+    card(20);
+    await go('友達');
+    await tester.dragFrom(const Offset(180, 500), const Offset(0, -250));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(180, 300), const Offset(0, 60));
+    await tester.pumpAndSettle();
+    final left = place();
+    expect(left, greaterThan(100));
+
+    await go('鑑賞');
+    await go('友達');
+    expect(place(), left);
+
+    await go('鑑賞');
+    card(21);
+    await tester.pumpAndSettle();
+    expect(friends.state.seen, hasLength(20));
+    await go('友達');
+    expect(place(), 0);
+    expect(friends.state.seen, hasLength(21));
   });
 
   forEachSize('where a book goes is seen and chosen',

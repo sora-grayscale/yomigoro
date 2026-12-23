@@ -97,4 +97,36 @@ void main() {
       other,
     );
   });
+
+  testWidgets('what changes while hidden is built once it is shown',
+      (tester) async {
+    final number = ValueNotifier(0);
+    addTearDown(number.dispose);
+    var built = 0;
+    Widget page(int index) => MaterialApp(
+          home: KeptPages(index: index, pages: [
+            ValueListenableBuilder<int>(
+              valueListenable: number,
+              builder: (_, value, __) => WhenShown(builder: (_) {
+                built++;
+                return Text('number $value');
+              }),
+            ),
+            const Text('other'),
+          ]),
+        );
+    await tester.pumpWidget(page(0));
+    number.value = 1;
+    await tester.pump();
+    expect(find.text('number 1'), findsOneWidget);
+    await tester.pumpWidget(page(1));
+    final before = built;
+    number.value = 2;
+    await tester.pump();
+    number.value = 3;
+    await tester.pump();
+    expect(built, before);
+    await tester.pumpWidget(page(0));
+    expect(find.text('number 3'), findsOneWidget);
+  });
 }

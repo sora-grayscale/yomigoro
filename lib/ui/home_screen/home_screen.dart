@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show KeepAliveParentDataMixin;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 import 'package:openreads/core/themes/app_motion.dart';
@@ -496,11 +497,25 @@ class _HomeScreenState extends State<HomeScreen> {
     final scroll = PrimaryScrollController.maybeOf(context);
     if (scroll == null || !scroll.hasClients) return;
     for (final position in scroll.positions) {
+      if (_keptAside(position)) continue;
       context.reduceMotion
           ? position.jumpTo(0)
           : position.animateTo(0,
               duration: AppMotion.medium, curve: AppMotion.enter);
     }
+  }
+
+  /// Whether the list is of a tab of the shelf kept beside the one shown,
+  /// which stays where it was
+  static bool _keptAside(ScrollPosition position) {
+    RenderObject? render =
+        position.context.notificationContext?.findRenderObject();
+    while (render != null) {
+      final data = render.parentData;
+      if (data is KeepAliveParentDataMixin && data.keptAlive) return true;
+      render = render.parent;
+    }
+    return false;
   }
 
   AppBar _buildMultiSelectAppBar(

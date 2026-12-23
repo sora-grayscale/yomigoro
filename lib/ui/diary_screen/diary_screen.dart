@@ -94,8 +94,6 @@ class _DiaryScreenState extends State<DiaryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // built again when shown again, as the day may be another
-    KeptPages.shownOf(context);
     // the button to record is the home screen's, so the snack bars there
     // don't cover it
     return Scaffold(
@@ -103,8 +101,11 @@ class _DiaryScreenState extends State<DiaryScreen> {
       body: SafeArea(
         child: ValueListenableBuilder<DiaryFile>(
           valueListenable: Diary.current,
-          builder: (context, diary, _) => LayoutBuilder(
-            builder: (context, box) => _build(diary, box.maxHeight),
+          // built again when shown again, as the day may be another
+          builder: (context, diary, _) => WhenShown(
+            builder: (context) => LayoutBuilder(
+              builder: (context, box) => _build(diary, box.maxHeight),
+            ),
           ),
         ),
       ),

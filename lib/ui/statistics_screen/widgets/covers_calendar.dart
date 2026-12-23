@@ -17,6 +17,7 @@ import 'package:openreads/ui/diary_screen/diary_items.dart';
 import 'package:openreads/ui/diary_screen/diary_motion.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
+import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
 import 'package:openreads/ui/statistics_screen/widgets/book_records.dart';
 
 /// A month of all that was read and seen: the covers of the works seen and
@@ -170,7 +171,7 @@ class _CoversCalendarState extends State<CoversCalendar>
     return SelectionContainer.disabled(
       child: ListenableBuilder(
         listenable: Listenable.merge([Diary.current, ReadingLog.entries]),
-        builder: (context, _) => _build(context),
+        builder: (context, _) => WhenShown(builder: _build),
       ),
     );
   }
