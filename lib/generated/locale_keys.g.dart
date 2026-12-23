@@ -439,6 +439,11 @@ abstract class LocaleKeys {
   static const friend_books_count = 'friend_books_count';
   static const send_card_first = 'send_card_first';
   static const send_card_nudge = 'send_card_nudge';
+  static const friends_news = 'friends_news';
+  static const friend_event_new = 'friend_event_new';
+  static const friends_activity_all = 'friends_activity_all';
+  static const show_as_list = 'show_as_list';
+  static const show_as_covers = 'show_as_covers';
   static const friends_activity = 'friends_activity';
   static const friend_finished = 'friend_finished';
   static const friend_started = 'friend_started';

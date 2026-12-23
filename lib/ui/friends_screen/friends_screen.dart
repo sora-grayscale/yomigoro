@@ -21,8 +21,25 @@ import 'package:openreads/ui/friends_screen/friend_works.dart';
 import 'package:openreads/ui/friends_screen/friends_view.dart';
 
 /// Friends' reading: what they read lately and the books they liked (#32)
-class FriendsScreen extends StatelessWidget {
+class FriendsScreen extends StatefulWidget {
   const FriendsScreen({super.key});
+
+  @override
+  State<FriendsScreen> createState() => _FriendsScreenState();
+}
+
+class _FriendsScreenState extends State<FriendsScreen> {
+  // marked until the page is left, though they're seen now
+  final _news = <String>{};
+
+  void _see(FriendsState state, List<FriendEvent> events) {
+    final news = state.news(events);
+    if (news.isEmpty) return;
+    _news.addAll(news);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<FriendsCubit>().see(events);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,11 +78,14 @@ class FriendsScreen extends StatelessWidget {
       CardSyncState sync, List<Book> books, DiaryFile diary) {
     final friends = state.friendCards;
     final mine = MyWorks(diary);
+    final events = friendEvents(friends, DateTime.now());
+    _see(state, events);
 
     return FriendsView(
       friends: state.friends,
       cards: state.cards,
-      events: friendEvents(friends, DateTime.now()),
+      events: events,
+      news: _news,
       recommendations: recommendationsFor(friends, books, hidden: state.hidden),
       together: wantedTogether(diary, friends),
       mine: mine.like,

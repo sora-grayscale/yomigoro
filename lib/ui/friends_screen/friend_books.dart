@@ -47,10 +47,14 @@ class FriendBooks extends StatefulWidget {
     required this.onAdd,
     required this.onHide,
     required this.onOpenMine,
+    this.list = false,
   });
 
   final String name;
   final List<CardBook> books;
+
+  /// Rows with all that is known, instead of a wall of covers
+  final bool list;
   final List<Recommendation> recommendations;
 
   /// My books
@@ -165,8 +169,7 @@ class _FriendBooksState extends State<FriendBooks> {
               delegate: SliverChildListDelegate([
                 for (final book
                     in _allReading ? reading : reading.take(_reading))
-                  _ReadingRow(
-                      book: book, covers: covers, onTap: () => open(book)),
+                  _BookRow(book: book, covers: covers, onTap: () => open(book)),
                 if (!_allReading && reading.length > _reading)
                   Align(
                     alignment: Alignment.centerLeft,
@@ -209,7 +212,9 @@ class _FriendBooksState extends State<FriendBooks> {
               ),
             ),
             if (alone || (_open[section.id] ?? section.open))
-              _wall(section.books, covers, keys, box.maxWidth, open),
+              widget.list
+                  ? _rows(section.books, covers, keys, open)
+                  : _wall(section.books, covers, keys, box.maxWidth, open),
           ],
           if (widget.books.isEmpty)
             SliverToBoxAdapter(
@@ -227,6 +232,20 @@ class _FriendBooksState extends State<FriendBooks> {
       ),
     );
   }
+
+  Widget _rows(List<CardBook> books, LibraryCovers covers, Set<String> keys,
+          ValueChanged<CardBook> open) =>
+      SliverList(
+        delegate: SliverChildBuilderDelegate(
+          childCount: books.length,
+          (context, index) => _BookRow(
+            book: books[index],
+            covers: covers,
+            mine: matchKeys(books[index].book).any(keys.contains),
+            onTap: () => open(books[index]),
+          ),
+        ),
+      );
 
   Widget _wall(List<CardBook> books, LibraryCovers covers, Set<String> keys,
       double width, ValueChanged<CardBook> open) {
@@ -341,18 +360,35 @@ class _SectionHeading extends StatelessWidget {
   }
 }
 
-/// A book being read: how far they are by a line, when it's known
-class _ReadingRow extends StatelessWidget {
-  const _ReadingRow(
-      {required this.book, required this.covers, required this.onTap});
+/// A book and all that is known of it: of one being read how far they are,
+/// of the others what they thought and when
+class _BookRow extends StatelessWidget {
+  const _BookRow(
+      {required this.book,
+      required this.covers,
+      required this.onTap,
+      this.mine = false});
 
   final CardBook book;
   final LibraryCovers covers;
   final VoidCallback onTap;
 
+  /// On my shelf too
+  final bool mine;
+
   @override
   Widget build(BuildContext context) {
     final style = DiaryText(context);
+    final date = book.finishDate;
+    final said = [
+      if ((book.rating ?? 0) > 0) ratingText(book.rating!),
+      if (book.favourite) '♥',
+    ].join(' ');
+    final rest = [
+      if (date != null)
+        diaryDateText(context, date.toIso8601String().substring(0, 10)),
+      if (mine) LocaleKeys.friend_shelf_owned.tr(),
+    ].join(' · ');
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -378,7 +414,18 @@ class _ReadingRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: style.meta,
                     ),
-                  if (_hasProgress(book)) ...[
+                  if (said.isNotEmpty || rest.isNotEmpty)
+                    Text.rich(
+                      TextSpan(children: [
+                        TextSpan(text: said, style: style.accent),
+                        if (said.isNotEmpty && rest.isNotEmpty)
+                          const TextSpan(text: ' · '),
+                        TextSpan(text: rest),
+                      ]),
+                      style: style.meta,
+                    ),
+                  if (book.status == BookStatus.inProgress &&
+                      _hasProgress(book)) ...[
                     const SizedBox(height: 8),
                     ExcludeSemantics(
                       child: LinearProgressIndicator(

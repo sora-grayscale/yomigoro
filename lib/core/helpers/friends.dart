@@ -319,6 +319,15 @@ class FriendEvent {
   final DateTime date;
 
   String get title => book?.title ?? work!.title;
+
+  /// Tells it from the others, to know which ones were seen
+  String get key => [
+        friendId,
+        kind.name,
+        title,
+        book?.subtitle ?? '',
+        '${date.year}-${date.month}-${date.day}',
+      ].join('|');
 }
 
 /// What friends started, finished or watched in the last [days] days, the latest

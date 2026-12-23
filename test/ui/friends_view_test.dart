@@ -9,6 +9,7 @@ import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/model/reading_card.dart';
 import 'package:openreads/ui/friends_screen/friend_book_jacket.dart';
 import 'package:openreads/ui/friends_screen/friend_books.dart';
+import 'package:openreads/ui/friends_screen/friend_works.dart';
 import 'package:openreads/ui/friends_screen/friends_view.dart';
 
 import 'harness.dart';
@@ -50,11 +51,13 @@ Widget _view({
   int recommendations = 5,
   int together = 0,
   int works = 0,
+  Set<String> news = const {},
   bool cards = true,
   String? nudge = '前回カードを送ってから3冊読み終えました',
 }) {
   final list = [for (var i = 0; i < friends; i++) _friend(i, pubkey: 'k$i')];
   return FriendsView(
+    news: news,
     friends: list,
     cards: {
       if (cards)
@@ -132,6 +135,60 @@ void main() {
   forEachSize('12 friends with long names, 30 events and picks',
       (tester, width, scale) async {
     await pumpAt(tester, _view(friends: 12), width: width, scale: scale);
+  });
+
+  forEachSize('something new is marked and there without 「もっと見る」',
+      (tester, width, scale) async {
+    final event = FriendEvent(
+        friendId: 'f0',
+        name: _longName,
+        book: _book(11),
+        kind: FriendEventKind.started,
+        date: _now);
+    await pumpAt(tester, _view(news: {event.key}),
+        width: width, scale: scale, height: 6000);
+    expect(find.textContaining('新着', findRichText: true), findsOneWidget);
+    expect(find.textContaining('$_longTitle 11'), findsWidgets);
+  });
+
+  forEachSize('books and works can be seen apart',
+      (tester, width, scale) async {
+    await pumpAt(tester, _view(works: 2, events: 2, recommendations: 0),
+        width: width, scale: scale, height: 2400);
+    expect(find.byType(FriendPoster), findsNWidgets(2));
+    expect(find.byType(FriendBookJacket), findsNWidgets(2));
+    await tester.tap(find.widgetWithText(ChoiceChip, '本'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FriendPoster), findsNothing);
+    expect(find.byType(FriendBookJacket), findsNWidgets(2));
+    await tester.tap(find.widgetWithText(ChoiceChip, '映画・ドラマ・アニメ'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FriendPoster), findsNWidgets(2));
+    expect(find.byType(FriendBookJacket), findsNothing);
+  });
+
+  testWidgets('news of the kind not looked at are shown as they come',
+      (tester) async {
+    await pumpAt(tester, _view(works: 1, events: 2, recommendations: 0),
+        width: 360, scale: 1, height: 2400);
+    await tester.tap(find.widgetWithText(ChoiceChip, '本'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FriendPoster), findsNothing);
+    final event = FriendEvent(
+        friendId: 'f0',
+        name: _longName,
+        work: SharedWork(title: '$_longTitle 1', kind: 'movie', viewed: true),
+        kind: FriendEventKind.watched,
+        date: _now);
+    await pumpAt(tester,
+        _view(works: 2, events: 2, recommendations: 0, news: {event.key}),
+        width: 360, scale: 1, height: 2400);
+    expect(find.byType(FriendPoster), findsNWidgets(2));
+  });
+
+  testWidgets('with books alone there is nothing to choose', (tester) async {
+    await pumpAt(tester, _view(events: 2), width: 360, scale: 1);
+    expect(find.byType(ChoiceChip), findsNothing);
   });
 
   forEachSize('works watched and wanted together',

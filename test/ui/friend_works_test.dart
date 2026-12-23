@@ -68,6 +68,18 @@ void main() {
     DiaryCovers.enabled.value = false;
   });
 
+  forEachSize('the works as a list tell their kinds too',
+      (tester, width, scale) async {
+    await pumpAt(
+        tester, const FriendWorks(name: _name, works: _works, list: true),
+        width: width, scale: scale, height: 6000);
+    expect(find.byType(FriendWorkTile), findsNothing);
+    expect(find.textContaining('映画'), findsWidgets);
+    for (final work in _works) {
+      expect(find.text(work.title), findsWidgets);
+    }
+  });
+
   forEachSize('the works of a friend fit', (tester, width, scale) async {
     await pumpAt(tester, const FriendWorks(name: _name, works: _works),
         width: width, scale: scale, height: 2400);

@@ -129,10 +129,18 @@ class FriendPosterQuestion extends StatelessWidget {
 /// The works on a friend's card: those we both want to see, those they
 /// want to, and those they watched
 class FriendWorks extends StatelessWidget {
-  const FriendWorks({super.key, required this.name, required this.works});
+  const FriendWorks({
+    super.key,
+    required this.name,
+    required this.works,
+    this.list = false,
+  });
 
   final String name;
   final List<SharedWork> works;
+
+  /// Rows with all that is known, instead of a wall of posters
+  final bool list;
 
   @override
   Widget build(BuildContext context) {
@@ -160,26 +168,106 @@ class FriendWorks extends StatelessWidget {
               ])
                 if (part.value.isNotEmpty) ...[
                   SliverToBoxAdapter(child: DiaryHeading(part.key, indent: 16)),
-                  diaryWorksSliver(
-                    context,
-                    [
-                      for (final work in part.value)
-                        FriendWorkTile(
-                          work: work,
-                          mine: mine.like(work),
-                          // of one seen and wanted again, told where it is
+                  if (list)
+                    SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        childCount: part.value.length,
+                        (context, index) => _WorkRow(
+                          work: part.value[index],
+                          mine: mine.like(part.value[index]),
                           seen: identical(part.value, seen),
-                          onTap: () => showFriendWork(context, name, work),
+                          onTap: () =>
+                              showFriendWork(context, name, part.value[index]),
                         ),
-                    ],
-                    box.maxWidth,
-                  ),
+                      ),
+                    )
+                  else
+                    diaryWorksSliver(
+                      context,
+                      [
+                        for (final work in part.value)
+                          FriendWorkTile(
+                            work: work,
+                            mine: mine.like(work),
+                            // of one seen and wanted again, told where it is
+                            seen: identical(part.value, seen),
+                            onTap: () => showFriendWork(context, name, work),
+                          ),
+                      ],
+                      box.maxWidth,
+                    ),
                 ],
               const SliverToBoxAdapter(child: SizedBox(height: 32)),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+/// A friend's work in a list: its kind and year too, and when they saw it
+class _WorkRow extends StatelessWidget {
+  const _WorkRow({
+    required this.work,
+    required this.mine,
+    required this.seen,
+    required this.onTap,
+  });
+
+  final SharedWork work;
+  final DiaryRow? mine;
+  final bool seen;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DiaryText(context);
+    final rating = seen ? work.rating : null;
+    final date = seen ? work.date : null;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            FriendPoster(work: work, width: 56, mine: mine),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(work.title,
+                      style: style.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis),
+                  Text(
+                    [
+                      diaryKindText(work.kind),
+                      if (work.year != null) '${work.year}',
+                    ].join(' · '),
+                    style: style.meta,
+                  ),
+                  if (rating != null || date != null)
+                    Text.rich(
+                      TextSpan(children: [
+                        if (rating != null)
+                          TextSpan(
+                              text: diaryRatingText(rating),
+                              style: style.accent),
+                        if (rating != null && date != null)
+                          const TextSpan(text: ' · '),
+                        if (date != null)
+                          TextSpan(text: diaryDateText(context, date)),
+                      ]),
+                      style: style.meta,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

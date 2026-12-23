@@ -68,6 +68,7 @@ class FriendsState {
     this.sharedFinishedCount = 0,
     this.friends = const [],
     this.hidden = const {},
+    this.seen,
     this.cards = const {},
   });
 
@@ -86,6 +87,15 @@ class FriendsState {
 
   /// Recommendations I'm not interested in
   final Set<String> hidden;
+
+  /// The keys of the events of friends that were on the screen, null until
+  /// they are kept
+  final Set<String>? seen;
+
+  /// The events not seen yet
+  Set<String> news(Iterable<FriendEvent> events) => seen == null
+      ? const {}
+      : {for (final event in events) event.key}.difference(seen!);
 
   /// The cards of the friends by the friend id, kept in files
   final Map<String, ReadingCard> cards;
@@ -134,6 +144,7 @@ class FriendsState {
     int? sharedFinishedCount,
     List<Friend>? friends,
     Set<String>? hidden,
+    Set<String>? seen,
     Map<String, ReadingCard>? cards,
   }) {
     return FriendsState(
@@ -145,6 +156,7 @@ class FriendsState {
       sharedFinishedCount: sharedFinishedCount ?? this.sharedFinishedCount,
       friends: friends ?? this.friends,
       hidden: hidden ?? this.hidden,
+      seen: seen ?? this.seen,
       cards: cards ?? this.cards,
     );
   }
@@ -242,7 +254,15 @@ class FriendsCubit extends HydratedCubit<FriendsState> {
     }
     if (isClosed) return;
     // a card imported meanwhile is newer
-    emit(state.copyWith(cards: {...cards, ...state.cards}));
+    emit(state.copyWith(
+      cards: {...cards, ...state.cards},
+      // nothing that was there before it was kept is news
+      seen: state.seen ??
+          _keys(friendEvents([
+            for (final e in cards.entries)
+              FriendCard(friendId: e.key, card: e.value)
+          ], DateTime.now())),
+    ));
   }
 
   void setMyName(String name) => emit(state.copyWith(myName: name.trim()));
@@ -344,6 +364,13 @@ class FriendsCubit extends HydratedCubit<FriendsState> {
     } catch (_) {}
   }
 
+  static Set<String> _keys(Iterable<FriendEvent> events) =>
+      {for (final event in events) event.key};
+
+  /// [events], all there are, are on the screen
+  void see(Iterable<FriendEvent> events) =>
+      emit(state.copyWith(seen: _keys(events)));
+
   void hide(Iterable<String> keys) =>
       emit(state.copyWith(hidden: {...state.hidden, ...keys}));
 
@@ -352,6 +379,7 @@ class FriendsCubit extends HydratedCubit<FriendsState> {
     final scope = json['scope'];
     final friends = json['friends'];
     final hidden = json['hidden'];
+    final seen = json['seen'];
     return FriendsState(
       myId: json['my_id'] is String ? json['my_id'] : '',
       myName: json['my_name'] is String ? json['my_name'] : '',
@@ -376,6 +404,7 @@ class FriendsCubit extends HydratedCubit<FriendsState> {
           ? friends.map(Friend.fromJson).whereType<Friend>().toList()
           : const [],
       hidden: hidden is List ? hidden.whereType<String>().toSet() : const {},
+      seen: seen is List ? seen.whereType<String>().toSet() : null,
     );
   }
 
@@ -396,5 +425,6 @@ class FriendsCubit extends HydratedCubit<FriendsState> {
         'shared_finished_count': state.sharedFinishedCount,
         'friends': [for (final friend in state.friends) friend.toJson()],
         'hidden': state.hidden.toList(),
+        if (state.seen != null) 'seen': state.seen!.toList(),
       };
 }

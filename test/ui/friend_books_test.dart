@@ -44,11 +44,12 @@ void main() {
   );
 
   List<Object> done = [];
-  Widget page(List<CardBook> books, {int picks = 4}) {
+  Widget page(List<CardBook> books, {int picks = 4, bool list = false}) {
     done = [];
     return FriendBooks(
       name: _name,
       books: books,
+      list: list,
       library: [mine],
       recommendations: [
         for (final book
@@ -82,6 +83,21 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(tester.takeException(), isNull);
+  });
+
+  forEachSize('as a list, all that is known is beside the covers',
+      (tester, width, scale) async {
+    await pumpAt(tester, page(books, picks: 0, list: true),
+        width: width, scale: scale, height: 6000);
+    expect(find.text(books[7].title), findsOneWidget);
+    // the year of the one I have
+    await tester.tap(find.text('読了 2024年'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('★4.5 · ', findRichText: true), findsWidgets);
+    expect(find.textContaining('持っている本', findRichText: true), findsOneWidget);
+    await tester.tap(find.text(books[7].title));
+    await tester.pumpAndSettle();
+    expect(find.text('ほしい本に追加'), findsOneWidget);
   });
 
   forEachSize('a book is wanted from what a press opens',
