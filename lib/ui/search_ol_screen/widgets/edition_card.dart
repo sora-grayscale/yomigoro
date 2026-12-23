@@ -1,7 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:openreads/core/constants/enums/book_status.dart';
+import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/model/ndl_search_result.dart';
 import 'package:openreads/ui/search_ol_screen/widgets/quick_add.dart';
@@ -13,46 +13,28 @@ class EditionCard extends StatelessWidget {
     required this.book,
     required this.source,
     required this.owned,
-    required this.wanted,
-    this.savingStatus,
+    this.saving = false,
     required this.onEdit,
     required this.onAdd,
-    this.status = BookStatus.forLater,
+    this.target = ShelfTab.forLater,
     this.cover,
   });
 
   final NDLSearchResult book;
   final String source;
   final bool owned;
-  final bool wanted;
-  final BookStatus? savingStatus;
+  final bool saving;
   final VoidCallback onEdit;
 
   /// Adds it at once, null when it can't be
-  final void Function(BookStatus status)? onAdd;
+  final ValueChanged<ShelfTab>? onAdd;
 
-  /// Where the book was chosen to go, the first of the buttons
-  final BookStatus status;
+  /// Where it goes unless another place is chosen
+  final ShelfTab target;
   final String? cover;
-
-  Widget _addButton(BookStatus target, {required bool first}) {
-    final onPressed = savingStatus != null ? null : () => onAdd!(target);
-    final icon = savingStatus == target
-        ? _spinner
-        : Icon(quickAddIcon(target, wanted: wanted), size: 19);
-    final label = Text(quickAddLabel(target, wanted: wanted));
-    return first
-        ? FilledButton.icon(onPressed: onPressed, icon: icon, label: label)
-        : FilledButton.tonalIcon(
-            onPressed: onPressed, icon: icon, label: label);
-  }
-
-  static const _spinner = SizedBox.square(
-      dimension: 18, child: CircularProgressIndicator(strokeWidth: 2));
 
   @override
   Widget build(BuildContext context) {
-    final saving = savingStatus != null;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final info = [
@@ -164,8 +146,7 @@ class EditionCard extends StatelessWidget {
                     label: Text(LocaleKeys.on_shelf.tr()),
                   )
                 else if (onAdd != null)
-                  for (final target in quickAddTargets(status, wanted: wanted))
-                    _addButton(target, first: wanted || target == status),
+                  QuickAddButton(target: target, onAdd: onAdd, saving: saving),
                 TextButton.icon(
                   onPressed: saving ? null : onEdit,
                   icon: const Icon(Icons.edit_outlined, size: 17),

@@ -1,6 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:openreads/core/constants/enums/book_status.dart';
+import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/core/helpers/search_selection.dart';
 import 'package:openreads/core/helpers/series_grouping.dart' show formatVolume;
@@ -14,17 +14,15 @@ class SearchBatchSheet extends StatefulWidget {
   const SearchBatchSheet({
     super.key,
     required this.books,
-    required this.wanted,
-    this.status = BookStatus.forLater,
+    this.target = ShelfTab.forLater,
     required this.save,
   });
 
   final List<NDLSearchResult> books;
-  final bool wanted;
 
-  /// Where the books were chosen to go, the first of the buttons
-  final BookStatus status;
-  final Future<List<Book>> Function(List<NDLSearchResult>, BookStatus) save;
+  /// Where they go unless another place is chosen
+  final ShelfTab target;
+  final Future<List<Book>> Function(List<NDLSearchResult>, ShelfTab) save;
 
   @override
   State<SearchBatchSheet> createState() => _SearchBatchSheetState();
@@ -69,7 +67,7 @@ class _SearchBatchSheetState extends State<SearchBatchSheet> {
   bool _saving = false;
   bool _failed = false;
 
-  Future<void> _save(BookStatus status) async {
+  Future<void> _save(ShelfTab target) async {
     if (_saving || _selected.isEmpty) return;
     setState(() {
       _saving = true;
@@ -80,7 +78,7 @@ class _SearchBatchSheetState extends State<SearchBatchSheet> {
         for (final i in _order)
           if (_selected.contains(i)) widget.books[i],
       ];
-      final saved = await widget.save(selected, status);
+      final saved = await widget.save(selected, target);
       if (mounted) Navigator.pop(context, saved);
     } catch (_) {
       if (mounted) {
@@ -90,15 +88,6 @@ class _SearchBatchSheetState extends State<SearchBatchSheet> {
         });
       }
     }
-  }
-
-  Widget _saveButton(BookStatus target, {required VoidCallback? onPressed}) {
-    final icon = Icon(quickAddIcon(target, wanted: widget.wanted));
-    final label = Text(quickAddLabel(target, wanted: widget.wanted));
-    return widget.wanted || target == widget.status
-        ? FilledButton.icon(onPressed: onPressed, icon: icon, label: label)
-        : FilledButton.tonalIcon(
-            onPressed: onPressed, icon: icon, label: label);
   }
 
   @override
@@ -220,24 +209,15 @@ class _SearchBatchSheetState extends State<SearchBatchSheet> {
                       if (_failed)
                         Text(LocaleKeys.quick_add_failed.tr(),
                             style: TextStyle(color: theme.colorScheme.error)),
-                      if (quickAddTargets(widget.status, wanted: widget.wanted)
-                          .contains(BookStatus.read))
+                      if (widget.target == ShelfTab.read)
                         Text(LocaleKeys.batch_read_note.tr(),
                             style: theme.textTheme.bodySmall),
                       if (_saving)
                         const LinearProgressIndicator()
                       else
-                        Wrap(
-                            spacing: 8,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              for (final target in quickAddTargets(
-                                  widget.status,
-                                  wanted: widget.wanted))
-                                _saveButton(target,
-                                    onPressed:
-                                        disabled ? null : () => _save(target)),
-                            ]),
+                        QuickAddButton(
+                            target: widget.target,
+                            onAdd: disabled ? null : _save),
                     ])),
               ]),
             )));
