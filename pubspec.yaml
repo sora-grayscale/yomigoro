@@ -82,12 +82,12 @@ hooks:
     sqlite3:
       source: system
 
-# The launcher icons are made by tool/make_icons.py (the foreground and
-# monochrome icons are vector drawables), not by flutter_launcher_icons.
+# The launcher icons are made by tool/make_icons.py from tool/icon.png, not
+# by flutter_launcher_icons.
 flutter_launcher_icons:
-  image_path: "./assets/icons/icon.png"
-  adaptive_icon_foreground: "./assets/icons/icon.png"
-  adaptive_icon_background: "#1F3A5F"
+  image_path: "./tool/icon.png"
+  adaptive_icon_foreground: "./tool/icon.png"
+  adaptive_icon_background: "#1E1B4B"
   min_sdk_android: 21
   android: "launcher_icon"
   ios: true
