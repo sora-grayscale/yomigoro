@@ -129,4 +129,35 @@ void main() {
     await tester.pumpWidget(page(0));
     expect(find.text('number 3'), findsOneWidget);
   });
+
+  testWidgets('a page is built again when come back to, not before',
+      (tester) async {
+    final there = ValueNotifier(false);
+    addTearDown(there.dispose);
+    var built = 0;
+    final pages = [
+      ValueListenableBuilder<bool>(
+        valueListenable: there,
+        builder: (_, value, __) => value
+            ? WhenShown(builder: (_) => Text('built ${++built}'))
+            : const SizedBox(),
+      ),
+      const Text('other'),
+    ];
+    Widget page(int index) =>
+        MaterialApp(home: KeptPages(index: index, pages: pages));
+    // left before there was anything to show
+    await tester.pumpWidget(page(0));
+    await tester.pumpWidget(page(1));
+    there.value = true;
+    await tester.pump();
+    expect(built, 0);
+    await tester.pumpWidget(page(0));
+    expect(find.text('built 1'), findsOneWidget);
+    // nothing changed but the day, maybe
+    await tester.pumpWidget(page(1));
+    expect(built, 1);
+    await tester.pumpWidget(page(0));
+    expect(find.text('built 2'), findsOneWidget);
+  });
 }

@@ -46,8 +46,7 @@ class _WhenShownState extends State<WhenShown> {
 
   @override
   Widget build(BuildContext context) {
-    final last = _last;
-    if (last != null && !KeptPages.shownOf(context)) return last;
+    if (!KeptPages.shownOf(context)) return _last ?? const SizedBox.shrink();
     return _last = widget.builder(context);
   }
 }
