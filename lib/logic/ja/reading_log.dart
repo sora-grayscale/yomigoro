@@ -96,7 +96,7 @@ class ReadingLog {
     final date = _today(day);
     await load();
     for (final entry in entries.value) {
-      if (entry.bookId == book.id && entry.day == date && entry.pages == 0) {
+      if (entry.bookId == book.id && entry.day == date && entry.isMark) {
         await _repo.restoreLogRow(entry.bookId, date, null);
       }
     }

@@ -497,22 +497,18 @@ class BookCubit extends Cubit {
   /// with null
   Future<List<Book>> setCategory(
       List<Book> books, BookCategory? category) async {
-    final now = DateTime.now();
-    final changed = [
-      for (final book in books)
-        withCategory(book, category)..dateModified = now,
-    ];
-    await repository.updateCategories(changed);
+    final changed = await repository.updateCategories(
+        [for (final book in books) book.id!], category, DateTime.now());
     await getAllBooksByStatus();
     await getAllBooks();
     return changed;
   }
 
-  /// The codes of libraries for books that have none, by their ids. The
-  /// shelf is shown again with them once [refresh]ed.
-  Future<void> setClassifications(Map<int, String> codes,
+  /// Keeps the codes of libraries [books] have now. The shelf is shown again
+  /// with them once [refresh]ed.
+  Future<void> setClassifications(List<Book> books,
       {required bool refresh}) async {
-    await repository.setClassifications(codes);
+    await repository.setClassifications(books);
     if (!refresh) return;
     await getAllBooksByStatus();
     await getAllBooks();

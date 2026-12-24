@@ -768,6 +768,26 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
                 ),
               if (date.compareTo(Diary.today()) <= 0 && read == null)
                 _ReadThisDay(books: books.values, day: DateTime.parse(date)),
+              // marked by hand, which can have been a mistake
+              for (final entry in ReadingLog.entries.value)
+                if (entry.isMark &&
+                    entry.day == DateTime.parse(date) &&
+                    !done.contains(entry.bookId) &&
+                    books[entry.bookId] != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: TextButton(
+                        onPressed: () {
+                          Navigator.pop(sheetContext);
+                          ReadingLog.unmarkDay(books[entry.bookId]!, entry.day);
+                        },
+                        child: Text(LocaleKeys.calendar_unmark
+                            .tr(args: [books[entry.bookId]!.title])),
+                      ),
+                    ),
+                  ),
               if (date.compareTo(Diary.today()) <= 0)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),

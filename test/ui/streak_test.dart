@@ -76,7 +76,8 @@ void main() {
       (tester) async {
     read([5, 6, 7, 20]);
     await pump(tester);
-    expect(find.bySemanticsLabel(RegExp('この30日で4日読みました')), findsWidgets);
+    expect(
+        find.bySemanticsLabel(RegExp('この30日のうち4日、読んだり観たりしました')), findsWidgets);
     // nothing at all for a month
     read([40]);
     await tester.pumpAndSettle();

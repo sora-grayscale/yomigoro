@@ -157,9 +157,9 @@ class _AuthorShelvesState extends State<AuthorShelves>
     final text = DiaryText(context);
     final volumes = widget.seriesGroups[book.id] != null;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 8, 20),
+      padding: const EdgeInsets.fromLTRB(16, 4, 8, 12),
       child: Row(children: [
-        _cover(book, selected),
+        _cover(book, selected, width: 56),
         const SizedBox(width: 8),
         Expanded(
           child:
@@ -206,7 +206,7 @@ class _AuthorShelvesState extends State<AuthorShelves>
     );
   }
 
-  Widget _cover(Book book, List<int> selected) {
+  Widget _cover(Book book, List<int> selected, {double width = _coverWidth}) {
     final colors = Theme.of(context).colorScheme;
     final chosen = selected.contains(book.id);
     final volumes = widget.seriesGroups[book.id]?.books.length;
@@ -250,8 +250,8 @@ class _AuthorShelvesState extends State<AuthorShelves>
         ),
     ]);
     return SizedBox(
-      width: _coverWidth,
-      height: _coverWidth * 1.5,
+      width: width,
+      height: width * 1.5,
       child: Semantics(
         button: true,
         selected: chosen,

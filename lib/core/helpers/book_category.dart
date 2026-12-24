@@ -103,8 +103,10 @@ Book withCategory(Book book, BookCategory? category) {
   final changed = book.copyWith();
   changed.category = category?.name;
   final shown = category ?? categoryOfCodes(book.classification);
-  // nothing else tells that it is one
-  if (shown == null) return changed;
+  // the tag was given for the category taken back, else it's of its own
+  if (shown == null && book.category != BookCategory.manga.name) {
+    return changed;
+  }
   final manga = shown == BookCategory.manga;
   if (manga != hasTag(book, mangaTag)) {
     changed.tags = tagsWith(book, mangaTag, added: manga);

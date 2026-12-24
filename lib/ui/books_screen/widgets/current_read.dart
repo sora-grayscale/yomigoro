@@ -152,7 +152,11 @@ class CurrentReadCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (streak != null && streak!.days >= 2) ...[
-                  StreakLine(streak!),
+                  StreakLine(
+                    streak!,
+                    onTap: () => showStreakSheet(
+                        context, bookCubit.allBooksNow ?? [book]),
+                  ),
                   const SizedBox(height: 2),
                 ],
                 Text(title,

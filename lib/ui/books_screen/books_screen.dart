@@ -885,6 +885,18 @@ class _BooksScreenState extends State<BooksScreen>
     );
   }
 
+  // books chosen can't be hidden by it, they'd be changed unseen
+  Widget _whileNotSelecting(Widget child) =>
+      BlocBuilder<SelectedBooksCubit, List<int>>(
+        builder: (context, selected) => AbsorbPointer(
+          absorbing: selected.isNotEmpty,
+          child: ExcludeSemantics(
+            excluding: selected.isNotEmpty,
+            child: Opacity(opacity: selected.isEmpty ? 1 : 0.4, child: child),
+          ),
+        ),
+      );
+
   Widget _buildTab(ShelfTab tab) {
     switch (tab) {
       case ShelfTab.read:
@@ -994,12 +1006,12 @@ class _BooksScreenState extends State<BooksScreen>
               ? sorting(state: sortState, list: inCategory)
               : inCategory;
           final status = _statusOfList(listNumber);
-          final browse = BrowseRow(
+          final browse = _whileNotSelecting(BrowseRow(
             status: status,
             shown: sorted.length,
             all: all.length,
             categories: categoriesIn(all, and: category),
-          );
+          ));
           if (sorted.isEmpty) {
             return Column(children: [
               browse,
@@ -1019,7 +1031,8 @@ class _BooksScreenState extends State<BooksScreen>
               shelves: [
                 for (final shelf in shelvesByAuthor(
                   sorted,
-                  // A–Z, unless the books are sorted by author Z–A
+                  // A–Z or Z–A when the books are sorted by author
+                  mostFirst: sortState.sortType != SortType.byAuthor,
                   isAsc: sortState.sortType != SortType.byAuthor ||
                       sortState.isAsc,
                 ))

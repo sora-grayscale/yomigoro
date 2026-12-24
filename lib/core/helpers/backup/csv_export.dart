@@ -184,7 +184,8 @@ class CSVExport {
         newRow.add(book.seriesVolume?.toString() ?? '');
         newRow.add(book.currentPage?.toString() ?? '');
         newRow.add(book.pinned ? '1' : '');
-        newRow.add(book.classification ?? '');
+        // "-" was looked up and has none
+        newRow.add(book.classification == '' ? '-' : book.classification ?? '');
         newRow.add(book.category ?? '');
 
         rows.add(newRow);

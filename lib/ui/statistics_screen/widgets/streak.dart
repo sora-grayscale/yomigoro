@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:openreads/core/helpers/current_read.dart';
 import 'package:openreads/core/helpers/reading_calendar.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
+import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_year.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/books_screen/widgets/current_read.dart';
@@ -47,38 +49,57 @@ class _StreakBuilderState extends State<StreakBuilder>
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
         valueListenable: ReadingLog.entries,
-        builder: (context, log, _) => widget.builder(
-            context, ReadingStreak(log.map((e) => e.day), DateTime.now())),
+        builder: (context, log, _) => ValueListenableBuilder(
+          valueListenable: Diary.current,
+          builder: (context, diary, _) => widget.builder(
+            context,
+            ReadingStreak(
+              [...log.map((e) => e.day), ...daysSeen(diary)],
+              DateTime.now(),
+            ),
+          ),
+        ),
       );
 }
 
 /// 「12日つづいています」, small, for beside the book being read
 class StreakLine extends StatelessWidget {
-  const StreakLine(this.streak, {super.key});
+  const StreakLine(this.streak, {super.key, required this.onTap});
+
+  /// Opens the days of it
+  final VoidCallback onTap;
 
   final ReadingStreak streak;
 
   @override
   Widget build(BuildContext context) {
     final style = DiaryText(context);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(
-        Icons.local_fire_department_rounded,
-        size: 16,
-        color: streak.readToday
-            ? streakSignal(style.colors)
-            : style.colors.onSurfaceVariant,
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 32),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(
+            Icons.local_fire_department_rounded,
+            size: 20,
+            color: streak.readToday
+                ? streakSignal(style.colors)
+                : style.colors.onSurfaceVariant,
+          ),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              LocaleKeys.streak_days.tr(args: ['${streak.days}']),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.title?.copyWith(fontSize: 15),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ]),
       ),
-      const SizedBox(width: 4),
-      Flexible(
-        child: Text(
-          LocaleKeys.streak_days.tr(args: ['${streak.days}']),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: style.caption,
-        ),
-      ),
-    ]);
+    );
   }
 }
 
@@ -207,9 +228,13 @@ class _Days extends StatelessWidget {
         if (streak.read(day(i))) day(i),
     ];
 
+    // the days to come aren't counted, and those read are told by date
+    final past = weeks * 7 - last.difference(today).inDays;
     return Semantics(
-      label: LocaleKeys.streak_days_read
-          .tr(args: ['${weeks * 7}', '${read.length}']),
+      label: [
+        LocaleKeys.streak_days_read.tr(args: ['$past', '${read.length}']),
+        for (final day in read) DateFormat.MMMd(locale).format(day),
+      ].join('、'),
       excludeSemantics: true,
       child: Column(children: [
         Row(children: [

@@ -85,8 +85,13 @@ class AuthorShelf {
 }
 
 /// The books of each author together, the authors by the reading of their
-/// names and the books in the order of the list; those of nobody are last
-List<AuthorShelf> shelvesByAuthor(List<Book> sorted, {bool isAsc = true}) {
+/// names, or those with the most books first, and the books in the order of
+/// the list; those of nobody are last
+List<AuthorShelf> shelvesByAuthor(
+  List<Book> sorted, {
+  bool isAsc = true,
+  bool mostFirst = false,
+}) {
   final names = <String, String>{};
   final readings = <String, String>{};
   final books = <String, List<Book>>{};
@@ -104,7 +109,11 @@ List<AuthorShelf> shelvesByAuthor(List<Book> sorted, {bool isAsc = true}) {
 
   String sortKey(String key) => '${kanaFold(readings[key] ?? key)}\u0000$key';
   final keys = books.keys.where((e) => e.isNotEmpty).toList()
-    ..sort((a, b) => sortKey(a).compareTo(sortKey(b)));
+    ..sort((a, b) {
+      final byCount =
+          mostFirst ? books[b]!.length.compareTo(books[a]!.length) : 0;
+      return byCount != 0 ? byCount : sortKey(a).compareTo(sortKey(b));
+    });
   return [
     for (final key in [
       ...isAsc ? keys : keys.reversed,

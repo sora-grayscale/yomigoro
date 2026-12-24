@@ -825,6 +825,7 @@ abstract class LocaleKeys {
   static const friend_days_ago = 'friend_days_ago';
   static const friend_seen = 'friend_seen';
   static const friend_event_new = 'friend_event_new';
+  static const calendar_unmark = 'calendar_unmark';
   static const calendar_empty = 'calendar_empty';
   static const calendar_deleted_book = 'calendar_deleted_book';
   static const diary_filter_in_records = 'diary_filter_in_records';

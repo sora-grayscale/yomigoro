@@ -139,6 +139,8 @@ class Statistics extends StatelessWidget {
     final read = state != null && (year == null || state.years.contains(year));
     // the goal of a year gone by isn't what is looked for first
     final goalFirst = year == null || year == DateTime.now().year;
+    // one not set yet has nothing to show, and is only offered
+    final goalSet = _hasGoal(context.watch<ChallengeBloc>().state);
     return SingleChildScrollView(
       // the last clear of the button to add
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
@@ -148,10 +150,13 @@ class Statistics extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (year == null) StreakCard(books: books),
-            if (read && goalFirst) _buildReadingGoal(context, state, year),
+            if (read && goalFirst && goalSet)
+              _buildReadingGoal(context, state, year),
             if (year == null || (read && goalFirst)) const SizedBox(height: 12),
             // the one place to see all that was read and seen
             CoversCalendar(books: books, year: year),
+            if (read && goalFirst && !goalSet)
+              _buildReadingGoal(context, state, year),
             if (read && seen)
               Padding(
                 padding: const EdgeInsets.only(top: 28),
@@ -298,6 +303,14 @@ class Statistics extends StatelessWidget {
           ),
         ),
     ];
+  }
+
+  bool _hasGoal(ChallengeState state) {
+    final saved = state is SetChallengeState ? state.yearlyChallenges : null;
+    return saved != null &&
+        _parseYearlyChallenges(saved).any((e) =>
+            e.year == DateTime.now().year &&
+            ((e.books ?? 0) > 0 || (e.pages ?? 0) > 0));
   }
 
   Widget _buildReadingGoal(

@@ -27,18 +27,21 @@ class ShelfClassifier {
   ShelfClassifier({
     Future<List<NDLSearchResult>> Function(Book book)? byTitle,
     Future<BookLookupResult> Function(String isbn)? byISBN,
+    Future<Book?> Function(int id)? now,
     required this.save,
-  })  : _byTitle = byTitle ?? _japanSearch,
+  })  : _now = now ?? ((id) => bookCubit.repository.getBook(id)),
+        _byTitle = byTitle ?? _japanSearch,
         _byISBN =
             byISBN ?? ((isbn) => NDLSearchService().lookupISBN(isbn: isbn));
 
   final Future<List<NDLSearchResult>> Function(Book book) _byTitle;
   final Future<BookLookupResult> Function(String isbn) _byISBN;
 
-  /// Keeps the codes by the ids of the books, empty for those that no
-  /// catalog has
-  final Future<void> Function(Map<int, String> codes, {required bool last})
-      save;
+  /// Keeps the codes the books have now, empty for those that no catalog has
+  final Future<void> Function(List<Book> books, {required bool last}) save;
+
+  /// The book as it is now, null when it's gone
+  final Future<Book?> Function(int id) _now;
 
   /// That of the shelf, which goes on while the app is open
   static ShelfClassifier shelf = _ofShelf();
@@ -47,8 +50,11 @@ class ShelfClassifier {
     var unshown = 0;
     return ShelfClassifier(
       // the shelf isn't drawn again for each book
-      save: (codes, {required last}) => bookCubit.setClassifications(codes,
-          refresh: ++unshown % 10 == 0 || last),
+      save: (books, {required last}) {
+        unshown++;
+        return bookCubit.setClassifications(books,
+            refresh: last || unshown == 10 || unshown % 100 == 0);
+      },
     );
   }
 
@@ -85,42 +91,74 @@ class ShelfClassifier {
     final total = groups.values.fold<int>(0, (sum, e) => sum + e.length);
     var done = 0;
     var failures = 0;
-    var asked = 0;
     progress.value = ClassifyProgress(0, total);
+    outer:
     for (final group in groups.values) {
-      final codes = await _codesOf(group.first);
-      if (codes == null) {
-        // no connection, or asked too much
-        asked++;
-        if (++failures == 2) break;
-        continue;
+      // the others of the group have the codes of the first book found
+      while (group.isNotEmpty) {
+        final book = group.removeAt(0);
+        final answer = await _codesOf(book);
+        if (answer == null) {
+          // no connection, or asked too much
+          if (++failures == 2) break outer;
+          break;
+        }
+        if (answer.skipped) {
+          done++;
+          continue;
+        }
+        failures = 0;
+        final found = [book, if (answer.codes.isNotEmpty) ...group];
+        if (answer.codes.isNotEmpty) group.clear();
+        try {
+          await save([
+            for (final each in found)
+              each.copyWith(classification: answer.codes),
+          ], last: false);
+        } catch (_) {
+          break outer;
+        }
+        done += found.length;
+        progress.value = ClassifyProgress(done, total);
       }
-      failures = 0;
-      try {
-        await save({for (final book in group) book.id!: codes},
-            last: ++asked == groups.length);
-      } catch (_) {
-        break;
-      }
-      done += group.length;
-      progress.value = ClassifyProgress(done, total);
     }
-    if (done < total) {
-      // those kept so far are shown
-      if (done > 0) await save(const {}, last: true);
-      progress.value = ClassifyProgress(done, total, stopped: true);
-    }
+    // those kept so far are shown
+    if (done > 0) await save(const [], last: true);
+    progress.value = ClassifyProgress(done, total, stopped: done < total);
   }
 
-  // empty when no catalog has it, null when they weren't reached
-  Future<String?> _codesOf(Book book) async {
-    final isbn = normalizeISBN(book.isbn!);
-    for (final found in await _byTitle(book)) {
-      if (found.isbn == isbn && found.classification != null) {
-        return found.classification;
-      }
+  /// Null when the catalogs weren't reached
+  Future<_Answer?> _codesOf(Book asked) async {
+    if (!await _isStill(asked)) return const _Answer.skip();
+    final isbn = normalizeISBN(asked.isbn!);
+    for (final found in await _byTitle(asked)) {
+      final codes = found.classification;
+      if (found.isbn == isbn && codes != null) return _Answer(codes);
     }
+    // it may have been kept from friends meanwhile
+    if (!await _isStill(asked)) return const _Answer.skip();
     final result = await _byISBN(isbn!);
-    return result.failed ? null : result.book?.classification ?? '';
+    return result.failed ? null : _Answer(result.book?.classification ?? '');
   }
+
+  /// Whether [asked] is to be asked about as it is now
+  Future<bool> _isStill(Book asked) async {
+    final book = await _now(asked.id!);
+    return book != null &&
+        pending([book]).isNotEmpty &&
+        book.isbn == asked.isbn &&
+        book.title == asked.title;
+  }
+}
+
+/// The codes of a book, empty when no catalog has it, or that it isn't to
+/// be asked about any more
+class _Answer {
+  const _Answer(this.codes) : skipped = false;
+  const _Answer.skip()
+      : codes = '',
+        skipped = true;
+
+  final String codes;
+  final bool skipped;
 }

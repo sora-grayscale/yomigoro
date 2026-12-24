@@ -50,6 +50,11 @@ void main() {
     expect(novel.category, null);
     expect(tagsOf(novel), ['SF']);
     expect(categoryOf(novel), BookCategory.novel);
+    // with no codes, the tag given with the category goes with it
+    final alone = withCategory(_book(tags: 'SF'), BookCategory.manga);
+    expect(tagsOf(withCategory(alone, null)), ['SF']);
+    // and one of its own stays
+    expect(tagsOf(withCategory(_book(tags: mangaTag), null)), [mangaTag]);
     final tagged = withCategory(_book(tags: mangaTag), BookCategory.novel);
     expect(tagged.tags, null);
     expect(categoryOf(tagged), BookCategory.novel);

@@ -45,40 +45,55 @@ class BrowseRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 0, 16, 8),
       child: Row(children: [
         Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              IconButton(
-                onPressed: () => showSortSheet(context),
-                // the dot is only seen
-                tooltip: state.hasFilters
-                    ? '${LocaleKeys.sort_filter.tr()}\n'
-                        '${LocaleKeys.filters_on.tr()}'
-                    : LocaleKeys.sort_filter.tr(),
-                icon: Badge(
-                  isLabelVisible: state.hasFilters,
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  child: const Icon(Icons.tune_rounded, size: 22),
+          child: ShaderMask(
+            shaderCallback: (box) => LinearGradient(
+              colors: const [Colors.black, Colors.transparent],
+              stops: [1 - (20 / box.width).clamp(0.0, 1.0), 1],
+            ).createShader(box),
+            blendMode: BlendMode.dstIn,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(right: 20),
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                IconButton(
+                  onPressed: () => showSortSheet(context),
+                  // the dot is only seen
+                  tooltip: state.hasFilters
+                      ? '${LocaleKeys.sort_filter.tr()}\n'
+                          '${LocaleKeys.filters_on.tr()}'
+                      : LocaleKeys.sort_filter.tr(),
+                  icon: Badge(
+                    isLabelVisible: state.hasFilters,
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    child: const Icon(Icons.tune_rounded, size: 22),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              ChoicePill(
-                label: LocaleKeys.by_author.tr(),
-                selected: byAuthor,
-                onSelected: (on) => bloc.add(ChangeGroupingEvent(
-                    on ? BookGrouping.author : BookGrouping.series)),
-              ),
-              for (final category in categories) ...[
-                const SizedBox(width: 8),
+                const SizedBox(width: 4),
                 ChoicePill(
-                  label: category.label.tr(),
-                  selected: state.category == category.name,
-                  onSelected: (on) =>
-                      bloc.add(ChangeCategoryEvent(on ? category.name : null)),
+                  label: LocaleKeys.by_author.tr(),
+                  selected: byAuthor,
+                  onSelected: (on) => bloc.add(ChangeGroupingEvent(
+                      on ? BookGrouping.author : BookGrouping.series)),
                 ),
-              ],
-              const ClassifyChip(),
-            ]),
+                if (categories.isNotEmpty)
+                  Container(
+                    width: 1,
+                    height: 20,
+                    margin: const EdgeInsets.only(left: 12, right: 4),
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                for (final category in categories) ...[
+                  const SizedBox(width: 8),
+                  ChoicePill(
+                    label: category.label.tr(),
+                    selected: state.category == category.name,
+                    onSelected: (on) => bloc
+                        .add(ChangeCategoryEvent(on ? category.name : null)),
+                  ),
+                ],
+                const ClassifyChip(),
+              ]),
+            ),
           ),
         ),
         BlocBuilder<DisplayCubit, DisplayState>(builder: (context, display) {

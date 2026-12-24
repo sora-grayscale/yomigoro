@@ -15,6 +15,9 @@ class ReadingLogEntry {
   final int fromPage;
   final int toPage;
 
+  /// Only that the day was read on, at a page not known
+  bool get isMark => fromPage == toPage;
+
   /// None when the page was moved back, e.g. for a re-read
   int get pages => toPage > fromPage ? toPage - fromPage : 0;
 

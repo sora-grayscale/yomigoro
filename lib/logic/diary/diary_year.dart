@@ -81,3 +81,15 @@ List<String> diaryYears(Iterable<DiaryRow> entries) => {
         if (entry['type'] == diaryViewing && !diaryBlank(entry['date']))
           (entry['date'] as String).substring(0, 4),
     }.toList();
+
+/// The days something was seen on, of the entries whose day is known
+Iterable<DateTime> daysSeen(DiaryFile diary) sync* {
+  for (final entry in diary.entries) {
+    final date = entry['date'];
+    if (entry['type'] != diaryViewing || date is! String) continue;
+    // a month or a year alone is no day
+    if (date.length != 10) continue;
+    final day = DateTime.tryParse(date);
+    if (day != null) yield day;
+  }
+}

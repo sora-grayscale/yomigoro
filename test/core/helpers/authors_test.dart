@@ -60,6 +60,16 @@ void main() {
     );
   });
 
+  test('those with the most books come first when asked', () {
+    final books = [
+      _book('A', 'あべ'),
+      _book('B', 'わだ'),
+      _book('C', 'わだ'),
+    ];
+    expect(shelvesByAuthor(books, mostFirst: true).map((e) => e.name),
+        ['わだ', 'あべ']);
+  });
+
   test('all there is of an author, written alone or with others', () {
     expect(isBy(_book('', '夏目漱石 著'), '夏目 漱石'), isTrue);
     expect(isBy(_book('', '山田鐘人 原作, アベツカサ 作画'), 'アベツカサ'), isTrue);

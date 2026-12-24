@@ -1,3 +1,4 @@
+import 'package:openreads/core/helpers/book_category.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/book_sorting.dart';
 import 'package:openreads/core/helpers/helpers.dart';
@@ -12,7 +13,10 @@ import 'package:sqflite/sqflite.dart';
 class _SearchAddChanged implements Exception {}
 
 class DatabaseController {
-  final dbClient = DatabaseProvider.dbProvider;
+  DatabaseController([DatabaseProvider? provider])
+      : dbClient = provider ?? DatabaseProvider.dbProvider;
+
+  final DatabaseProvider dbClient;
 
   Future<int> createBook(Book book) async {
     final db = await dbClient.db;
@@ -180,8 +184,22 @@ class DatabaseController {
   Future<int> updateBook(Book book) async {
     final db = await dbClient.db;
 
-    return await db.update("booksTable", book.toJSON(),
-        where: "id = ?", whereArgs: [book.id]);
+    return db.transaction((txn) async {
+      final changes = book.toJSON();
+      // the codes may have come while the book was open: they stay unless
+      // it's another edition now
+      if (book.classification == null) {
+        final saved = await txn.query('booksTable',
+            columns: ['isbn', 'classification'],
+            where: 'id = ?',
+            whereArgs: [book.id]);
+        if (saved.isNotEmpty && saved.first['isbn'] == book.isbn) {
+          changes['classification'] = saved.first['classification'];
+        }
+      }
+      return txn
+          .update("booksTable", changes, where: "id = ?", whereArgs: [book.id]);
+    });
   }
 
   // what a status change changes, nothing else: e.g. a cover that came
@@ -530,36 +548,51 @@ class DatabaseController {
     await batch.commit(noResult: true);
   }
 
-  /// Only the category chosen, and the tags as one of them says manga
-  Future<void> updateCategories(List<Book> books) async {
+  /// Puts the books in [category] by hand, or back where their codes put
+  /// them with null. They are read again for it: other tags given meanwhile,
+  /// e.g. the one that keeps a book from friends, must stay.
+  Future<List<Book>> updateCategories(
+      List<int> ids, BookCategory? category, DateTime now) async {
+    final db = await dbClient.db;
+    return db.transaction((txn) async {
+      final changed = <Book>[];
+      for (final id in ids) {
+        final rows =
+            await txn.query('booksTable', where: 'id = ?', whereArgs: [id]);
+        if (rows.isEmpty) continue;
+        final book = withCategory(Book.fromJSON(rows.first), category)
+          ..dateModified = now;
+        await txn.update(
+          'booksTable',
+          {
+            'category': book.category,
+            'tags': book.tags,
+            'date_modified': now.toIso8601String(),
+          },
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+        changed.add(book);
+      }
+      return changed;
+    });
+  }
+
+  /// The codes of libraries that [books] have now, for those that had none
+  /// and are still the same edition. They aren't changed by it for their
+  /// reader, so their date stays.
+  Future<void> setClassifications(List<Book> books) async {
     final db = await dbClient.db;
     final batch = db.batch();
     for (final book in books) {
       batch.update(
         'booksTable',
-        {
-          'category': book.category,
-          'tags': book.tags,
-          'date_modified': book.dateModified.toIso8601String(),
-        },
-        where: 'id = ?',
-        whereArgs: [book.id],
+        {'classification': book.classification},
+        where: 'id = ? AND isbn = ? AND deleted = 0 '
+            'AND classification IS NULL',
+        whereArgs: [book.id, book.isbn],
       );
     }
-    await batch.commit(noResult: true);
-  }
-
-  /// The codes of libraries, for the books that have none yet. The books
-  /// aren't changed by it, so their date stays.
-  Future<void> setClassifications(Map<int, String> codes) async {
-    final db = await dbClient.db;
-    final batch = db.batch();
-    codes.forEach((id, code) => batch.update(
-          'booksTable',
-          {'classification': code},
-          where: 'id = ? AND classification IS NULL',
-          whereArgs: [id],
-        ));
     await batch.commit(noResult: true);
   }
 

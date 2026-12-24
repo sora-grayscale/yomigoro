@@ -40,10 +40,13 @@ class _SimiliarBooksScreenState extends State<SimiliarBooksScreen> {
   );
 
   // however the name is written, and with others or not
-  late final Stream<List<Book>> _booksOfAuthor = bookCubit.allBooks.map(
-    (books) =>
-        books.where((e) => !e.deleted && isBy(e, widget.author!)).toList(),
-  );
+  late final Stream<List<Book>> _booksOfAuthor = bookCubit.allBooks.map((all) {
+    final books =
+        all.where((e) => !e.deleted && isBy(e, widget.author!)).toList();
+    // the volumes of a series in order
+    final keys = titleSortKeys(books, false);
+    return books..sort((a, b) => keys[a]!.compareTo(keys[b]!));
+  });
 
   String _labelKey(String? label) =>
       label != null ? kanaFold(normalizeForSearch(label)) : '';

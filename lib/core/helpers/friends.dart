@@ -340,7 +340,8 @@ List<FriendEvent> friendEvents(
   int days = 30,
 }) {
   final today = DateTime(now.year, now.month, now.day);
-  final since = today.subtract(Duration(days: days));
+  // with today
+  final since = DateTime(now.year, now.month, now.day - days + 1);
   bool recent(DateTime? date) =>
       date != null && !date.isBefore(since) && !date.isAfter(today);
 

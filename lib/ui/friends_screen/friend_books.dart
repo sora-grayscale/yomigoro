@@ -295,44 +295,44 @@ class _FriendBooksState extends State<FriendBooks> {
         ),
       );
 
+  // a heading, its rows and strips one by one: an author can have hundreds
   Widget _authors(List<CardAuthor> authors, LibraryCovers covers,
-          Set<String> keys, ValueChanged<CardSeries> open) =>
-      SliverList(
-        delegate: SliverChildBuilderDelegate(
-          childCount: authors.length,
-          (context, index) {
-            final author = authors[index];
-            final series = groupCardSeries(author.books);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _Heading(
-                  author.name.isEmpty ? LocaleKeys.no_author.tr() : author.name,
-                  count: author.books.length,
-                ),
-                // a cover alone would leave the rest of the row empty
-                if (widget.list || series.length == 1)
-                  for (final each in series)
-                    _BookRow(
-                      series: each,
-                      covers: covers,
-                      withAuthor: false,
-                      mine: _mineIn(each, keys),
-                      onTap: () => open(each),
-                    )
-                else
-                  _Strip(
-                    series: series,
-                    covers: covers,
-                    keys: keys,
-                    width: 72,
-                    onOpen: open,
-                  ),
-              ],
-            );
-          },
-        ),
-      );
+      Set<String> keys, ValueChanged<CardSeries> open) {
+    final items = <Widget Function()>[];
+    for (final author in authors) {
+      final series = groupCardSeries(author.books);
+      items.add(() => _Heading(
+            author.name.isEmpty ? LocaleKeys.no_author.tr() : author.name,
+            count: author.books.length,
+          ));
+      // a cover alone would leave the rest of the row empty
+      if (widget.list || series.length == 1) {
+        for (final each in series) {
+          items.add(() => _BookRow(
+                series: each,
+                covers: covers,
+                withAuthor: false,
+                mine: _mineIn(each, keys),
+                onTap: () => open(each),
+              ));
+        }
+      } else {
+        items.add(() => _Strip(
+              series: series,
+              covers: covers,
+              keys: keys,
+              width: 72,
+              onOpen: open,
+            ));
+      }
+    }
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        childCount: items.length,
+        (context, index) => items[index](),
+      ),
+    );
+  }
 
   Widget _rows(List<CardSeries> series, LibraryCovers covers, Set<String> keys,
           ValueChanged<CardSeries> open) =>

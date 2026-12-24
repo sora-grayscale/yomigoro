@@ -142,7 +142,8 @@ class CSVImportOpenreads {
           _getOptionalField(i, csv, 'current_page') ?? '',
         ),
         pinned: _getOptionalField(i, csv, 'pinned') == '1',
-        classification: _getOptionalField(i, csv, 'classification'),
+        classification: _getOptionalField(i, csv, 'classification')
+            ?.replaceFirst(RegExp(r'^-$'), ''),
         category: _getOptionalField(i, csv, 'category'),
       );
     } catch (e) {

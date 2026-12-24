@@ -169,6 +169,7 @@ void main() {
       (tester, width, scale) async {
     final answer = Completer<BookLookupResult>();
     ShelfClassifier.shelf = ShelfClassifier(
+      now: (id) async => bookCubit.allBooksNow![id - 1],
       byTitle: (_) async => const [],
       byISBN: (isbn) => answer.future,
       save: (_, {required last}) async {},
