@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:openreads/core/helpers/book_category.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/core/helpers/cover_fetcher.dart';
 import 'package:openreads/core/helpers/library_lookup.dart';
@@ -488,6 +489,31 @@ class BookCubit extends Cubit {
       {required bool alignAuthors}) async {
     if (books.isEmpty) return;
     await repository.updateSeries(books, alignAuthors: alignAuthors);
+    await getAllBooksByStatus();
+    await getAllBooks();
+  }
+
+  /// Puts [books] in [category] by hand, or back where their codes put them
+  /// with null
+  Future<List<Book>> setCategory(
+      List<Book> books, BookCategory? category) async {
+    final now = DateTime.now();
+    final changed = [
+      for (final book in books)
+        withCategory(book, category)..dateModified = now,
+    ];
+    await repository.updateCategories(changed);
+    await getAllBooksByStatus();
+    await getAllBooks();
+    return changed;
+  }
+
+  /// The codes of libraries for books that have none, by their ids. The
+  /// shelf is shown again with them once [refresh]ed.
+  Future<void> setClassifications(Map<int, String> codes,
+      {required bool refresh}) async {
+    await repository.setClassifications(codes);
+    if (!refresh) return;
     await getAllBooksByStatus();
     await getAllBooks();
   }

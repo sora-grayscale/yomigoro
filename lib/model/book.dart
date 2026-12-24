@@ -46,6 +46,12 @@ class Book {
   String? label;
   String? publicationDate;
 
+  // Openreads JA: the codes libraries gave the book ("ndc:913.6;ndlc:KH971"),
+  // empty when none were found, and the category chosen by hand. The one
+  // shown is [categoryOf].
+  String? classification;
+  String? category;
+
   // Openreads JA: the series and volume set by hand, preferred over the
   // ones found in the title. Set them on a new copy only (see [withSeries]),
   // [seriesInfo] doesn't change once it's read.
@@ -108,6 +114,8 @@ class Book {
     this.authorReading,
     this.label,
     this.publicationDate,
+    this.classification,
+    this.category,
     this.seriesName,
     this.seriesVolume,
     this.currentPage,
@@ -187,6 +195,8 @@ class Book {
       authorReading: json['author_reading'],
       label: json['label'],
       publicationDate: json['publication_date'],
+      classification: json['classification'],
+      category: json['category'],
       seriesName: json['series_name'],
       // an int in JSON backups
       seriesVolume: (json['series_volume'] as num?)?.toDouble(),
@@ -227,6 +237,8 @@ class Book {
     String? authorReading,
     String? label,
     String? publicationDate,
+    String? classification,
+    String? category,
     String? seriesName,
     double? seriesVolume,
     int? currentPage,
@@ -265,6 +277,8 @@ class Book {
       authorReading: authorReading ?? this.authorReading,
       label: label ?? this.label,
       publicationDate: publicationDate ?? this.publicationDate,
+      classification: classification ?? this.classification,
+      category: category ?? this.category,
       seriesName: seriesName ?? this.seriesName,
       seriesVolume: seriesVolume ?? this.seriesVolume,
       currentPage: currentPage ?? this.currentPage,
@@ -305,6 +319,8 @@ class Book {
       authorReading: authorReading,
       label: label,
       publicationDate: publicationDate,
+      classification: classification,
+      category: category,
       seriesName: seriesName,
       seriesVolume: seriesVolume,
       currentPage: currentPage,
@@ -410,6 +426,8 @@ class Book {
       'author_reading': authorReading,
       'label': label,
       'publication_date': publicationDate,
+      'classification': classification,
+      'category': category,
       'series_name': seriesName,
       'series_volume': seriesVolume,
       'current_page': currentPage,

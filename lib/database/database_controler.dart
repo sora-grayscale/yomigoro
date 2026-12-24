@@ -124,7 +124,8 @@ class DatabaseController {
       'title_reading',
       'author_reading',
       'label',
-      'publication_date'
+      'publication_date',
+      'classification'
     ];
     final keys = fields
         .where((key) => before[key] == null && after[key] != null)
@@ -526,6 +527,39 @@ class DatabaseController {
             where: 'id = ? AND deleted = 0', whereArgs: [book.id]);
       }
     }
+    await batch.commit(noResult: true);
+  }
+
+  /// Only the category chosen, and the tags as one of them says manga
+  Future<void> updateCategories(List<Book> books) async {
+    final db = await dbClient.db;
+    final batch = db.batch();
+    for (final book in books) {
+      batch.update(
+        'booksTable',
+        {
+          'category': book.category,
+          'tags': book.tags,
+          'date_modified': book.dateModified.toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [book.id],
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  /// The codes of libraries, for the books that have none yet. The books
+  /// aren't changed by it, so their date stays.
+  Future<void> setClassifications(Map<int, String> codes) async {
+    final db = await dbClient.db;
+    final batch = db.batch();
+    codes.forEach((id, code) => batch.update(
+          'booksTable',
+          {'classification': code},
+          where: 'id = ? AND classification IS NULL',
+          whereArgs: [id],
+        ));
     await batch.commit(noResult: true);
   }
 

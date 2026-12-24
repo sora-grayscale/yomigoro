@@ -2,9 +2,11 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
+import 'package:openreads/core/helpers/book_category.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_event.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
+import 'package:openreads/ui/books_screen/widgets/classify_sheet.dart';
 import 'package:openreads/ui/books_screen/widgets/filters.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/home_screen/widgets/sort_bottom_sheet.dart';
@@ -17,6 +19,7 @@ class BrowseRow extends StatelessWidget {
     required this.status,
     required this.shown,
     required this.all,
+    this.categories = const [],
   });
 
   /// Of the books of the list
@@ -25,6 +28,9 @@ class BrowseRow extends StatelessWidget {
   /// The books the filters leave, of [all]
   final int shown;
   final int all;
+
+  /// Those the books are of
+  final List<BookCategory> categories;
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +68,17 @@ class BrowseRow extends StatelessWidget {
                 onSelected: (on) => bloc.add(ChangeGroupingEvent(
                     on ? BookGrouping.author : BookGrouping.series)),
               ),
+              for (final category in categories) ...[
+                const SizedBox(width: 8),
+                FilterChip(
+                  label: Text(category.label.tr()),
+                  selected: state.category == category.name,
+                  showCheckmark: false,
+                  onSelected: (on) =>
+                      bloc.add(ChangeCategoryEvent(on ? category.name : null)),
+                ),
+              ],
+              const ClassifyChip(),
             ]),
           ),
         ),

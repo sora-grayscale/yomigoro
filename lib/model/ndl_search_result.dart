@@ -95,6 +95,7 @@ class NDLSearchResult {
     this.publicationDate,
     this.description,
     this.isManga = false,
+    this.classification,
     this.volume,
     this.edition,
     this.hasSubtitle = false,
@@ -124,6 +125,8 @@ class NDLSearchResult {
   final String? description;
   // NDL Search's genre is 漫画 or its classification (NDC) 726.1
   final bool isManga;
+  // the codes libraries gave it, see categoryOfCodes
+  final String? classification;
 
   // what tells search results apart, NDL Search only:
   // e.g. "Vol. 13", "巻1", "下" (also part of [subtitle])
@@ -168,6 +171,7 @@ class NDLSearchResult {
               : publicationDate,
       description: description ?? other.description,
       isManga: isManga || other.isManga,
+      classification: classification ?? other.classification,
       volume: volume ?? other.volume,
       edition: edition ?? other.edition,
       hasSubtitle: hasSubtitle || other.hasSubtitle,
@@ -245,9 +249,39 @@ class NDLSearchResult {
               .any((e) => e.innerText.contains('漫画')) ||
           item
               .findElements('subject', namespaceUri: _dcNamespace)
-              .any((e) => e.innerText.trim().startsWith('726.1')),
+              .any((e) => e.innerText.trim() == '726.1'),
+      classification: _classification(item),
     );
   }
+}
+
+// the codes of the book as they are kept, null for none
+String? _classification(XmlElement item) => joinCodes([
+      for (final subject
+          in item.findElements('subject', namespaceUri: _dcNamespace))
+        if (subject.attributes
+            .any((e) => e.localName == 'type' && e.value.contains('NDLC')))
+          'ndlc:${subject.innerText.trim()}'
+        else if (subject.attributes
+            .any((e) => e.localName == 'type' && e.value.contains('NDC')))
+          'ndc:${subject.innerText.trim()}',
+      for (final genre
+          in item.findElements('genre', namespaceUri: _dcndlNamespace))
+        if (genre.innerText.contains('漫画')) 'genre:漫画',
+      for (final audience in item.descendantElements)
+        if (audience.localName == 'audience' &&
+            audience.innerText.trim() == '児童')
+          'for:児童',
+    ]);
+
+/// Codes as they are kept with a book, each once
+String? joinCodes(Iterable<String> codes) {
+  final joined = codes
+      .map((e) => e.replaceAll(';', ' ').trim())
+      .where((e) => !e.endsWith(':'))
+      .toSet()
+      .join(';');
+  return joined.isEmpty ? null : joined;
 }
 
 /// "文春文庫 ; よ-31-1" to "文春文庫" (without the number in the series)

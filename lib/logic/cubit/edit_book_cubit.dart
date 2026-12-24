@@ -139,6 +139,8 @@ class EditBookCubit extends Cubit<Book> {
   void setISBN(String isbn) {
     final book = state.copyWith();
     book.isbn = isbn.isNotEmpty ? isbn : null;
+    // the codes were of another book
+    if (book.isbn != state.isbn) book.classification = null;
     emit(book);
   }
 

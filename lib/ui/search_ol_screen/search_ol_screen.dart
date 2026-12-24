@@ -379,6 +379,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       authorReading: result.authorReading,
       label: result.series,
       publicationDate: result.publicationDate,
+      classification: result.classification,
     );
   }
 
@@ -540,6 +541,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         authorReading: merged.authorReading,
         label: merged.series,
         publicationDate: merged.publicationDate,
+        classification: merged.classification,
       );
     }
 

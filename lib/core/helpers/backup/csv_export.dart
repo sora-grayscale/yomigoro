@@ -118,6 +118,8 @@ class CSVExport {
         ('series_volume'),
         ('current_page'),
         ('pinned'),
+        ('classification'),
+        ('category'),
       ];
 
       rows.add(firstRow);
@@ -182,6 +184,8 @@ class CSVExport {
         newRow.add(book.seriesVolume?.toString() ?? '');
         newRow.add(book.currentPage?.toString() ?? '');
         newRow.add(book.pinned ? '1' : '');
+        newRow.add(book.classification ?? '');
+        newRow.add(book.category ?? '');
 
         rows.add(newRow);
       }

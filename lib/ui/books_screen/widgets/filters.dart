@@ -16,7 +16,8 @@ extension SortStateFilters on SortState {
       onlyFavourite ||
       (years?.isNotEmpty ?? false) ||
       (tags?.isNotEmpty ?? false) ||
-      bookType != null;
+      bookType != null ||
+      category != null;
 }
 
 /// The sorting and filters of the list of books of [status]
@@ -51,7 +52,8 @@ void clearFilters(Bloc<SortEvent, SortState> bloc) {
     ..add(const ChangeOnlyFavouriteEvent(false))
     ..add(const ChangeYearsEvent(null))
     ..add(const ChangeTagsEvent(null))
-    ..add(const ChangeBookTypeEvent(null));
+    ..add(const ChangeBookTypeEvent(null))
+    ..add(const ChangeCategoryEvent(null));
 }
 
 /// A list whose books are all hidden by its filters

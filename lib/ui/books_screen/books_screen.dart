@@ -11,6 +11,7 @@ import 'package:openreads/core/constants/enums/display_type.dart';
 import 'package:openreads/core/constants/enums/shelf_tab.dart';
 import 'package:openreads/core/constants/enums/sort_type.dart';
 import 'package:openreads/core/helpers/authors.dart';
+import 'package:openreads/core/helpers/book_category.dart';
 import 'package:openreads/core/helpers/book_sorting.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/helpers/series_grouping.dart';
@@ -984,14 +985,20 @@ class _BooksScreenState extends State<BooksScreen>
             return const ThisListIsEmpty();
           }
 
+          final all = snapshot.data!;
+          final category = BookCategory.of(sortState.category);
+          final inCategory = category == null
+              ? all
+              : all.where((e) => categoryOf(e) == category).toList();
           final sorted = sorting != null
-              ? sorting(state: sortState, list: snapshot.data!)
-              : snapshot.data!;
+              ? sorting(state: sortState, list: inCategory)
+              : inCategory;
           final status = _statusOfList(listNumber);
           final browse = BrowseRow(
             status: status,
             shown: sorted.length,
-            all: snapshot.data!.length,
+            all: all.length,
+            categories: categoriesIn(all, and: category),
           );
           if (sorted.isEmpty) {
             return Column(children: [

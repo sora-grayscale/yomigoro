@@ -37,6 +37,13 @@ class SortUnfinishedBooksBloc extends HydratedBloc<SortEvent, SortState> {
       (event, emit) => emit(state.copyWith(grouping: event.grouping)),
     );
 
+    on<ChangeCategoryEvent>(
+      (event, emit) => emit(state.copyWith(
+        category: event.category,
+        resetCategory: event.category == null,
+      )),
+    );
+
     on<ChangeBookTypeEvent>(
       (event, emit) => emit(
         state.copyWith(
