@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
+import 'package:openreads/ui/common/rating_stars.dart';
 import 'package:openreads/core/constants/constants.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/themes/app_theme.dart';
@@ -39,10 +40,7 @@ class BookRatingBar extends StatelessWidget {
                     borderRadius: BorderRadius.circular(cornerRadius),
                   ),
                   child: Center(
-                    child: RatingBar.builder(
-                      unratedColor: Theme.of(
-                        context,
-                      ).colorScheme.outline,
+                    child: RatingBar(
                       initialRating:
                           (state.rating == null) ? 0.0 : state.rating! / 10,
                       allowHalfRating: true,
@@ -51,10 +49,7 @@ class BookRatingBar extends StatelessWidget {
                       itemSize: 42,
                       itemPadding: const EdgeInsets.all(5),
                       wrapAlignment: WrapAlignment.center,
-                      itemBuilder: (_, __) => Icon(
-                        Icons.star_rounded,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
+                      ratingWidget: ratingStars(context),
                       onRatingUpdate: (rating) {
                         FocusManager.instance.primaryFocus?.unfocus();
 

@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
+import 'package:openreads/ui/common/rating_stars.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
@@ -201,19 +202,15 @@ class BookCardListCompact extends StatelessWidget {
     return BlocBuilder<RatingTypeBloc, RatingTypeState>(
       builder: (context, state) {
         if (state is RatingTypeBar) {
-          return RatingBar.builder(
+          return RatingBar(
             initialRating: (book.rating == null) ? 0 : (book.rating! / 10),
             allowHalfRating: true,
-            unratedColor: Theme.of(context).colorScheme.surfaceContainerLow,
             glow: false,
             glowRadius: 1,
             itemSize: 16,
             ignoreGestures: true,
             itemPadding: const EdgeInsets.only(right: 3),
-            itemBuilder: (context, _) => Icon(
-              Icons.star_rounded,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+            ratingWidget: ratingStars(context),
             onRatingUpdate: (_) {},
           );
         } else {

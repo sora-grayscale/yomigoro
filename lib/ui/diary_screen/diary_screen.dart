@@ -197,43 +197,44 @@ class _DiaryScreenState extends State<DiaryScreen> {
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-          child: LayoutBuilder(builder: (context, size) {
-            // with large words the buttons have a row of their own
-            final beside = size.maxWidth >=
-                180 + MediaQuery.textScalerOf(context).scale(130);
-            return beside
-                ? Row(children: [
-                    Expanded(child: side),
-                    const SizedBox(width: 4),
-                    ...actions,
-                  ])
-                : Column(children: [
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: side,
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: actions,
-                    ),
-                  ]);
-          }),
-        ),
-        // half at most, with large text and the keyboard up what is found
-        // is still seen
-        if (_filtering && diary.works.isNotEmpty)
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: height / 2),
-            child: SingleChildScrollView(child: _buildFilter(kinds)),
-          )
-        else
-          ConstrainedBox(
-            // its answers are seen with the largest text
-            constraints: BoxConstraints(maxHeight: height * 0.85),
-            child: const SingleChildScrollView(child: DiaryCoverQuestion()),
+        ConstrainedBox(
+          // with large text and the keyboard up what is found is still
+          // seen, and so are the answers of the question
+          constraints:
+              BoxConstraints(maxHeight: height * (_filtering ? 0.65 : 0.85)),
+          child: SingleChildScrollView(
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+                child: LayoutBuilder(builder: (context, size) {
+                  // with large words the buttons have a row of their own
+                  final beside = size.maxWidth >=
+                      180 + MediaQuery.textScalerOf(context).scale(130);
+                  return beside
+                      ? Row(children: [
+                          Expanded(child: side),
+                          const SizedBox(width: 4),
+                          ...actions,
+                        ])
+                      : Column(children: [
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: side,
+                          ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: actions,
+                          ),
+                        ]);
+                }),
+              ),
+              if (_filtering && diary.works.isNotEmpty)
+                _buildFilter(kinds)
+              else
+                const DiaryCoverQuestion(),
+            ]),
           ),
+        ),
         Expanded(
           child: AnimatedSwitcher(
             duration: still ? Duration.zero : const Duration(milliseconds: 200),

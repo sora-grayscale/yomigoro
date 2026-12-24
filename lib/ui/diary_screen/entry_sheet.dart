@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
+import 'package:openreads/ui/common/rating_stars.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_lookup.dart';
@@ -943,16 +944,12 @@ class _EntrySheetState extends State<EntrySheet> {
         // rebuild the stars when the rating is cleared
         KeyedSubtree(
           key: ValueKey(_rating == null),
-          child: RatingBar.builder(
+          child: RatingBar(
             initialRating: (_rating ?? 0) / 10,
             allowHalfRating: true,
             minRating: 0.5,
             itemSize: 32,
-            unratedColor: Theme.of(context).colorScheme.outline,
-            itemBuilder: (_, __) => Icon(
-              Icons.star_rounded,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+            ratingWidget: ratingStars(context),
             onRatingUpdate: (value) {
               HapticFeedback.selectionClick();
               setState(() {
