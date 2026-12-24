@@ -8,9 +8,9 @@ import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/logic/cubit/selected_books_cubit.dart';
-import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/ui/book_screen/widgets/page_dialog.dart';
+import 'package:openreads/ui/common/record_page.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
 import 'package:openreads/ui/books_screen/widgets/filters.dart';
@@ -101,7 +101,9 @@ class BookCardList extends StatelessWidget {
         current: pageNow,
         total: total,
       );
-      if (page != null) await ReadingLog.savePage(book, page);
+      if (page != null && context.mounted) {
+        await recordPage(context, book, page);
+      }
     }
 
     // A first entry and books without a page count need the same shortcut.

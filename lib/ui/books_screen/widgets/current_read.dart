@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/helpers/current_read.dart';
 import 'package:openreads/core/helpers/reading_calendar.dart';
+import 'package:openreads/core/helpers/reading_moment.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
@@ -14,6 +15,7 @@ import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
 import 'package:openreads/ui/book_screen/book_screen.dart';
 import 'package:openreads/ui/book_screen/widgets/page_dialog.dart';
+import 'package:openreads/ui/common/record_page.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/statistics_screen/widgets/streak.dart';
@@ -53,7 +55,7 @@ class CurrentRead extends StatelessWidget {
                               BookScreen(heroTag: 'current_read_${book.id}'),
                         ));
                       },
-                      onSave: (page) => ReadingLog.savePage(book, page),
+                      onSave: (page) => recordPage(context, book, page),
                     ));
           },
         );
@@ -101,6 +103,15 @@ class CurrentReadCard extends StatelessWidget {
   final ReadingStreak? streak;
   final VoidCallback onOpen;
   final Future<void> Function(int page) onSave;
+
+  /// What was read today, or that nothing was yet
+  String _today() {
+    if (!streak!.readToday) return LocaleKeys.today_not_yet.tr();
+    final pages = pagesReadOn(ReadingLog.entries.value, streak!.today);
+    return pages > 0
+        ? LocaleKeys.today_pages.tr(args: ['$pages'])
+        : LocaleKeys.today_recorded.tr();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -152,10 +163,16 @@ class CurrentReadCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (streak != null && streak!.days >= 2) ...[
-                  StreakLine(
-                    streak!,
-                    onTap: () => showStreakSheet(
-                        context, bookCubit.allBooksNow ?? [book]),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      StreakLine(
+                        streak!,
+                        onTap: () => showStreakSheet(
+                            context, bookCubit.allBooksNow ?? [book]),
+                      ),
+                      Text(_today(), style: style.meta),
+                    ],
                   ),
                   const SizedBox(height: 2),
                 ],

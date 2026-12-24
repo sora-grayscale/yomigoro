@@ -22,6 +22,9 @@ class ReadingLog {
   static Repository? _repository;
   static Repository get _repo => _repository ??= Repository();
 
+  @visibleForTesting
+  static set repository(Repository? repository) => _repository = repository;
+
   /// The log as it's saved, loaded with [load] and kept up to date
   static final entries = ValueNotifier<List<ReadingLogEntry>>(const []);
 

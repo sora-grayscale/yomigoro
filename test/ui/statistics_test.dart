@@ -323,9 +323,11 @@ void main() {
       await open(tester, year);
       expect(find.textContaining('12件', findRichText: true), findsWidgets);
       expect(find.text('気に入った作品'), findsOneWidget);
-      // not one with ★2.5
-      expect(find.text('★2.5'), findsNothing);
-      expect(find.text('葬送のフリーレン'), findsNothing);
+      // not one with ★2.5; the log before it has all
+      Finder liked(String text) =>
+          find.descendant(of: find.byType(SeenYear), matching: find.text(text));
+      expect(liked('★2.5'), findsNothing);
+      expect(liked('葬送のフリーレン'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
