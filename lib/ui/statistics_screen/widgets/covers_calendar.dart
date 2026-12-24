@@ -209,8 +209,6 @@ class _CoversCalendarState extends State<CoversCalendar>
           works[entry['work_id']],
     ];
     final episodes = seen.any((work) => work != null && diaryEpisodic(work));
-    final longest = longestStreak(log.keys);
-    final streak = readingStreak(log.keys, DateTime.parse(today));
 
     return Padding(
       padding: const EdgeInsets.only(top: 16),
@@ -303,10 +301,6 @@ class _CoversCalendarState extends State<CoversCalendar>
               place: '${widget.year ?? 'all'}',
               month: _month,
               today: today,
-              streak: longest == 0
-                  ? null
-                  : '${LocaleKeys.reading_streak.tr(args: ['$streak'])} · '
-                      '${LocaleKeys.longest_streak.tr(args: ['$longest'])}',
               diary: diary,
               log: {
                 for (final day in log.values)
@@ -352,7 +346,6 @@ class _Month extends StatelessWidget {
     required this.place,
     required this.month,
     required this.today,
-    required this.streak,
     required this.diary,
     required this.log,
     required this.finished,
@@ -367,8 +360,6 @@ class _Month extends StatelessWidget {
   final String month;
   final String today;
 
-  /// The days in a row read on, said by the line of them
-  final String? streak;
   final DiaryFile diary;
 
   /// The days of this month read on, by day
@@ -550,10 +541,6 @@ class _Month extends StatelessWidget {
             row([for (var i = 0; i < 7; i++) cell(week * 7 + i)]),
             const SizedBox(height: 3),
             line(week),
-          ],
-          if (streak != null) ...[
-            const SizedBox(height: 8),
-            Text(streak!, style: style.meta),
           ],
           if (reading.isNotEmpty)
             shelf(LocaleKeys.calendar_reading.tr(), [
@@ -779,6 +766,8 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
                   child: Text(LocaleKeys.diary_calendar_none.tr(),
                       style: DiaryText(sheetContext).meta),
                 ),
+              if (date.compareTo(Diary.today()) <= 0 && read == null)
+                _ReadThisDay(books: books.values, day: DateTime.parse(date)),
               if (date.compareTo(Diary.today()) <= 0)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
@@ -794,6 +783,63 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
       },
     ),
   );
+}
+
+/// Says that a day was read on, for one whose pages weren't kept
+class _ReadThisDay extends StatefulWidget {
+  const _ReadThisDay({required this.books, required this.day});
+
+  final Iterable<Book> books;
+  final DateTime day;
+
+  @override
+  State<_ReadThisDay> createState() => _ReadThisDayState();
+}
+
+class _ReadThisDayState extends State<_ReadThisDay> {
+  late final Book? _book = bookReadOn(widget.books, widget.day);
+  bool _marked = false;
+  bool _saving = false;
+
+  Future<void> _change() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      _marked
+          ? await ReadingLog.unmarkDay(_book!, widget.day)
+          : await ReadingLog.markDay(_book!, widget.day);
+      if (mounted) setState(() => _marked = !_marked);
+    } finally {
+      _saving = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final book = _book;
+    if (book == null) return const SizedBox.shrink();
+    return Column(children: [
+      if (_marked)
+        _BookRow(book: book, pages: null, finished: false, onTap: null),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+        child: SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            icon: Icon(_marked ? Icons.undo_rounded : Icons.menu_book_rounded),
+            label: Text(
+              _marked
+                  ? LocaleKeys.undo.tr()
+                  : LocaleKeys.calendar_read_this_day.tr(args: [book.title]),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onPressed: _change,
+          ),
+        ),
+      ),
+    ]);
+  }
 }
 
 /// A book of a day: finished on it, or the pages read

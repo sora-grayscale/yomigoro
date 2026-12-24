@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/helpers/current_read.dart';
+import 'package:openreads/core/helpers/reading_calendar.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
@@ -15,6 +16,7 @@ import 'package:openreads/ui/book_screen/book_screen.dart';
 import 'package:openreads/ui/book_screen/widgets/page_dialog.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
+import 'package:openreads/ui/statistics_screen/widgets/streak.dart';
 
 /// A shortcut independent of which tab and filters are currently active.
 class CurrentRead extends StatelessWidget {
@@ -40,21 +42,48 @@ class CurrentRead extends StatelessWidget {
             final book = currentRead(books, log,
                 lastPageBookId: ReadingLog.lastPageBookId);
             if (book == null) return const SizedBox.shrink();
-            return CurrentReadCard(
-              book: book,
-              onOpen: () {
-                context.read<CurrentBookCubit>().setBook(book);
-                Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) =>
-                      BookScreen(heroTag: 'current_read_${book.id}'),
-                ));
-              },
-              onSave: (page) => ReadingLog.savePage(book, page),
-            );
+            return StreakBuilder(
+                builder: (context, streak) => CurrentReadCard(
+                      book: book,
+                      streak: streak,
+                      onOpen: () {
+                        context.read<CurrentBookCubit>().setBook(book);
+                        Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) =>
+                              BookScreen(heroTag: 'current_read_${book.id}'),
+                        ));
+                      },
+                      onSave: (page) => ReadingLog.savePage(book, page),
+                    ));
           },
         );
       },
     );
+  }
+}
+
+int _pageOf(Book book) {
+  final progress = readingProgress(book);
+  return progress == null
+      ? (book.currentPage ?? 0)
+      : (book.pages! * progress).round();
+}
+
+/// Asks the page [book] is at now and saves it
+Future<void> askCurrentPage(BuildContext context, Book book,
+    {required Future<void> Function(int page) onSave}) async {
+  final page = await askPage(context,
+      title: LocaleKeys.page_now.tr(),
+      current: _pageOf(book),
+      total: (book.pages ?? 0) > 0 ? book.pages : null);
+  if (page == null || !context.mounted || book.currentPage == page) return;
+  try {
+    await onSave(page);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(LocaleKeys.internal_error.tr())));
+    }
   }
 }
 
@@ -63,9 +92,13 @@ class CurrentReadCard extends StatelessWidget {
       {super.key,
       required this.book,
       required this.onOpen,
-      required this.onSave});
+      required this.onSave,
+      this.streak});
 
   final Book book;
+
+  /// Told from its second day
+  final ReadingStreak? streak;
   final VoidCallback onOpen;
   final Future<void> Function(int page) onSave;
 
@@ -75,29 +108,13 @@ class CurrentReadCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final total = (book.pages ?? 0) > 0 ? book.pages : null;
     final progress = readingProgress(book);
-    final current = progress == null
-        ? (book.currentPage ?? 0)
-        : (total! * progress).round();
+    final current = _pageOf(book);
     final title = [book.title, book.subtitle].whereType<String>().join(' ');
     final label = book.currentPage == null
         ? LocaleKeys.page_now.tr()
         : total == null
             ? LocaleKeys.page_at.tr(args: ['$current'])
             : LocaleKeys.page_of.tr(args: ['$current', '$total']);
-    Future<void> edit() async {
-      final page = await askPage(context,
-          title: LocaleKeys.page_now.tr(), current: current, total: total);
-      if (page == null || !context.mounted || book.currentPage == page) return;
-      try {
-        await onSave(page);
-      } catch (_) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(LocaleKeys.internal_error.tr())));
-        }
-      }
-    }
-
     final style = DiaryText(context);
     final large = MediaQuery.textScalerOf(context).scale(10) > 13;
     return Padding(
@@ -134,6 +151,10 @@ class CurrentReadCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (streak != null && streak!.days >= 2) ...[
+                  StreakLine(streak!),
+                  const SizedBox(height: 2),
+                ],
                 Text(title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -169,7 +190,8 @@ class CurrentReadCard extends StatelessWidget {
                         minimumSize: const Size(0, 36),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                       ),
-                      onPressed: edit,
+                      onPressed: () =>
+                          askCurrentPage(context, book, onSave: onSave),
                       child: Text(LocaleKeys.diary_record.tr()),
                     ),
                   ],

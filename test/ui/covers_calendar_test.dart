@@ -151,7 +151,6 @@ void main() {
     expect(find.text('読書 11日・300ページ'), findsOneWidget);
     // a film isn't told of
     expect(find.textContaining('鑑賞'), findsNothing);
-    expect(find.text('読書 連続0日 · 最長10日'), findsOneWidget);
     // a day read on, without a cover, opens its pages
     await tester.tap(find.bySemanticsLabel('2024年5月3日、読書 30ページ'));
     await tester.pumpAndSettle();
@@ -194,6 +193,30 @@ void main() {
         tester.widget<EntrySheet>(find.byType(EntrySheet)).date, diaryDay(day));
     Navigator.of(tester.element(find.byType(EntrySheet))).pop();
     await tester.pumpAndSettle();
+    await leave(tester);
+  });
+
+  testWidgets('a day can be told of a book read then', (tester) async {
+    final day = DateTime(now.year, now.month - 1, 5);
+    final date = '${day.year}年${day.month}月5日';
+    await show(tester, books: [
+      _book(1, 'こころ')..readings = [Reading(startDate: DateTime(2020))],
+    ]);
+    await tester.tap(find.byTooltip('前の月'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(RegExp('$date、記録なし')));
+    await tester.pumpAndSettle();
+    expect(find.text('この日に「こころ」を読んだ'), findsOneWidget);
+    await leave(tester);
+    // not of one begun later
+    await show(tester, books: [
+      _book(1, 'こころ')..readings = [Reading(startDate: now)],
+    ]);
+    await tester.tap(find.byTooltip('前の月'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(RegExp('$date、記録なし')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('を読んだ'), findsNothing);
     await leave(tester);
   });
 
