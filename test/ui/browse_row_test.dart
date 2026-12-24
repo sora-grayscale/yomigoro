@@ -7,14 +7,18 @@ import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/authors.dart';
 import 'package:openreads/core/helpers/book_category.dart';
-import 'package:openreads/logic/bloc/sort_bloc/sort_state.dart';
+import 'package:openreads/logic/bloc/sort_bloc/sort_for_later_books_bloc.dart';
+import 'package:openreads/logic/bloc/sort_bloc/sort_wanted_books_bloc.dart';
+import 'package:openreads/logic/cubit/book_lists_order_cubit.dart';
+import 'package:openreads/logic/cubit/books_tab_index_cubit.dart';
+import 'package:openreads/ui/books_screen/widgets/filters.dart';
+import 'package:openreads/ui/home_screen/widgets/sort_bottom_sheet.dart';
 import 'package:openreads/logic/cubit/book_cubit.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/logic/ja/shelf_classifier.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/resources/ndl_search_service.dart';
 import 'package:openreads/ui/book_screen/widgets/category_chip.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:openreads/core/helpers/series_grouping.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_event.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_finished_books_bloc.dart';
@@ -42,6 +46,12 @@ class _Shelf extends Fake implements BookCubit {
   @override
   final List<Book> allBooksNow;
 
+  @override
+  Stream<List<int>> get finishedYears => Stream.value([2026, 2025]);
+
+  @override
+  Stream<List<String>> get tags => Stream.value(['小説', '漫画']);
+
   /// The books put in a category, and where
   final changed = <List<Book>, BookCategory?>{};
 
@@ -57,40 +67,139 @@ void main() {
   setUpAll(setUpUi);
   setUp(() {
     HydratedBloc.storage = MemoryStorage();
-    SharedPreferences.setMockInitialValues({});
     bookCubit = _Shelf(const []);
   });
 
-  forEachSize('the order, the authors and how many',
+  late DisplayCubit display;
+  setUp(() => display = DisplayCubit());
+
+  Widget row(List<Book> books, {int? shown, ShelfTab tab = ShelfTab.read}) =>
+      BlocProvider.value(
+        value: display,
+        child: Scaffold(
+            body: BrowseRow(
+                tab: tab, shown: shown ?? books.length, books: books)),
+      );
+
+  final mixed = [
+    _book(1, '鋼の錬金術師 1', '荒川弘')..tags = '漫画',
+    _book(2, 'こころ', '夏目漱石')..classification = 'ndc:913.6',
+    _book(3, '坊っちゃん', '夏目漱石')..classification = 'ndc:913.6',
+  ];
+
+  forEachSize('what is shown, how many, and one category for all tabs',
       (tester, width, scale) async {
-    final bloc = SortFinishedBooksBloc();
-    Widget row(int shown) => MultiBlocProvider(
-          providers: [
-            BlocProvider.value(value: bloc),
-            BlocProvider(create: (_) => DisplayCubit()),
-          ],
-          child: Scaffold(
-              body:
-                  BrowseRow(status: BookStatus.read, shown: shown, all: 1234)),
-        );
-    await pumpAt(tester, row(1234), width: width, scale: scale);
-    expect(find.text('1234冊'), findsOneWidget);
-    Badge dot() => tester.widget<Badge>(find.byType(Badge));
-    expect(dot().isLabelVisible, isFalse);
+    await pumpAt(tester, row(mixed), width: width, scale: scale);
+    expect(find.textContaining('すべて  3冊', findRichText: true), findsOneWidget);
+    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
 
-    await tester.tap(find.text('著者別'));
+    await tester.tap(find.byTooltip('分類で絞る'));
     await tester.pumpAndSettle();
-    expect(bloc.state.grouping, BookGrouping.author);
-    await tester.tap(find.text('著者別'));
+    await tester.tap(find.text('小説'));
     await tester.pumpAndSettle();
-    expect(bloc.state.grouping, BookGrouping.series);
+    expect(display.state.category, 'novel');
+    expect(DisplayState.fromJson(display.state.toJson())!.category, 'novel');
 
-    // filters are told by a dot, and in words
-    bloc.add(const ChangeOnlyFavouriteEvent(true));
-    await pumpAt(tester, row(12), width: width, scale: scale);
+    // the same in another tab, though it has none of it
+    await pumpAt(
+        tester, row([_book(9, '城', '')], shown: 0, tab: ShelfTab.wanted),
+        width: width, scale: scale);
+    expect(find.textContaining('小説  0冊', findRichText: true), findsOneWidget);
+    await tester.tap(find.byTooltip('分類で絞る'));
     await tester.pumpAndSettle();
-    expect(dot().isLabelVisible, isTrue);
-    expect(find.text('12 / 1234冊'), findsOneWidget);
+    await tester.tap(find.text('すべて'));
+    await tester.pumpAndSettle();
+    expect(display.state.category, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('filters are told by a dot, and in words', (tester) async {
+    await pumpAt(tester, row(mixed, shown: 1), width: 360, scale: 1);
+    tester
+        .element(find.byType(BrowseRow))
+        .read<SortFinishedBooksBloc>()
+        .add(const ChangeOnlyFavouriteEvent(true));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isTrue);
+    expect(find.textContaining('1 / 3冊', findRichText: true), findsOneWidget);
+  });
+
+  test('covers and a list come back the way they were', () {
+    display.setDisplayType(DisplayType.compactList);
+    display.setGrid(true);
+    expect(display.state.type, DisplayType.grid);
+    display.setDisplayType(DisplayType.detailedGrid);
+    display.setGrid(false);
+    expect(display.state.type, DisplayType.compactList);
+    display.setGrid(true);
+    expect(display.state.type, DisplayType.detailedGrid);
+  });
+
+  test('ほしい has an order of its own', () async {
+    final later = SortForLaterBooksBloc();
+    final wanted = SortWantedBooksBloc();
+    expect(wanted.state.sortType, SortType.byTitle);
+    wanted.add(const ChangeSortTypeEvent(SortType.byPages));
+    await wanted.stream.first;
+    expect(later.state.sortType, SortType.byDateAdded);
+    expect(SortWantedBooksBloc().state.sortType, SortType.byPages);
+    expect(SortForLaterBooksBloc().state.sortType, SortType.byDateAdded);
+  });
+
+  forEachSize('one sheet for all shelves, and the order in words',
+      (tester, width, scale) async {
+    tester.view.physicalSize = Size(width, 800);
+    late BuildContext context;
+    await pumpAt(
+      tester,
+      MultiBlocProvider(
+        providers: [
+          BlocProvider(create: (_) => BookListsOrderCubit()),
+          BlocProvider(create: (_) => BooksTabIndexCubit()),
+          BlocProvider.value(value: display),
+        ],
+        child: Builder(builder: (inner) {
+          context = inner;
+          return const SortBottomSheet();
+        }),
+      ),
+      width: width,
+      scale: scale,
+    );
+    final sort = context.read<SortFinishedBooksBloc>();
+    Future<void> press(String text) async {
+      await tester.ensureVisible(find.text(text).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text).last);
+      await tester.pumpAndSettle();
+    }
+
+    await press('表紙');
+    expect(display.state.isGrid, isTrue);
+    await press('著者');
+    // the first of the two is of the grouping
+    expect(sort.state.sortType, SortType.byAuthor);
+    await tester.ensureVisible(find.text('著者').first);
+    await tester.tap(find.text('著者').first);
+    await tester.pumpAndSettle();
+    expect(display.state.grouping, BookGrouping.author);
+    await press('ん→あ');
+    expect(sort.state.isAsc, isFalse);
+    await press('ページ');
+    expect(find.text('多い順'), findsOneWidget);
+
+    expect(find.text('お気に入りのみ'), findsNothing);
+    await press('「読了」を絞り込む');
+    await press('お気に入りのみ');
+    await press('2025');
+    await press('小説');
+    expect(sort.state.onlyFavourite, isTrue);
+    expect(sort.state.years, '2025');
+    expect(sort.state.tags, '小説');
+    await press('2025');
+    expect(sort.state.years, isNull);
+    await press('フィルタを解除');
+    expect(sort.state.hasFilters, isFalse);
     expect(tester.takeException(), isNull);
   });
 
@@ -137,34 +246,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  Widget row(Bloc<SortEvent, SortState> bloc, List<BookCategory> categories) =>
-      MultiBlocProvider(
-        providers: [
-          BlocProvider.value(value: bloc as SortFinishedBooksBloc),
-          BlocProvider(create: (_) => DisplayCubit()),
-        ],
-        child: Scaffold(
-            body: BrowseRow(
-                status: BookStatus.read,
-                shown: 9,
-                all: 9,
-                categories: categories)),
-      );
-
-  testWidgets('one category is shown, or all again', (tester) async {
-    final bloc = SortFinishedBooksBloc();
-    await pumpAt(tester, row(bloc, [BookCategory.manga, BookCategory.novel]),
-        width: 360, scale: 1);
-    await tester.tap(find.text('小説'));
-    await tester.pumpAndSettle();
-    expect(bloc.state.category, 'novel');
-    expect(SortState.fromJson(bloc.state.toJson()!).category, 'novel');
-    await tester.tap(find.text('小説'));
-    await tester.pumpAndSettle();
-    expect(bloc.state.category, null);
-    expect(find.text('本棚を分類する'), findsNothing);
-  });
-
   forEachSize('the shelf is classified after telling what is sent',
       (tester, width, scale) async {
     final answer = Completer<BookLookupResult>();
@@ -178,10 +259,10 @@ void main() {
       for (var i = 1; i < 8; i++)
         _book(i, '本のだい${'あいうえおかき'[i - 1]}', '')..isbn = '9784101010014',
     ]);
-    await pumpAt(tester, row(SortFinishedBooksBloc(), const []),
+    await pumpAt(tester, row(bookCubit.allBooksNow!),
         width: width, scale: scale);
+    await tester.tap(find.byTooltip('分類で絞る'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('本棚を分類する'));
     await tester.tap(find.text('本棚を分類する'));
     await tester.pumpAndSettle();
     expect(find.textContaining('7冊の題名とISBN'), findsOneWidget);
@@ -193,21 +274,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('0冊まで分類しました'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the offer goes away for good', (tester) async {
-    bookCubit = _Shelf([
-      for (var i = 1; i < 8; i++)
-        _book(i, '本のだい${'あいうえおかき'[i - 1]}', '')..isbn = '9784101010014',
-    ]);
-    await pumpAt(tester, row(SortFinishedBooksBloc(), const []),
-        width: 412, scale: 1);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('本棚を分類する'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('この案内を表示しない'));
-    await tester.pumpAndSettle();
-    expect(find.text('本棚を分類する'), findsNothing);
   });
 
   forEachSize('a category is changed for the whole series, or one book',

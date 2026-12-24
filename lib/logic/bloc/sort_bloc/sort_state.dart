@@ -15,7 +15,6 @@ class SortState extends Equatable {
     this.filterOutTags = false,
     this.ignoreArticles = false,
     this.grouping = BookGrouping.none,
-    this.category,
   });
 
   final SortType sortType;
@@ -28,9 +27,6 @@ class SortState extends Equatable {
   final bool filterOutTags;
   final bool ignoreArticles;
   final BookGrouping grouping;
-
-  /// The name of the category shown, null for all
-  final String? category;
 
   SortState copyWith({
     SortType? sortType,
@@ -46,8 +42,6 @@ class SortState extends Equatable {
     bool? filterOutTags,
     bool? ignoreArticles,
     BookGrouping? grouping,
-    String? category,
-    bool resetCategory = false,
   }) {
     return SortState(
       sortType: sortType ?? this.sortType,
@@ -60,7 +54,6 @@ class SortState extends Equatable {
       filterOutTags: filterOutTags ?? this.filterOutTags,
       ignoreArticles: ignoreArticles ?? this.ignoreArticles,
       grouping: grouping ?? this.grouping,
-      category: resetCategory ? null : category ?? this.category,
     );
   }
 
@@ -92,7 +85,6 @@ class SortState extends Equatable {
       filterOutTags: filterOutTags,
       ignoreArticles: ignoreArticles,
       grouping: grouping,
-      category: json['category'] as String?,
     );
   }
 
@@ -127,7 +119,6 @@ class SortState extends Equatable {
       'filter_out_tags': filterOutTags,
       'ignore_articles': ignoreArticles,
       'grouping': grouping.name,
-      'category': category,
     };
   }
 
@@ -143,6 +134,5 @@ class SortState extends Equatable {
         filterOutTags,
         ignoreArticles,
         grouping,
-        category,
       ];
 }

@@ -2,9 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
-import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/book_sorting.dart';
-import 'package:openreads/core/helpers/series_grouping.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/main.dart';
@@ -15,60 +13,78 @@ import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/wanted_screen/friend_recommendations_card.dart';
 import 'package:openreads/ui/wanted_screen/new_volumes_card.dart';
 
-/// The books to buy: the pinned first, then by title
-List<Book> wantedBooks(List<Book> books) {
-  final wanted = books
-      .where((e) => e.status == BookStatus.forLater && hasTag(e, wantTag))
-      .toList();
-  // the volumes of a series are together
-  final keys = titleSortKeys(wanted, false);
-  wanted.sort((a, b) => keys[a]!.compareTo(keys[b]!));
-  return pinnedFirst(wanted, const {});
+/// The books to buy, each with a button for when it's bought: it goes to
+/// 積読
+class WantedList extends StatefulWidget {
+  const WantedList({super.key, required this.books, this.top});
+
+  /// In their order
+  final List<Book> books;
+
+  /// Above the books
+  final Widget? top;
+
+  @override
+  State<WantedList> createState() => _WantedListState();
 }
 
-/// The books with the tag ほしい, to buy, on the shelf. A bought book goes
-/// to 積読.
-class WantedList extends StatelessWidget {
-  const WantedList({super.key});
+class _WantedListState extends State<WantedList>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<Book>>(
-      stream: bookCubit.allBooks,
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        final library = snapshot.data!;
-        final books = wantedBooks(library);
-
-        return ListView.builder(
-          key: const PageStorageKey('wanted'),
-          padding: const EdgeInsets.only(bottom: 100),
-          // new volumes of what I read, my books, then what friends liked
-          itemCount: 2 + (books.isEmpty ? 1 : books.length),
-          itemBuilder: (context, index) {
-            if (index == 0) return NewVolumesCard(library: library);
-            if (index <= books.length) {
-              return _WantedBookTile(book: books[index - 1]);
-            }
-            if (books.isEmpty && index == 1) {
-              return Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(
-                  LocaleKeys.no_wanted_books.tr(),
-                  textAlign: TextAlign.center,
-                ),
-              );
-            }
-            return FriendRecommendationsCard(library: library);
-          },
-        );
-      },
-    );
+    super.build(context);
+    return CustomScrollView(slivers: [
+      if (widget.top != null) SliverToBoxAdapter(child: widget.top),
+      const WantedHeader(),
+      if (widget.books.isEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Text(LocaleKeys.no_wanted_books.tr(),
+                textAlign: TextAlign.center),
+          ),
+        ),
+      SliverList.builder(
+        itemCount: widget.books.length,
+        itemBuilder: (_, i) => _WantedBookTile(book: widget.books[i]),
+      ),
+      const WantedFooter(),
+    ]);
   }
 }
+
+/// The new volumes of what I read
+class WantedHeader extends StatelessWidget {
+  const WantedHeader({super.key});
+
+  @override
+  Widget build(BuildContext context) => SliverToBoxAdapter(
+      child: _withLibrary((library) => NewVolumesCard(library: library)));
+}
+
+/// What friends liked
+class WantedFooter extends StatelessWidget {
+  const WantedFooter({super.key});
+
+  @override
+  Widget build(BuildContext context) => SliverPadding(
+        // the last clear of the button to add
+        padding: const EdgeInsets.only(bottom: 100),
+        sliver: SliverToBoxAdapter(
+            child: _withLibrary(
+                (library) => FriendRecommendationsCard(library: library))),
+      );
+}
+
+Widget _withLibrary(Widget Function(List<Book> library) build) =>
+    StreamBuilder<List<Book>>(
+      stream: bookCubit.allBooks,
+      builder: (context, snapshot) =>
+          snapshot.hasData ? build(snapshot.data!) : const SizedBox.shrink(),
+    );
 
 class _WantedBookTile extends StatelessWidget {
   const _WantedBookTile({required this.book});

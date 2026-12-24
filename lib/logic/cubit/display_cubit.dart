@@ -6,7 +6,10 @@ class DisplayCubit extends HydratedCubit<DisplayState> {
   DisplayCubit() : super(DisplayState.initial());
 
   void setDisplayType(DisplayType type) {
-    emit(state.copyWith(type: type));
+    final other = state.copyWith(type: type).isGrid == state.isGrid
+        ? state.other
+        : state.type;
+    emit(state.copyWith(type: type, other: other));
   }
 
   void setShowBookFormatOnList(bool value) {
@@ -33,6 +36,19 @@ class DisplayCubit extends HydratedCubit<DisplayState> {
     emit(state.copyWith(showCurrentRead: value));
   }
 
+  /// The covers or a list, in the way of each that was used last
+  void setGrid(bool grid) {
+    if (grid == state.isGrid) return;
+    emit(state.copyWith(type: state.other, other: state.type));
+  }
+
+  void setGrouping(BookGrouping grouping) =>
+      emit(state.copyWith(grouping: grouping));
+
+  /// Null for all
+  void setCategory(String? category) =>
+      emit(state.copyWith(category: category, resetCategory: category == null));
+
   void setGridSize(int value) {
     emit(state.copyWith(gridSize: value));
   }
@@ -55,6 +71,22 @@ class DisplayState extends Equatable {
   final bool tagsOnList;
   final int gridSize;
 
+  /// The type of a list while covers are shown, and of covers otherwise
+  final DisplayType? _other;
+
+  /// Of all the tabs of the shelf; null until it's chosen, when each has the
+  /// one it had
+  final BookGrouping? grouping;
+
+  /// The name of the one shown on all the tabs, null for all
+  final String? category;
+
+  bool get isGrid =>
+      type == DisplayType.grid || type == DisplayType.detailedGrid;
+
+  DisplayType get other =>
+      _other ?? (isGrid ? DisplayType.list : DisplayType.grid);
+
   const DisplayState({
     required this.type,
     required this.bookFormatOnList,
@@ -64,7 +96,10 @@ class DisplayState extends Equatable {
     required this.showTitleOverCover,
     required this.tagsOnList,
     required this.gridSize,
-  });
+    DisplayType? other,
+    this.grouping,
+    this.category,
+  }) : _other = other;
 
   factory DisplayState.initial() {
     return const DisplayState(
@@ -87,6 +122,10 @@ class DisplayState extends Equatable {
     bool? showTitleOverCover,
     bool? tagsOnList,
     int? gridSize,
+    DisplayType? other,
+    BookGrouping? grouping,
+    String? category,
+    bool resetCategory = false,
   }) {
     return DisplayState(
       type: type ?? this.type,
@@ -97,6 +136,9 @@ class DisplayState extends Equatable {
       showTitleOverCover: showTitleOverCover ?? this.showTitleOverCover,
       tagsOnList: tagsOnList ?? this.tagsOnList,
       gridSize: gridSize ?? this.gridSize,
+      other: other ?? _other,
+      grouping: grouping ?? this.grouping,
+      category: resetCategory ? null : category ?? this.category,
     );
   }
 
@@ -109,6 +151,9 @@ class DisplayState extends Equatable {
         'show_title_over_cover': showTitleOverCover,
         'tags_on_list': tagsOnList,
         'grid_size': gridSize,
+        if (_other != null) 'other_type': _displayTypeToString(_other!),
+        if (grouping != null) 'grouping': grouping!.name,
+        if (category != null) 'category': category,
       };
 
   static DisplayState? fromJson(Map<String, dynamic>? json) {
@@ -135,6 +180,9 @@ class DisplayState extends Equatable {
       showTitleOverCover: showTitleOverCover,
       tagsOnList: tagsOnList,
       gridSize: gridSize,
+      other: _displayTypeFromString(json['other_type'] as String?),
+      grouping: BookGrouping.values.asNameMap()[json['grouping']],
+      category: json['category'] as String?,
     );
   }
 
@@ -176,5 +224,8 @@ class DisplayState extends Equatable {
         showTitleOverCover,
         tagsOnList,
         gridSize,
+        _other,
+        grouping,
+        category,
       ];
 }

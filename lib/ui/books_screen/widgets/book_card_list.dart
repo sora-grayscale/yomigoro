@@ -42,7 +42,7 @@ class BookCardList extends StatelessWidget {
   /// What the books are sorted by, in a word or two
   SortType? _sortType(BuildContext context) =>
       context.select((DisplayCubit cubit) => cubit.state.sortAttributesOnList)
-          ? sortBlocOf(context, book.status, listen: true).state.sortType
+          ? sortBlocOf(context, ShelfTab.of(book), listen: true).state.sortType
           : null;
 
   String? _sortAttribute(SortType? sortedBy) {

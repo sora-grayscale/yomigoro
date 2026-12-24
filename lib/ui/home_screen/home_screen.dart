@@ -31,7 +31,6 @@ import 'package:openreads/model/book.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/ui/add_book_screen/add_book_screen.dart';
 import 'package:openreads/ui/books_screen/books_screen.dart';
-import 'package:openreads/ui/display_screen/display_screen.dart';
 import 'package:openreads/ui/friends_screen/card_sync_trigger.dart';
 import 'package:openreads/ui/friends_screen/friends_screen.dart';
 import 'package:openreads/ui/friends_screen/reading_cards_sheet.dart';
@@ -58,18 +57,6 @@ class _HomeScreenState extends State<HomeScreen> {
   int currentPageIndex = 0;
 
   late double appBarHeight;
-
-  void goToDisplayScreen() {
-    FocusManager.instance.primaryFocus?.unfocus();
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) =>
-            DisplayScreen(library: bookCubit.allBooksNow ?? const []),
-      ),
-    );
-  }
 
   void goToSettingsScreen() {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -168,11 +155,6 @@ class _HomeScreenState extends State<HomeScreen> {
         PopupMenuItem(
           onTap: _goToUnfinished,
           child: Text(LocaleKeys.shelf_unfinished.tr(args: ['$unfinished'])),
-        ),
-      if (shelf)
-        PopupMenuItem(
-          onTap: goToDisplayScreen,
-          child: Text(LocaleKeys.display.tr()),
         ),
       PopupMenuItem(
         onTap: goToSettingsScreen,

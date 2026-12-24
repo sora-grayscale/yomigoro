@@ -4,114 +4,137 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/book_category.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
-import 'package:openreads/logic/bloc/sort_bloc/sort_event.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
+import 'package:openreads/logic/ja/shelf_classifier.dart';
+import 'package:openreads/main.dart';
+import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/books_screen/widgets/classify_sheet.dart';
 import 'package:openreads/ui/books_screen/widgets/filters.dart';
-import 'package:openreads/ui/common/choice_pill.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/home_screen/widgets/sort_bottom_sheet.dart';
 
-/// What a list of the shelf is looked through by, above its books: the
-/// order and filters, the authors, and how many books there are
+/// Above the books of a tab: which of them are shown and how many, and the
+/// way to all of how they are shown
 class BrowseRow extends StatelessWidget {
   const BrowseRow({
     super.key,
-    required this.status,
+    required this.tab,
     required this.shown,
-    required this.all,
-    this.categories = const [],
+    required this.books,
   });
 
-  /// Of the books of the list
-  final BookStatus status;
+  final ShelfTab tab;
 
-  /// The books the filters leave, of [all]
+  /// How many the category and the filters leave
   final int shown;
-  final int all;
 
-  /// Those the books are of
-  final List<BookCategory> categories;
+  /// All of the tab
+  final List<Book> books;
 
   @override
   Widget build(BuildContext context) {
-    final bloc = sortBlocOf(context, status, listen: true);
-    final state = bloc.state;
-    final filtered = shown != all;
-    final byAuthor = state.grouping == BookGrouping.author;
+    final filtered = sortBlocOf(context, tab, listen: true).state.hasFilters;
+    final display = context.watch<DisplayCubit>().state;
+    final category = BookCategory.of(display.category);
     final text = DiaryText(context);
+    final name = category?.label.tr() ?? LocaleKeys.diary_kind_all.tr();
+    // books hidden by filters are always told
+    final count = filtered
+        ? LocaleKeys.books_count_of
+            .tr(args: ['$shown', '${_in(category).length}'])
+        : display.showNumberOfBooks
+            ? LocaleKeys.books_count.tr(args: ['$shown'])
+            : null;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
       child: Row(children: [
         Expanded(
-          child: ShaderMask(
-            shaderCallback: (box) => LinearGradient(
-              colors: const [Colors.black, Colors.transparent],
-              stops: [1 - (20 / box.width).clamp(0.0, 1.0), 1],
-            ).createShader(box),
-            blendMode: BlendMode.dstIn,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(right: 20),
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                IconButton(
-                  onPressed: () => showSortSheet(context),
-                  // the dot is only seen
-                  tooltip: state.hasFilters
-                      ? '${LocaleKeys.sort_filter.tr()}\n'
-                          '${LocaleKeys.filters_on.tr()}'
-                      : LocaleKeys.sort_filter.tr(),
-                  icon: Badge(
-                    isLabelVisible: state.hasFilters,
-                    backgroundColor: Theme.of(context).colorScheme.primary,
-                    child: const Icon(Icons.tune_rounded, size: 22),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PopupMenuButton<VoidCallback>(
+              tooltip: LocaleKeys.browse_category.tr(),
+              position: PopupMenuPosition.under,
+              onSelected: (action) => action(),
+              itemBuilder: (_) => _menu(context, category),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(children: [
+                        TextSpan(text: name, style: text.title),
+                        if (count != null)
+                          TextSpan(text: '  $count', style: text.meta),
+                      ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                ChoicePill(
-                  label: LocaleKeys.by_author.tr(),
-                  selected: byAuthor,
-                  onSelected: (on) => bloc.add(ChangeGroupingEvent(
-                      on ? BookGrouping.author : BookGrouping.series)),
-                ),
-                if (categories.isNotEmpty)
-                  Container(
-                    width: 1,
-                    height: 20,
-                    margin: const EdgeInsets.only(left: 12, right: 4),
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                for (final category in categories) ...[
-                  const SizedBox(width: 8),
-                  ChoicePill(
-                    label: category.label.tr(),
-                    selected: state.category == category.name,
-                    onSelected: (on) => bloc
-                        .add(ChangeCategoryEvent(on ? category.name : null)),
-                  ),
-                ],
-                const ClassifyChip(),
-              ]),
+                  Icon(Icons.keyboard_arrow_down_rounded,
+                      size: 20, color: text.colors.onSurfaceVariant),
+                ]),
+              ),
             ),
           ),
         ),
-        BlocBuilder<DisplayCubit, DisplayState>(builder: (context, display) {
-          // books hidden by filters are always told
-          if (!display.showNumberOfBooks && !filtered) return const SizedBox();
-          return Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: Text(
-              filtered
-                  ? LocaleKeys.books_count_of.tr(args: ['$shown', '$all'])
-                  : LocaleKeys.books_count.tr(args: ['$all']),
-              style: filtered
-                  ? text.meta?.copyWith(color: text.colors.primary)
-                  : text.meta,
-            ),
-          );
-        }),
+        IconButton(
+          onPressed: () => showSortSheet(context),
+          // the dot is only seen
+          tooltip: filtered
+              ? '${LocaleKeys.display.tr()}\n${LocaleKeys.filters_on.tr()}'
+              : LocaleKeys.display.tr(),
+          icon: Badge(
+            isLabelVisible: filtered,
+            backgroundColor: text.colors.primary,
+            child: const Icon(Icons.tune_rounded, size: 22),
+          ),
+        ),
       ]),
     );
+  }
+
+  Iterable<Book> _in(BookCategory? category) => category == null
+      ? books
+      : books.where((book) => categoryOf(book) == category);
+
+  List<PopupMenuEntry<VoidCallback>> _menu(
+      BuildContext context, BookCategory? chosen) {
+    final display = context.read<DisplayCubit>();
+    PopupMenuEntry<VoidCallback> item(BookCategory? category) =>
+        CheckedPopupMenuItem(
+          checked: category == chosen,
+          value: () => display.setCategory(category?.name),
+          child: Row(children: [
+            Expanded(
+              child:
+                  Text(category?.label.tr() ?? LocaleKeys.diary_kind_all.tr()),
+            ),
+            const SizedBox(width: 16),
+            Text('${_in(category).length}', style: DiaryText(context).meta),
+          ]),
+        );
+
+    final progress = ShelfClassifier.shelf.progress.value;
+    final running = progress?.running ?? false;
+    return [
+      item(null),
+      for (final category in categoriesIn(books, and: chosen)) item(category),
+      // while there are some it isn't known of
+      if (running ||
+          ShelfClassifier.pending(bookCubit.allBooksNow ?? const [])
+              .isNotEmpty) ...[
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: () {
+            if (context.mounted) showClassifySheet(context);
+          },
+          child: Text(running
+              ? LocaleKeys.classify_running
+                  .tr(args: ['${progress!.done}', '${progress.total}'])
+              : LocaleKeys.classify.tr()),
+        ),
+      ],
+    ];
   }
 }

@@ -24,6 +24,8 @@ class AuthorShelves extends StatefulWidget {
     required this.status,
     this.top,
     this.header,
+    this.footer,
+    this.enableSelection = true,
   });
 
   final List<AuthorShelf> shelves;
@@ -37,6 +39,12 @@ class AuthorShelves extends StatefulWidget {
 
   /// A sliver under [top]
   final Widget? header;
+
+  /// A sliver under the shelves
+  final Widget? footer;
+
+  /// Whether a long press chooses a book
+  final bool enableSelection;
 
   @override
   State<AuthorShelves> createState() => _AuthorShelvesState();
@@ -72,11 +80,13 @@ class _AuthorShelvesState extends State<AuthorShelves>
   }
 
   void _select(Book book) {
+    if (!widget.enableSelection) return;
     if (book.id == null || widget.seriesGroups[book.id] != null) return;
     context.read<SelectedBooksCubit>().onBookPressed(book.id!);
   }
 
-  String _heroTag(Book book) => 'author_${widget.status.name}_${book.id}';
+  String _heroTag(Book book) =>
+      'author_${widget.enableSelection ? widget.status.name : 'wanted'}_${book.id}';
 
   @override
   Widget build(BuildContext context) {
@@ -86,12 +96,13 @@ class _AuthorShelvesState extends State<AuthorShelves>
       if (widget.top != null) SliverToBoxAdapter(child: widget.top),
       if (widget.header != null) widget.header!,
       SliverPadding(
-        padding: const EdgeInsets.only(bottom: 90),
+        padding: EdgeInsets.only(bottom: widget.footer == null ? 90 : 0),
         sliver: SliverList.builder(
           itemCount: widget.shelves.length,
           itemBuilder: (context, i) => _shelf(widget.shelves[i], selected),
         ),
       ),
+      if (widget.footer != null) widget.footer!,
     ]);
   }
 

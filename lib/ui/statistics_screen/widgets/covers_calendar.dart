@@ -19,18 +19,23 @@ import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
 import 'package:openreads/ui/statistics_screen/widgets/book_records.dart';
+import 'package:openreads/ui/statistics_screen/widgets/stats_header.dart';
 
 /// A month of all that was read and seen: the covers of the works seen and
 /// the books finished on its days, and a line under the days read on. A
 /// cover is an event, so a book read for ten days isn't there ten times.
 class CoversCalendar extends StatefulWidget {
-  const CoversCalendar({super.key, required this.books, this.year});
+  const CoversCalendar(
+      {super.key, required this.books, this.year, this.of = StatsOf.all});
 
   /// The books of the shelf, not the copies of the statistics
   final List<Book> books;
 
   /// The year whose months are shown, null for all
   final int? year;
+
+  /// Whether books, works seen or both are on it
+  final StatsOf of;
 
   @override
   State<CoversCalendar> createState() => _CoversCalendarState();
@@ -86,6 +91,13 @@ class _CoversCalendarState extends State<CoversCalendar>
         _newDay);
   }
 
+  // what the calendar is of, the rest as if it weren't there
+  DiaryFile get _diary =>
+      widget.of.hasSeen ? Diary.current.value : const DiaryFile([], []);
+  List<ReadingLogEntry> get _log =>
+      widget.of.hasBooks ? ReadingLog.entries.value : const [];
+  List<Book> get _books => widget.of.hasBooks ? widget.books : const [];
+
   static String _step(String month, int by) {
     final date = DateTime(
         int.parse(month.substring(0, 4)), int.parse(month.substring(5)) + by);
@@ -94,10 +106,9 @@ class _CoversCalendarState extends State<CoversCalendar>
 
   /// The month of all that was read and seen, the newest first
   List<String> _months() => {
-        ...diaryMonths(Diary.current.value.entries),
-        for (final day in booksFinishedByDay(widget.books).keys)
-          day.substring(0, 7),
-        for (final entry in ReadingLog.entries.value)
+        ...diaryMonths(_diary.entries),
+        for (final day in booksFinishedByDay(_books).keys) day.substring(0, 7),
+        for (final entry in _log)
           ReadingLogEntry.dayKey(entry.day).substring(0, 7),
       }.where((month) => widget.year == null || _in(month)).toList()
         ..sort((a, b) => b.compareTo(a));
@@ -179,9 +190,9 @@ class _CoversCalendarState extends State<CoversCalendar>
   }
 
   Widget _build(BuildContext context) {
-    final diary = Diary.current.value;
-    final log = readingDays(ReadingLog.entries.value);
-    final finished = booksFinishedByDay(widget.books);
+    final diary = _diary;
+    final log = readingDays(_log);
+    final finished = booksFinishedByDay(_books);
     final months = _months();
     final today = Diary.today();
     final now = today.substring(0, 7);
@@ -272,7 +283,7 @@ class _CoversCalendarState extends State<CoversCalendar>
               },
               finished: finished,
               books: {
-                for (final book in widget.books)
+                for (final book in _books)
                   if (book.id != null) book.id!: book,
               },
             ),

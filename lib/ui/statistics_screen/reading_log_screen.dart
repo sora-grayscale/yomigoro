@@ -16,14 +16,16 @@ import 'package:openreads/ui/diary_screen/diary_motion.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/statistics_screen/widgets/book_records.dart';
 import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
+import 'package:openreads/ui/statistics_screen/widgets/stats_header.dart';
 
 /// All that was read and seen, by day, the newest first
-Route<void> readingLogRoute(List<Book> books) => MaterialPageRoute(
+Route<void> readingLogRoute(List<Book> books, {StatsOf of = StatsOf.all}) =>
+    MaterialPageRoute(
       builder: (_) => StreamBuilder<List<Book>>(
         stream: bookCubit.allBooks,
         initialData: bookCubit.allBooksNow ?? books,
         builder: (context, shelf) =>
-            ReadingLogScreen(books: shelf.data ?? books),
+            ReadingLogScreen(books: shelf.data ?? books, of: of),
       ),
     );
 
@@ -131,10 +133,12 @@ Widget _contentOf(BuildContext context, _Row row, String place, bool flush) {
 
 /// The last days of the log, under the calendar, and the way to all of it
 class LatestLog extends StatelessWidget {
-  const LatestLog({super.key, required this.books, this.year});
+  const LatestLog(
+      {super.key, required this.books, this.year, this.of = StatsOf.all});
 
   final List<Book> books;
   final int? year;
+  final StatsOf of;
 
   static const days = 3;
 
@@ -146,10 +150,12 @@ class LatestLog extends StatelessWidget {
         listenable: Listenable.merge([Diary.current, ReadingLog.entries]),
         builder: (context, _) {
           final rows = _rowsOf(context, books, Diary.current.value,
-              year: year, days: days);
+              read: of.hasBooks, seen: of.hasSeen, year: year, days: days);
           // those with no day are only in all of it
           if (rows.isEmpty &&
-              (year != null || Diary.current.value.entries.isEmpty)) {
+              (year != null ||
+                  !of.hasSeen ||
+                  Diary.current.value.entries.isEmpty)) {
             return const SizedBox.shrink();
           }
           return Column(
@@ -160,13 +166,17 @@ class LatestLog extends StatelessWidget {
                 button: true,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () =>
-                      Navigator.of(context).push(readingLogRoute(books)),
+                  onTap: () => Navigator.of(context)
+                      .push(readingLogRoute(books, of: of)),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Row(children: [
                       Expanded(
-                        child: Text(LocaleKeys.reading_log.tr(),
+                        child: Text(
+                            (of == StatsOf.seen
+                                    ? LocaleKeys.seen_log
+                                    : LocaleKeys.reading_log)
+                                .tr(),
                             style: DiaryText(context).heading),
                       ),
                       Icon(Icons.chevron_right_rounded,
@@ -184,9 +194,13 @@ class LatestLog extends StatelessWidget {
 }
 
 class ReadingLogScreen extends StatefulWidget {
-  const ReadingLogScreen({super.key, required this.books});
+  const ReadingLogScreen(
+      {super.key, required this.books, this.of = StatsOf.all});
 
   final List<Book> books;
+
+  /// What is shown at first
+  final StatsOf of;
 
   @override
   State<ReadingLogScreen> createState() => _ReadingLogScreenState();
@@ -194,7 +208,8 @@ class ReadingLogScreen extends StatefulWidget {
 
 class _ReadingLogScreenState extends State<ReadingLogScreen> {
   // null for books and works together
-  bool? _booksOnly;
+  late bool? _booksOnly =
+      widget.of == StatsOf.all ? null : widget.of == StatsOf.books;
 
   @override
   Widget build(BuildContext context) => Scaffold(

@@ -18,6 +18,7 @@ import 'package:openreads/logic/bloc/sort_bloc/sort_finished_books_bloc.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_for_later_books_bloc.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_in_progress_books_bloc.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_unfinished_books_bloc.dart';
+import 'package:openreads/logic/bloc/sort_bloc/sort_wanted_books_bloc.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/logic/diary/diary_lookup.dart';
@@ -86,6 +87,7 @@ Widget testApp(
         BlocProvider(create: (_) => SortInProgressBooksBloc()),
         BlocProvider(create: (_) => SortForLaterBooksBloc()),
         BlocProvider(create: (_) => SortUnfinishedBooksBloc()),
+        BlocProvider(create: (_) => SortWantedBooksBloc()),
       ],
       child: MaterialApp(
         scaffoldMessengerKey: messenger,
