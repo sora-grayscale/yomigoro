@@ -295,6 +295,7 @@ class _About extends StatefulWidget {
 
 class _AboutState extends State<_About> {
   FoundOverview? _found;
+  int _asked = 0;
 
   @override
   void initState() {
@@ -318,9 +319,10 @@ class _AboutState extends State<_About> {
   final _settings = Listenable.merge([DiaryCovers.enabled, DiaryCovers.round]);
 
   Future<void> _find() async {
-    final work = widget.work;
-    final found = await DiaryCovers.overviewOf(work);
-    if (mounted && work == widget.work) setState(() => _found = found);
+    final asked = ++_asked;
+    final found = await DiaryCovers.overviewOf(widget.work);
+    // another was asked for meanwhile, of other settings
+    if (mounted && asked == _asked) setState(() => _found = found);
   }
 
   @override

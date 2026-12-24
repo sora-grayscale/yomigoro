@@ -29,7 +29,7 @@ class _Finder extends CoverFinder {
   }
 
   @override
-  Future<FoundOverview?> overview(String kind, Map<Object?, Object?> ids,
+  Future<FoundOverview?> overview(List<String> paths,
       {required String tmdbKey}) async {
     askedAbout++;
     if (down) throw StateError('down');
@@ -295,41 +295,59 @@ void main() {
   group('what a work is about', () {
     setUp(() => DiaryCovers.ownKey.value = 'k');
 
+    Map<String, Object?> film({String number = '1'}) => {
+          ..._work(),
+          'external_ids': {'wikidata': 'Q1', 'tmdb_movie': number},
+        };
+
+    test('of its number, and not asked with a cover of my own', () async {
+      expect(await DiaryCovers.overviewOf(film()), isNull);
+      finder.about = const FoundOverview('あらすじ', 'https://example.com/1');
+      // the first is known to have none, another number may have one
+      expect(await DiaryCovers.overviewOf(film()), isNull);
+      expect(await DiaryCovers.overviewOf(film(number: '2')), isNotNull);
+      expect(await DiaryCovers.overviewOf(_work()), isNull);
+      expect(finder.askedAbout, 2);
+      await DiaryCovers.setOwn('a', [1]);
+      expect(await DiaryCovers.overviewOf(film(number: '3')), isNull);
+      expect(finder.askedAbout, 2);
+    });
+
     test('found once, asked again after five months, gone by six', () async {
       finder.about = const FoundOverview('あらすじ', 'https://example.com/1');
-      expect((await DiaryCovers.overviewOf(_work()))!.text, 'あらすじ');
+      expect((await DiaryCovers.overviewOf(film()))!.text, 'あらすじ');
       restart();
-      expect((await DiaryCovers.overviewOf(_work()))!.page,
+      expect((await DiaryCovers.overviewOf(film()))!.page,
           'https://example.com/1');
       expect(finder.askedAbout, 1);
 
       finder.down = true;
       now = now.add(const Duration(days: 151));
       restart();
-      expect((await DiaryCovers.overviewOf(_work()))!.text, 'あらすじ');
+      expect((await DiaryCovers.overviewOf(film()))!.text, 'あらすじ');
       expect(finder.askedAbout, 2);
       now = now.add(const Duration(days: 30));
       restart();
-      expect(await DiaryCovers.overviewOf(_work()), isNull);
+      expect(await DiaryCovers.overviewOf(film()), isNull);
     });
 
     test('none is remembered for two weeks', () async {
-      expect(await DiaryCovers.overviewOf(_work()), isNull);
+      expect(await DiaryCovers.overviewOf(film()), isNull);
       restart();
-      expect(await DiaryCovers.overviewOf(_work()), isNull);
+      expect(await DiaryCovers.overviewOf(film()), isNull);
       expect(finder.askedAbout, 1);
       now = now.add(const Duration(days: 15));
       restart();
-      await DiaryCovers.overviewOf(_work());
+      await DiaryCovers.overviewOf(film());
       expect(finder.askedAbout, 2);
     });
 
     test('not asked while covers are off, nor without a key', () async {
       DiaryCovers.enabled.value = false;
-      expect(await DiaryCovers.overviewOf(_work()), isNull);
+      expect(await DiaryCovers.overviewOf(film()), isNull);
       DiaryCovers.enabled.value = true;
       DiaryCovers.ownKey.value = '';
-      expect(await DiaryCovers.overviewOf(_work()), isNull);
+      expect(await DiaryCovers.overviewOf(film()), isNull);
       expect(finder.askedAbout, 0);
     });
   });

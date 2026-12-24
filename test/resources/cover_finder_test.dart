@@ -98,22 +98,22 @@ void main() {
       'api.themoviedb.org/3/movie/129': {'overview': ' 千尋は十歳の少女。\n'},
     });
     final finder = CoverFinder(client: sites.client);
-    final found = await finder.overview(
-        'anime',
-        {
-          'tmdb_movie': '129',
-          'tmdb_tv': '9',
-        },
-        tmdbKey: 'k');
+    final paths =
+        CoverFinder.tmdbPaths('anime', {'tmdb_movie': '129', 'tmdb_tv': '9'});
+    expect(paths, ['tv/9', 'movie/129']);
+    final found = await finder.overview(paths, tmdbKey: 'k');
     expect(found!.text, '千尋は十歳の少女。');
     expect(found.page, 'https://www.themoviedb.org/movie/129');
     expect(sites.requests.map((e) => e.url.queryParameters['language']),
         ['ja-JP', 'ja-JP']);
-    expect(
-        await finder.overview('drama', {'tmdb_tv': '9'}, tmdbKey: 'k'), isNull);
-    expect(await finder.overview('movie', {'tmdb_movie': '129'}, tmdbKey: ''),
-        isNull);
-    expect(sites.requests, hasLength(3));
+    expect(await finder.overview(['tv/9'], tmdbKey: 'k'), isNull);
+    // a key refused isn't that there is none, and isn't sent again
+    sites.refusing = {'api.themoviedb.org'};
+    for (var i = 0; i < 2; i++) {
+      await expectLater(
+          finder.overview(['tv/9'], tmdbKey: 'k'), throwsStateError);
+    }
+    expect(sites.requests, hasLength(4));
   });
 
   test('without a key TMDB is not asked', () async {

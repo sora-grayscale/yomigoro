@@ -72,7 +72,7 @@ class CoverFinder {
     }
 
     if (tmdbKey.isNotEmpty && tmdbKey != _refused) {
-      for (final path in _tmdbPaths(kind, ids)) {
+      for (final path in tmdbPaths(kind, ids)) {
         final cover = await attempt<FoundCover?>(() => _tmdb(path, tmdbKey));
         if (cover != null) return cover;
       }
@@ -103,25 +103,26 @@ class CoverFinder {
     return value is String && _plainId.hasMatch(value) ? value : null;
   }
 
-  // TMDb's numbers are of films and series apart
-  static Iterable<String> _tmdbPaths(String kind, Map<Object?, Object?> ids) {
+  /// Where a work of [kind] is on TMDb, the likeliest first: its numbers
+  /// are of films and series apart
+  static List<String> tmdbPaths(String kind, Map<Object?, Object?> ids) {
     final movie = _idOf(ids, 'tmdb_movie');
     final tv = _idOf(ids, 'tmdb_tv');
     final paths = [
       if (movie != null) 'movie/$movie',
       if (tv != null) 'tv/$tv',
     ];
-    return kind == diaryMovie ? paths : paths.reversed;
+    return kind == diaryMovie ? paths : paths.reversed.toList();
   }
 
-  /// What a work of [kind] is about, from TMDb by its number there; null
-  /// when it has nothing in Japanese. Throws when it couldn't be told.
-  Future<FoundOverview?> overview(String kind, Map<Object?, Object?> ids,
+  /// What the work at [paths] is about, the first that has it in Japanese;
+  /// null when none has. Throws when it couldn't be told, as when the key
+  /// is refused.
+  Future<FoundOverview?> overview(List<String> paths,
       {required String tmdbKey}) async {
-    if (tmdbKey.isEmpty) return null;
-    for (final path in _tmdbPaths(kind, ids)) {
-      if (tmdbKey == _refused) return null;
-      final data = await _tmdbJson(path, tmdbKey);
+    for (final path in paths) {
+      final data = tmdbKey == _refused ? null : await _tmdbJson(path, tmdbKey);
+      if (tmdbKey == _refused) throw StateError('The key is refused');
       final text = data?['overview'];
       if (text is String && text.trim().isNotEmpty) {
         return FoundOverview(text.trim(), 'https://www.themoviedb.org/$path');

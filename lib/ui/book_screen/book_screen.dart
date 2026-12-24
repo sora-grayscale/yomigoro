@@ -424,7 +424,7 @@ class BookScreen extends StatelessWidget {
               // it may tell what is still to be read, or was in the
               // volumes before
               folded: state.status == BookStatus.inProgress ||
-                  (state.seriesVolume ?? 1) > 1,
+                  (state.seriesInfo.volume ?? 1) > 1,
             ),
           )
         : const SizedBox();
