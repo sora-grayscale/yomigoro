@@ -871,6 +871,13 @@ abstract class LocaleKeys {
   static const group_not_wanted = 'group_not_wanted';
   static const of_tab = 'of_tab';
   static const filter = 'filter';
+  static const auto_backup = 'auto_backup';
+  static const auto_backup_off = 'auto_backup_off';
+  static const auto_backup_on = 'auto_backup_on';
+  static const auto_backup_failed = 'auto_backup_failed';
+  static const auto_backup_folder = 'auto_backup_folder';
+  static const last_backup = 'last_backup';
+  static const last_backup_none = 'last_backup_none';
   static const calendar_empty = 'calendar_empty';
   static const calendar_deleted_book = 'calendar_deleted_book';
   static const diary_filter_in_records = 'diary_filter_in_records';

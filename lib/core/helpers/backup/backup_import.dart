@@ -87,11 +87,16 @@ class BackupImport {
   }
 
   static bool _restoring = false;
+  static bool get restoring => _restoring;
+
+  /// How many were begun, to know of one meanwhile
+  static int restores = 0;
 
   /// One at a time: they would take each other's files
   static Future<void> _alone(Future<void> Function() restore) async {
     if (_restoring) return;
     _restoring = true;
+    restores++;
     try {
       await restore();
     } finally {

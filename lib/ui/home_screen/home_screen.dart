@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show KeepAliveParentDataMixin;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
+import 'package:openreads/ui/home_screen/widgets/auto_backup_trigger.dart';
 import 'package:openreads/ui/common/surfaces.dart';
 import 'package:openreads/core/themes/app_motion.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
@@ -387,7 +388,8 @@ class _HomeScreenState extends State<HomeScreen> {
           return BlocBuilder<SelectedBooksCubit, List<int>>(
               builder: (context, list) {
             return CardSyncTrigger(
-                child: PopScope(
+                child: AutoBackupTrigger(
+                    child: PopScope(
               canPop: list.isEmpty && currentPageIndex == _booksPage,
               onPopInvokedWithResult: (didPop, result) {
                 if (didPop) {
@@ -437,7 +439,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-            ));
+            )));
           });
         } else {
           return const SizedBox();
