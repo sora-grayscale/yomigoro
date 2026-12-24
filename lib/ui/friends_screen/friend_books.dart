@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/common/choice_pill.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
@@ -283,12 +284,10 @@ class _FriendBooksState extends State<FriendBooks> {
           spacing: 8,
           children: [
             for (final byAuthor in [false, true])
-              ChoiceChip(
-                label: Text(
+              ChoicePill(
+                label:
                     (byAuthor ? LocaleKeys.by_author : LocaleKeys.friend_newest)
-                        .tr()),
-                labelStyle: diaryChipText(context, byAuthor == _byAuthor),
-                showCheckmark: false,
+                        .tr(),
                 selected: byAuthor == _byAuthor,
                 onSelected: (_) => setState(() => _byAuthor = byAuthor),
               ),

@@ -8,6 +8,7 @@ import 'package:openreads/logic/bloc/sort_bloc/sort_event.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/ui/books_screen/widgets/classify_sheet.dart';
 import 'package:openreads/ui/books_screen/widgets/filters.dart';
+import 'package:openreads/ui/common/choice_pill.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/home_screen/widgets/sort_bottom_sheet.dart';
 
@@ -61,7 +62,7 @@ class BrowseRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              _Pill(
+              ChoicePill(
                 label: LocaleKeys.by_author.tr(),
                 selected: byAuthor,
                 onSelected: (on) => bloc.add(ChangeGroupingEvent(
@@ -69,7 +70,7 @@ class BrowseRow extends StatelessWidget {
               ),
               for (final category in categories) ...[
                 const SizedBox(width: 8),
-                _Pill(
+                ChoicePill(
                   label: category.label.tr(),
                   selected: state.category == category.name,
                   onSelected: (on) =>
@@ -96,37 +97,6 @@ class BrowseRow extends StatelessWidget {
           );
         }),
       ]),
-    );
-  }
-}
-
-/// Quiet until it is on, then the strongest of the row
-class _Pill extends StatelessWidget {
-  const _Pill({
-    required this.label,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final String label;
-  final bool selected;
-  final ValueChanged<bool> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return FilterChip(
-      label: Text(label),
-      selected: selected,
-      showCheckmark: false,
-      side: BorderSide.none,
-      backgroundColor: colors.surfaceContainerHigh,
-      selectedColor: colors.inverseSurface,
-      labelStyle: TextStyle(
-        color: selected ? colors.onInverseSurface : colors.onSurface,
-        fontWeight: selected ? FontWeight.w600 : null,
-      ),
-      onSelected: onSelected,
     );
   }
 }
