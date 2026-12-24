@@ -120,6 +120,8 @@ class CurrentReadCard extends StatelessWidget {
     final total = (book.pages ?? 0) > 0 ? book.pages : null;
     final progress = readingProgress(book);
     final current = _pageOf(book);
+    // when it would be done says more than the bar's share again
+    final done = expectedFinish(book, ReadingLog.entries.value, DateTime.now());
     final title = [book.title, book.subtitle].whereType<String>().join(' ');
     final label = book.currentPage == null
         ? LocaleKeys.page_now.tr()
@@ -203,7 +205,14 @@ class CurrentReadCard extends StatelessWidget {
                     Text(
                         [
                           label,
-                          if (progress != null) '${(progress * 100).round()}%',
+                          if (done != null)
+                            LocaleKeys.finish_about.tr(args: [
+                              DateFormat.MMMd(Localizations.localeOf(context)
+                                      .toString())
+                                  .format(done)
+                            ])
+                          else if (progress != null)
+                            '${(progress * 100).round()}%',
                         ].join(' · '),
                         style: style.meta),
                     FilledButton(

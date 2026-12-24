@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:openreads/core/constants/enums/book_status.dart';
 import 'package:openreads/core/helpers/authors.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_log_entry.dart';
@@ -59,7 +60,8 @@ class FinishCount {
           if (reading.finishDate != null) reading.finishDate!,
       ];
       year += finishes.where((e) => e.year == now.year).length;
-      if (finishes.isNotEmpty &&
+      // one marked as read may have no dates
+      if ((finishes.isNotEmpty || each.status == BookStatus.read) &&
           author != null &&
           mainAuthor(each)?.key == author!.key) byAuthor++;
     }

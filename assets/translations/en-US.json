@@ -855,7 +855,7 @@
     "reading_log": "Reading log",
     "reading_log_all": "See the whole log",
     "log_started": "Started",
-    "log_pages": "p. {} → {}",
+    "finish_about": "done around {}",
     "calendar_empty": "Days you read, books you finish and what you watch appear here.",
     "calendar_deleted_book": "A deleted book",
     "diary_filter_in_records": "{} in your records",
