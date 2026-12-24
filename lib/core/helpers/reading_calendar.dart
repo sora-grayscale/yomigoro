@@ -1,3 +1,4 @@
+import 'package:openreads/core/constants/enums/book_status.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_log_entry.dart';
 
@@ -25,38 +26,81 @@ Map<DateTime, ReadingDay> readingDays(Iterable<ReadingLogEntry> log) {
   return days;
 }
 
-DateTime _midnight(DateTime time) => DateTime(time.year, time.month, time.day);
+/// The days read on, as they are on a day. Days no more than three apart
+/// belong together, so two days missed don't end a streak; the days
+/// counted are only those read on.
+class ReadingStreak {
+  ReadingStreak(Iterable<DateTime> days, DateTime today)
+      : today = _date(today) {
+    // a day ahead, of a clock set wrong, is of no streak
+    _read.addAll(days.map(_date).where((e) => !e.isAfter(this.today)));
 
-/// The days in a row books were read on until [today]; a day not read on
-/// yet today doesn't break it, it's still yesterday's
-int readingStreak(Iterable<DateTime> days, DateTime today) {
-  final read = days.map(_midnight).toSet();
-  var day = _midnight(today);
-  if (!read.contains(day)) day = DateTime(day.year, day.month, day.day - 1);
-
-  var streak = 0;
-  while (read.contains(day)) {
-    streak++;
-    day = DateTime(day.year, day.month, day.day - 1);
+    var run = 0;
+    DateTime? previous;
+    for (final day in _read.toList()..sort()) {
+      run = previous != null && _joined(previous, day) ? run + 1 : 1;
+      if (run > longest) longest = run;
+      previous = day;
+    }
+    // it goes on while a day read now would still belong to it
+    if (previous != null && _joined(previous, this.today)) this.days = run;
   }
-  return streak;
+
+  // the calendar day in UTC, where every day has 24 hours
+  static DateTime _date(DateTime day) =>
+      DateTime.utc(day.year, day.month, day.day);
+
+  static bool _joined(DateTime day, DateTime next) =>
+      next.difference(day).inDays <= 3;
+
+  final _read = <DateTime>{};
+
+  /// In UTC, as are the days asked of [read]
+  final DateTime today;
+
+  /// Read on in the streak of today, 0 when there is none
+  int days = 0;
+
+  /// The most there were in a streak
+  int longest = 0;
+
+  bool read(DateTime day) => _read.contains(_date(day));
+
+  bool get readToday => _read.contains(today);
+
+  /// The days read on of the last thirty
+  int get lately => _read.where((e) => today.difference(e).inDays < 30).length;
 }
 
-/// The most days in a row books were read on
-int longestStreak(Iterable<DateTime> days) {
-  final sorted = days.map(_midnight).toSet().toList()..sort();
-  var longest = 0;
-  var current = 0;
-  DateTime? previous;
-  for (final day in sorted) {
-    final next = previous == null
-        ? null
-        : DateTime(previous.year, previous.month, previous.day + 1);
-    current = day == next ? current + 1 : 1;
-    if (current > longest) longest = current;
-    previous = day;
+/// The book read on [day] as far as its dates tell, the one begun last;
+/// null when none was
+Book? bookReadOn(Iterable<Book> books, DateTime day) {
+  final date = DateTime(day.year, day.month, day.day);
+  Book? found;
+  DateTime? begun;
+  void take(Book book, DateTime start) {
+    if (start.isAfter(day) &&
+        ReadingLogEntry.dayKey(start) != ReadingLogEntry.dayKey(day)) return;
+    if (begun == null || start.isAfter(begun!)) {
+      found = book;
+      begun = start;
+    }
   }
-  return longest;
+
+  for (final book in books) {
+    if (book.deleted || book.id == null) continue;
+    final now = book.status == BookStatus.inProgress;
+    var dated = false;
+    for (final reading in book.readings) {
+      final start = reading.startDate;
+      final finish = reading.finishDate;
+      if (start == null) continue;
+      dated = true;
+      if (finish == null ? now : !finish.isBefore(date)) take(book, start);
+    }
+    if (now && !dated) take(book, book.dateAdded);
+  }
+  return found;
 }
 
 /// The days and pages of a month

@@ -561,8 +561,6 @@ abstract class LocaleKeys {
   static const previous_month = 'previous_month';
   static const next_month = 'next_month';
   static const month_reading = 'month_reading';
-  static const reading_streak = 'reading_streak';
-  static const longest_streak = 'longest_streak';
   static const pages_short = 'pages_short';
   static const page_unit = 'page_unit';
   static const page_at = 'page_at';
@@ -815,6 +813,15 @@ abstract class LocaleKeys {
   static const classify_done = 'classify_done';
   static const classify_stopped = 'classify_stopped';
   static const classify_nothing = 'classify_nothing';
+  static const streak_days = 'streak_days';
+  static const streak_lately = 'streak_lately';
+  static const streak_days_read = 'streak_days_read';
+  static const streak_longest = 'streak_longest';
+  static const streak_rule = 'streak_rule';
+  static const streak_record = 'streak_record';
+  static const stats_more = 'stats_more';
+  static const stats_less = 'stats_less';
+  static const calendar_read_this_day = 'calendar_read_this_day';
   static const calendar_empty = 'calendar_empty';
   static const calendar_deleted_book = 'calendar_deleted_book';
   static const diary_filter_in_records = 'diary_filter_in_records';

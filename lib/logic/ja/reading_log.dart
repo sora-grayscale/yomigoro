@@ -77,6 +77,32 @@ class ReadingLog {
     return LoggedFinish(id, day, previous);
   }
 
+  /// [book] was read on [day], by a page not known: a day without pages
+  static Future<void> markDay(Book book, DateTime day) async {
+    final id = book.id;
+    if (id == null) return;
+    final date = _today(day);
+    await load();
+    if (entries.value.any((e) => e.bookId == id && e.day == date)) return;
+    // the pages of the day begin where the book is, if any are read yet
+    final page = book.currentPage ?? 0;
+    await _repo.restoreLogRow(id, date,
+        ReadingLogEntry(bookId: id, day: date, fromPage: page, toPage: page));
+    await load();
+  }
+
+  /// Takes back [markDay], unless pages came to the day since
+  static Future<void> unmarkDay(Book book, DateTime day) async {
+    final date = _today(day);
+    await load();
+    for (final entry in entries.value) {
+      if (entry.bookId == book.id && entry.day == date && entry.pages == 0) {
+        await _repo.restoreLogRow(entry.bookId, date, null);
+      }
+    }
+    await load();
+  }
+
   /// The log as it was before [finish]
   static Future<void> undoFinished(LoggedFinish finish) async {
     await _repo.restoreLogRow(finish.bookId, finish.day, finish.previous);
