@@ -13,6 +13,7 @@ import 'package:openreads/main.dart' show bookCubit;
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_log_entry.dart';
 import 'package:openreads/resources/repository.dart';
+import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
 import 'package:openreads/ui/books_screen/widgets/books_grid.dart';
 import 'package:openreads/ui/books_screen/widgets/books_list.dart';
 import 'package:openreads/ui/books_screen/widgets/current_read.dart';
@@ -181,6 +182,25 @@ void main() {
         width: 320,
         scale: 2);
     expect(find.textContaining('53%'), findsOneWidget);
+  });
+  testWidgets('covers are not built again while scrolling', (tester) async {
+    await pumpAt(
+        tester,
+        BlocProvider(
+            create: (_) => SelectedBooksCubit(),
+            child: BooksGrid(
+                books: [for (var i = 1; i < 60; i++) _book(i)],
+                listNumber: 1,
+                allBooksCount: 59,
+                gridType: DisplayType.grid,
+                gridSize: 3,
+                titleOverCover: true)),
+        width: 360,
+        scale: 1);
+    final before = tester.widget(find.byType(BookCover).at(4));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -30));
+    await tester.pump();
+    expect(tester.widget(find.byType(BookCover).at(4)), same(before));
   });
   testWidgets('compact progress is shown for volumes only', (tester) async {
     final first = _book(1);

@@ -5,7 +5,6 @@ import 'package:openreads/ui/book_screen/widgets/category_chip.dart';
 import 'package:openreads/core/helpers/book_category.dart';
 import 'package:openreads/logic/ja/book_memos.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
-import 'package:openreads/core/helpers/reading_moment.dart';
 import 'package:openreads/core/helpers/status_change.dart';
 import 'package:openreads/core/helpers/next_to_read.dart';
 import 'package:openreads/ui/book_screen/widgets/finish_book_sheet.dart';
@@ -20,6 +19,7 @@ import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/book_screen/widgets/widgets.dart';
+import 'package:openreads/ui/common/finish_book.dart';
 import 'package:openreads/ui/common/record_page.dart';
 import 'package:openreads/ui/common/synopsis.dart';
 import 'package:openreads/ui/similiar_books_screen/similiar_books_screen.dart';
@@ -84,39 +84,41 @@ class BookScreen extends StatelessWidget {
     }
   }
 
-  void _setCurrentPage(BuildContext context, Book book, int page) {
-    final updated = book.copyWith(currentPage: page);
-    context.read<CurrentBookCubit>().setBook(updated);
+  Future<void> _setCurrentPage(
+      BuildContext context, Book book, int page) async {
+    final currentBook = context.read<CurrentBookCubit>();
+    final before = book.currentPage;
+    currentBook.setBook(book.copyWith(currentPage: page));
 
-    final pages = book.pages;
-    if (pages == null || pages <= 0 || page < pages) {
-      recordPage(context, book, page);
-      return;
+    final saved = await recordPage(
+      context,
+      book,
+      page,
+      // finishing is asked, as it also asks the rating
+      onFinish: () {
+        // the book can have been edited or finished since, or left
+        if (!context.mounted) return;
+        final current = currentBook.state;
+        if (current.id != book.id || current.status != BookStatus.inProgress) {
+          return;
+        }
+        _changeStatusAction(context, BookStatus.inProgress, current);
+      },
+    );
+    if (saved) return;
+    // the page shown is one that was saved, which this one can be when only
+    // reading it again failed
+    Book? stored;
+    try {
+      stored =
+          book.id == null ? null : await bookCubit.repository.getBook(book.id!);
+    } catch (_) {}
+    final now = currentBook.state;
+    if (now.id == book.id && now.currentPage == page) {
+      final back = now.copyWith();
+      back.currentPage = stored == null ? before : stored.currentPage;
+      currentBook.setBook(back);
     }
-    ReadingLog.savePage(book, page);
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-
-    // the last page, finishing the book is asked as it also asks the rating
-    messenger.showSnackBar(SnackBar(
-      // the action is offered for a while, not until it's swiped away
-      persist: false,
-      duration: const Duration(seconds: 6),
-      content: Text(LocaleKeys.at_last_page.tr()),
-      action: SnackBarAction(
-        label: LocaleKeys.finish_reading.tr(),
-        onPressed: () {
-          // the book can have been edited or finished since, or left
-          if (!context.mounted) return;
-          final current = context.read<CurrentBookCubit>().state;
-          if (current.id != updated.id ||
-              current.status != BookStatus.inProgress) {
-            return;
-          }
-          _changeStatusAction(context, BookStatus.inProgress, current);
-        },
-      ),
-    ));
   }
 
   // the rating tapped on the stars, saved alone: the rest of the book can
@@ -170,17 +172,7 @@ class BookScreen extends StatelessWidget {
         DateTime.now(),
         rating: choice.rating,
       );
-      final count = FinishCount(
-          bookCubit.allBooksNow ?? const [], changed, DateTime.now());
-      done = [
-        LocaleKeys.marked_finished.tr(),
-        [
-          LocaleKeys.finish_year.tr(args: ['${count.year}']),
-          if (count.byAuthor > 1)
-            LocaleKeys.finish_author
-                .tr(args: [count.author!.name, '${count.byAuthor}']),
-        ].join(' · '),
-      ].join('\n');
+      done = finishedText(changed);
     } else if (status == BookStatus.forLater ||
         status == BookStatus.unfinished) {
       changed = startedBook(book, DateTime.now());
@@ -196,11 +188,13 @@ class BookScreen extends StatelessWidget {
     try {
       await bookCubit.updateBook(changed);
     } catch (_) {
-      if (loggedFinish != null) await ReadingLog.undoFinished(loggedFinish);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(LocaleKeys.internal_error.tr())));
       }
+      try {
+        if (loggedFinish != null) await ReadingLog.undoFinished(loggedFinish);
+      } catch (_) {}
       return;
     }
     if (!context.mounted) return;
@@ -220,17 +214,8 @@ class BookScreen extends StatelessWidget {
         action: SnackBarAction(
           label: LocaleKeys.undo.tr(),
           onPressed: () async {
-            // only what the change changed: e.g. a pin or a cover set
-            // since is kept
-            final now = before.id == null
-                ? null
-                : await bookCubit.repository.getBook(before.id!);
-            if (now == null) return;
-            final undone = undoneStatusChange(now, before);
-            await bookCubit.updateBook(undone);
-            if (loggedFinish != null) {
-              await ReadingLog.undoFinished(loggedFinish);
-            }
+            final undone = await undoStatus(before, loggedFinish);
+            if (undone == null) return;
             if (currentBook.state.id == undone.id) {
               currentBook.setBook(undone);
             }

@@ -39,7 +39,9 @@ env:
 jobs:
   ipa:
     name: Build an unsigned IPA
-    runs-on: macos-26
+    # the arm64 runners are often not to be had, and a job without one is
+    # cancelled after 15 minutes: github.com/actions/runner-images/issues/15291
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - name: Check out code

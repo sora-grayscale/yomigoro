@@ -1,12 +1,17 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/logic/cubit/book_cubit.dart';
+import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/main.dart' show bookCubit;
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_log_entry.dart';
 import 'package:openreads/resources/repository.dart';
+import 'package:openreads/ui/book_screen/widgets/finish_book_sheet.dart';
 import 'package:openreads/ui/common/record_page.dart';
 import 'package:openreads/ui/statistics_screen/widgets/streak.dart';
 
@@ -46,9 +51,45 @@ class _Repo extends Fake implements Repository {
 
   @override
   Future<List<ReadingLogEntry>> getReadingLog() async => rows;
+
+  @override
+  Future<Book?> getBook(int id) async => book;
+
+  Book book = _at(378);
+  bool finishFails = false;
+
+  @override
+  Future<ReadingLogEntry?> logFinished(
+          int bookId, int page, DateTime day) async =>
+      null;
+
+  int undoneLogs = 0;
+
+  @override
+  Future<void> restoreLogRow(
+      int bookId, DateTime day, ReadingLogEntry? previous) async {
+    undoneLogs++;
+  }
 }
 
 class _Shelf extends Fake implements BookCubit {
+  _Shelf(this.repo);
+
+  final _Repo Function() repo;
+
+  @override
+  Repository get repository => repo();
+
+  @override
+  List<Book>? get allBooksNow => [repo().book];
+
+  @override
+  Future<void> updateBook(Book book,
+      {Uint8List? cover, BuildContext? context}) async {
+    if (repo().finishFails) throw StateError('full');
+    repo().book = book;
+  }
+
   @override
   Future<void> refreshReadingPage(int id) async {}
 }
@@ -60,7 +101,7 @@ void main() {
   final now = DateTime.now();
 
   setUp(() async {
-    bookCubit = _Shelf();
+    bookCubit = _Shelf(() => repo);
     repo = _Repo([
       for (final ago in [3, 2, 1])
         ReadingLogEntry(
@@ -112,6 +153,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.byType(ReadingMoment), findsNothing);
+  });
+
+  late CurrentBookCubit opened;
+
+  Future<void> finish(WidgetTester tester) async {
+    // the book is open too, over the shelf
+    opened = CurrentBookCubit()..setBook(repo.book);
+    addTearDown(opened.close);
+    await tester.pumpWidget(BlocProvider.value(
+      value: opened,
+      child: testApp(const Text('ページ')),
+    ));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.text('ページ'));
+    expect(await recordPage(context, _at(360), 378), isTrue);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('読み終えた'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FinishBookSheet), findsOneWidget);
+    await tester.tap(find.descendant(
+        of: find.byType(FinishBookSheet), matching: find.text('読み終えた')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('on the last page the book is finished from here, and undone',
+      (tester) async {
+    await finish(tester);
+    expect(repo.book.status, BookStatus.read);
+    expect(opened.state.status, BookStatus.read);
+    await tester.tap(find.text('元に戻す'));
+    await tester.pumpAndSettle();
+    expect(repo.book.status, BookStatus.inProgress);
+    expect(repo.undoneLogs, 1);
+    expect(opened.state.status, BookStatus.inProgress);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a finish not saved takes its log back', (tester) async {
+    repo.finishFails = true;
+    await finish(tester);
+    expect(repo.book.status, BookStatus.inProgress);
+    expect(repo.undoneLogs, 1);
+    expect(find.byType(SnackBar), findsOneWidget);
   });
 
   testWidgets('recorded from the days, they close and it is told below',
