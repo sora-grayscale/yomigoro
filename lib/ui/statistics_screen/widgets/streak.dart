@@ -8,13 +8,24 @@ import 'package:openreads/logic/diary/diary_year.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/books_screen/widgets/current_read.dart';
+import 'package:openreads/ui/common/record_page.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
+import 'package:openreads/ui/statistics_screen/reading_log_screen.dart';
 
 /// The color of a day read today, and of nothing else: 3:1 on the page and
 /// on the tinted surface of either theme
 Color streakSignal(ColorScheme colors) => colors.brightness == Brightness.light
     ? const Color(0xffE4521B)
     : const Color(0xffFF6B35);
+
+/// The days read on or something was seen on, as they are now
+ReadingStreak streakNow([DateTime? now]) => ReadingStreak(
+      [
+        ...ReadingLog.entries.value.map((e) => e.day),
+        ...daysSeen(Diary.current.value),
+      ],
+      now ?? DateTime.now(),
+    );
 
 /// Tells [builder] of the days read on, as they are today: the log changes,
 /// and a day passes while the app is aside
@@ -47,18 +58,9 @@ class _StreakBuilderState extends State<StreakBuilder>
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: ReadingLog.entries,
-        builder: (context, log, _) => ValueListenableBuilder(
-          valueListenable: Diary.current,
-          builder: (context, diary, _) => widget.builder(
-            context,
-            ReadingStreak(
-              [...log.map((e) => e.day), ...daysSeen(diary)],
-              DateTime.now(),
-            ),
-          ),
-        ),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([ReadingLog.entries, Diary.current]),
+        builder: (context, _) => widget.builder(context, streakNow()),
       );
 }
 
@@ -339,11 +341,29 @@ class StreakSheet extends StatelessWidget {
                 if (!streak.readToday && book != null) ...[
                   const SizedBox(height: 20),
                   FilledButton(
-                    onPressed: () => askCurrentPage(context, book,
-                        onSave: (page) => ReadingLog.savePage(book, page)),
+                    onPressed: () => askCurrentPage(
+                      context,
+                      book,
+                      onSave: (page) async {
+                        // what it came to is told on the page below
+                        final sheet = ModalRoute.of(context);
+                        final navigator = Navigator.of(context);
+                        await recordPage(context, book, page);
+                        if (sheet?.isCurrent ?? false) navigator.pop();
+                      },
+                    ),
                     child: Text(LocaleKeys.streak_record.tr()),
                   ),
                 ],
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () {
+                    // what the sheet is over can be gone by now
+                    final navigator = Navigator.of(context)..pop();
+                    navigator.push(readingLogRoute(books));
+                  },
+                  child: Text(LocaleKeys.reading_log_all.tr()),
+                ),
               ],
             ),
           );

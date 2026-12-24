@@ -115,6 +115,9 @@ class DiaryEntryItem extends StatelessWidget {
     required this.item,
     required this.onOpenWork,
     this.dated = true,
+    this.sameDay = false,
+    this.heroTag,
+    this.flush = false,
   });
 
   final DiaryItem item;
@@ -125,6 +128,15 @@ class DiaryEntryItem extends StatelessWidget {
   /// Whether the day is told, not where all are of one
   final bool dated;
 
+  /// Tells the cover from that of the same entry elsewhere on the page
+  final String? heroTag;
+
+  /// Without a margin, where the page has one
+  final bool flush;
+
+  /// Under another of its day, which tells the day for both
+  final bool sameDay;
+
   @override
   Widget build(BuildContext context) {
     final entry = item.entry!;
@@ -133,45 +145,19 @@ class DiaryEntryItem extends StatelessWidget {
     final date = entry['date'] as String? ?? '';
     final text = entry['text'] as String?;
     final style = DiaryText(context);
-    final locale = Localizations.localeOf(context).toString();
-    final gutter = MediaQuery.textScalerOf(context).scale(36);
 
     return InkWell(
       // entries of a later version can't be edited here
       onTap: known ? () => showEntrySheet(context, entry: entry) : onOpenWork,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(dated ? 12 : 20, 10, 20, 10),
+        padding: flush
+            ? const EdgeInsets.symmetric(vertical: 10)
+            : EdgeInsets.fromLTRB(dated ? 12 : 20, 10, 20, 10),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (dated) ...[
-              SizedBox(
-                width: gutter,
-                child: date.length == 10
-                    ? Column(
-                        children: [
-                          Text(
-                            '${int.parse(date.substring(8))}',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          Text(
-                            DateFormat.E(locale).format(DateTime.parse(date)),
-                            style: style.meta,
-                          ),
-                        ],
-                      )
-                    // the heading has the month or year, the day isn't known
-                    : date.isNotEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              LocaleKeys.diary_day_unknown.tr(),
-                              style: style.meta,
-                              textAlign: TextAlign.center,
-                            ),
-                          )
-                        : null,
-              ),
+              DiaryDay(sameDay ? '' : date),
               const SizedBox(width: 12),
             ],
             Expanded(
@@ -238,7 +224,7 @@ class DiaryEntryItem extends StatelessWidget {
                   child: DiaryLanding(
                     entryId: entry['id'],
                     child: DiaryCoverHero(
-                      tag: tagOf(entry),
+                      tag: heroTag ?? tagOf(entry),
                       child: DiaryCoverImage(
                         work: item.work!,
                         // the words need the room when they are large
@@ -254,6 +240,46 @@ class DiaryEntryItem extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The day of a row at its left, or that it isn't known; the heading has
+/// the month or year. Only the room of it for ''.
+class DiaryDay extends StatelessWidget {
+  const DiaryDay(this.date, {super.key});
+
+  final String date;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DiaryText(context);
+    final locale = Localizations.localeOf(context).toString();
+    return SizedBox(
+      width: MediaQuery.textScalerOf(context).scale(36),
+      child: date.length == 10
+          ? Column(
+              children: [
+                Text(
+                  '${int.parse(date.substring(8))}',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                Text(
+                  DateFormat.E(locale).format(DateTime.parse(date)),
+                  style: style.meta,
+                ),
+              ],
+            )
+          : date.isNotEmpty
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    LocaleKeys.diary_day_unknown.tr(),
+                    style: style.meta,
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              : null,
     );
   }
 }

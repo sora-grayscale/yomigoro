@@ -26,6 +26,7 @@ import 'package:openreads/model/yearly_challenge.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/finished_books_screen/finished_books_screen.dart';
 import 'package:openreads/ui/similiar_books_screen/similiar_books_screen.dart';
+import 'package:openreads/ui/statistics_screen/reading_log_screen.dart';
 import 'package:openreads/ui/statistics_screen/widgets/widgets.dart';
 import 'package:openreads/ui/year_summary_screen/year_summary_screen.dart';
 
@@ -155,6 +156,7 @@ class Statistics extends StatelessWidget {
             if (year == null || (read && goalFirst)) const SizedBox(height: 12),
             // the one place to see all that was read and seen
             CoversCalendar(books: books, year: year),
+            LatestLog(books: books, year: year),
             if (read && goalFirst && !goalSet)
               _buildReadingGoal(context, state, year),
             if (read && seen)

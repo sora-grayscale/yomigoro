@@ -196,19 +196,6 @@ class _CoversCalendarState extends State<CoversCalendar>
         (year == null || _month.compareTo('${_digits(year)}-12') < 0);
     final still = MediaQuery.disableAnimationsOf(context);
     final style = DiaryText(context);
-    final numbers =
-        NumberFormat.decimalPattern(Localizations.localeOf(context).toString());
-
-    final read = monthReading(
-        log, int.parse(_month.substring(0, 4)), int.parse(_month.substring(5)));
-    final works = {for (final work in diary.works) work['id']: work};
-    final seen = [
-      for (final entry in diary.entries)
-        if (entry['type'] == diaryViewing &&
-            '${entry['date'] ?? ''}'.startsWith(_month))
-          works[entry['work_id']],
-    ];
-    final episodes = seen.any((work) => work != null && diaryEpisodic(work));
 
     return Padding(
       padding: const EdgeInsets.only(top: 16),
@@ -257,31 +244,7 @@ class _CoversCalendarState extends State<CoversCalendar>
               ),
             ],
           ),
-          // what a film-only or a book-only month doesn't have isn't told
-          if (read.days > 0 || seen.isNotEmpty)
-            Wrap(
-              spacing: 12,
-              children: [
-                if (read.days > 0)
-                  Text(
-                    LocaleKeys.calendar_read.tr(args: [
-                      LocaleKeys.month_reading.tr(
-                          args: ['${read.days}', numbers.format(read.pages)]),
-                    ]),
-                    style: style.meta,
-                  ),
-                if (seen.isNotEmpty)
-                  Text(
-                    LocaleKeys.calendar_seen.tr(args: [
-                      (episodes
-                              ? LocaleKeys.diary_count
-                              : LocaleKeys.diary_month_count)
-                          .tr(args: ['${seen.length}']),
-                    ]),
-                    style: style.meta,
-                  ),
-              ],
-            ),
+          MonthTotals(month: _month, diary: diary, log: log),
           const SizedBox(height: 12),
           AnimatedSwitcher(
             duration: still ? Duration.zero : const Duration(milliseconds: 220),
@@ -320,6 +283,60 @@ class _CoversCalendarState extends State<CoversCalendar>
           ],
         ],
       ),
+    );
+  }
+}
+
+/// The days and pages read in a month, and how much was seen
+class MonthTotals extends StatelessWidget {
+  const MonthTotals({
+    super.key,
+    required this.month,
+    required this.diary,
+    required this.log,
+  });
+
+  final String month;
+  final DiaryFile diary;
+  final Map<DateTime, ReadingDay> log;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DiaryText(context);
+    final numbers =
+        NumberFormat.decimalPattern(Localizations.localeOf(context).toString());
+    final read = monthReading(
+        log, int.parse(month.substring(0, 4)), int.parse(month.substring(5)));
+    final works = {for (final work in diary.works) work['id']: work};
+    final seen = [
+      for (final entry in diary.entries)
+        if (entry['type'] == diaryViewing &&
+            '${entry['date'] ?? ''}'.startsWith(month))
+          works[entry['work_id']],
+    ];
+    final episodes = seen.any((work) => work != null && diaryEpisodic(work));
+    // what a film-only or a book-only month doesn't have isn't told
+    if (read.days == 0 && seen.isEmpty) return const SizedBox.shrink();
+    return Wrap(
+      spacing: 12,
+      children: [
+        if (read.days > 0)
+          Text(
+            LocaleKeys.calendar_read.tr(args: [
+              LocaleKeys.month_reading
+                  .tr(args: ['${read.days}', numbers.format(read.pages)]),
+            ]),
+            style: style.meta,
+          ),
+        if (seen.isNotEmpty)
+          Text(
+            LocaleKeys.calendar_seen.tr(args: [
+              (episodes ? LocaleKeys.diary_count : LocaleKeys.diary_month_count)
+                  .tr(args: ['${seen.length}']),
+            ]),
+            style: style.meta,
+          ),
+      ],
     );
   }
 }

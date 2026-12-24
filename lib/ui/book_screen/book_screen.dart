@@ -5,6 +5,7 @@ import 'package:openreads/ui/book_screen/widgets/category_chip.dart';
 import 'package:openreads/core/helpers/book_category.dart';
 import 'package:openreads/logic/ja/book_memos.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
+import 'package:openreads/core/helpers/reading_moment.dart';
 import 'package:openreads/core/helpers/status_change.dart';
 import 'package:openreads/core/helpers/next_to_read.dart';
 import 'package:openreads/ui/book_screen/widgets/finish_book_sheet.dart';
@@ -19,6 +20,7 @@ import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/book_screen/widgets/widgets.dart';
+import 'package:openreads/ui/common/record_page.dart';
 import 'package:openreads/ui/similiar_books_screen/similiar_books_screen.dart';
 
 class BookScreen extends StatelessWidget {
@@ -83,13 +85,16 @@ class BookScreen extends StatelessWidget {
 
   void _setCurrentPage(BuildContext context, Book book, int page) {
     final updated = book.copyWith(currentPage: page);
-    ReadingLog.savePage(book, page);
     context.read<CurrentBookCubit>().setBook(updated);
 
+    final pages = book.pages;
+    if (pages == null || pages <= 0 || page < pages) {
+      recordPage(context, book, page);
+      return;
+    }
+    ReadingLog.savePage(book, page);
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
-    final pages = book.pages;
-    if (pages == null || pages <= 0 || page < pages) return;
 
     // the last page, finishing the book is asked as it also asks the rating
     messenger.showSnackBar(SnackBar(
@@ -164,7 +169,17 @@ class BookScreen extends StatelessWidget {
         DateTime.now(),
         rating: choice.rating,
       );
-      done = LocaleKeys.marked_finished.tr();
+      final count = FinishCount(
+          bookCubit.allBooksNow ?? const [], changed, DateTime.now());
+      done = [
+        LocaleKeys.marked_finished.tr(),
+        [
+          LocaleKeys.finish_year.tr(args: ['${count.year}']),
+          if (count.byAuthor > 1)
+            LocaleKeys.finish_author
+                .tr(args: [count.author!.name, '${count.byAuthor}']),
+        ].join(' · '),
+      ].join('\n');
     } else if (status == BookStatus.forLater ||
         status == BookStatus.unfinished) {
       changed = startedBook(book, DateTime.now());
