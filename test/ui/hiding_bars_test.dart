@@ -17,7 +17,7 @@ void main() {
               itemBuilder: (_, i) => SizedBox(height: 48, child: Text('$i')),
             ),
           ),
-          bottomNavigationBar: HidingBottomBar(
+          bottomNavigationBar: FoldingBar(
             hidden: hidden,
             child: const SizedBox(height: 80, child: Text('nav')),
           ),
@@ -29,14 +29,14 @@ void main() {
     final hidden = BarsHidden();
     await tester.pumpWidget(app(hidden));
     expect(hidden.value, isFalse);
-    final before = tester.getSize(find.byType(HidingBottomBar));
+    final before = tester.getSize(find.byType(FoldingBar));
 
     await tester.drag(find.byType(ListView), const Offset(0, -300));
     await tester.pumpAndSettle();
     expect(hidden.value, isTrue);
     // the bottom bar folded, the app bar slid out of the screen
     expect(
-      tester.getSize(find.byType(HidingBottomBar)).height,
+      tester.getSize(find.byType(FoldingBar)).height,
       lessThan(before.height),
     );
     expect(tester.getTopLeft(find.text('shelf')).dy, lessThan(0));
@@ -64,5 +64,35 @@ void main() {
     await tester.fling(find.byType(ListView), const Offset(0, -4000), 3000);
     await tester.pumpAndSettle();
     expect(hidden.value, isFalse);
+  });
+
+  testWidgets('a page folds its own bar with the bars of the home screen',
+      (tester) async {
+    final hidden = BarsHidden();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: BarsScope(
+          hidden: hidden,
+          child: Builder(
+            builder: (context) => Column(children: [
+              FoldingBar(
+                hidden: BarsScope.maybeOf(context)!,
+                child: const SizedBox(height: 48, child: Text('tabs')),
+              ),
+              const Expanded(child: SizedBox()),
+            ]),
+          ),
+        ),
+      ),
+    ));
+    expect(tester.getSize(find.byType(FoldingBar)).height, 48);
+
+    hidden.value = true;
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(FoldingBar)).height, 0);
+
+    hidden.value = false;
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(FoldingBar)).height, 48);
   });
 }

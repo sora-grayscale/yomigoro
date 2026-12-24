@@ -31,6 +31,7 @@ import 'package:openreads/ui/books_screen/widgets/browse_row.dart';
 import 'package:openreads/ui/books_screen/widgets/filters.dart';
 import 'package:openreads/ui/books_screen/widgets/current_read.dart';
 import 'package:openreads/ui/books_screen/widgets/widgets.dart';
+import 'package:openreads/ui/home_screen/widgets/hiding_bars.dart';
 import 'package:openreads/ui/wanted_screen/wanted_list.dart';
 
 class BooksScreen extends StatefulWidget {
@@ -852,10 +853,12 @@ class _BooksScreenState extends State<BooksScreen>
             WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
           }
 
-          return Column(
+          // the current read and the tabs go with the app bar while the
+          // list is scrolled down, so the list has the screen
+          final barsHidden = BarsScope.maybeOf(context);
+          final top = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(height: MediaQuery.of(context).padding.top),
               const CurrentRead(),
               // tabs, as they switch the list; chips are for filters
               TabBar(
@@ -865,6 +868,17 @@ class _BooksScreenState extends State<BooksScreen>
                 tabs: [for (final tab in _tabs) Tab(text: tab.title)],
               ),
               const SizedBox(height: 4),
+            ],
+          );
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: MediaQuery.of(context).padding.top),
+              if (barsHidden == null)
+                top
+              else
+                FoldingBar(hidden: barsHidden, child: top),
               Expanded(
                 child: TabBarView(
                   // anew with other tabs: the pages of before end where the
