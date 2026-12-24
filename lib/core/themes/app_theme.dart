@@ -12,14 +12,27 @@ class AppTheme {
     _cornerRadius = 12;
   }
 
-  static ColorScheme _scheme(Color seed, Brightness brightness, bool amoled) =>
-      ColorScheme.fromSeed(
-        seedColor: seed,
-        dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
-        brightness: brightness,
-        surface: amoled ? Colors.black : null,
-        surfaceContainer: amoled ? Colors.black : null,
-      );
+  static ColorScheme _scheme(Color seed, Brightness brightness, bool amoled) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: seed,
+      dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+      brightness: brightness,
+      surface: amoled ? Colors.black : null,
+      surfaceContainer: amoled ? Colors.black : null,
+    );
+    // what is chosen has a breath of the accent, not a block of it
+    final soft = Color.alphaBlend(
+      scheme.primary
+          .withValues(alpha: brightness == Brightness.light ? 0.10 : 0.22),
+      scheme.surfaceContainerLowest,
+    );
+    return scheme.copyWith(
+      primaryContainer: soft,
+      onPrimaryContainer: scheme.onSurface,
+      secondaryContainer: soft,
+      onSecondaryContainer: scheme.onSurface,
+    );
+  }
 
   /// The light theme from the seed (the Material You colour or mine)
   static ThemeData light({
@@ -58,7 +71,6 @@ class AppTheme {
         japanese ? Typography.dense2021 : Typography.englishLike2021;
 
     final background = amoled ? Colors.black : scheme.surfaceContainerLowest;
-    final bar = amoled ? Colors.black : scheme.surfaceContainerLow;
     final rounded = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
     );
@@ -71,12 +83,15 @@ class AppTheme {
         scrolledUnderElevation: 0,
         titleTextStyle:
             geometry.titleLarge!.merge(textTheme.titleLarge).copyWith(
-                  fontWeight: FontWeight.w600,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
                   color: scheme.onSurface,
                 ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: bar,
+        backgroundColor: background,
+        elevation: 0,
+        height: 68,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return geometry.labelMedium!.merge(textTheme.labelMedium).copyWith(
@@ -89,6 +104,8 @@ class AppTheme {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
+        elevation: 2,
+        highlightElevation: 2,
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
@@ -96,6 +113,9 @@ class AppTheme {
               states.contains(WidgetState.selected)
                   ? scheme.onSurface
                   : scheme.onSurfaceVariant),
+          // the fill tells what is chosen, a dark line all around doesn't
+          side:
+              WidgetStatePropertyAll(BorderSide(color: scheme.outlineVariant)),
         ),
       ),
       chipTheme: const ChipThemeData(shape: StadiumBorder()),

@@ -107,12 +107,12 @@ void main() {
     expect(find.widgetWithText(Tab, '中断'), findsOneWidget);
 
     // the wanted books have nothing to sort
-    expect(find.byIcon(Icons.filter_list_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
     await tester.ensureVisible(find.widgetWithText(Tab, 'ほしい'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(Tab, 'ほしい'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.filter_list_rounded), findsNothing);
+    expect(find.byIcon(Icons.tune_rounded), findsNothing);
     expect(find.byTooltip('ほしい本を追加'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -402,9 +402,16 @@ void main() {
     await pumpAt(tester, home(), width: width, scale: scale);
     await tester.runAsync(ReleaseNotes.load);
     await tester.pumpAndSettle();
-    final mark = find.byTooltip('新しくなったこと');
+    // a dot on the menu, which says it in words
+    final menu = find.byType(PopupMenuButton<void>);
+    final mark = find.descendant(
+        of: menu,
+        matching:
+            find.byWidgetPredicate((e) => e is Badge && e.isLabelVisible));
     expect(mark, findsOneWidget);
-    await tester.tap(mark);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新しくなったこと'));
     await real();
     expect(find.textContaining('新しくなったこと · ja.'), findsOneWidget);
     expect(mark, findsNothing);

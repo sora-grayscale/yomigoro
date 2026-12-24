@@ -130,10 +130,10 @@ void main() {
             }),
         width: width,
         scale: scale);
-    expect(find.text('53%'), findsOneWidget);
+    expect(find.textContaining('53%'), findsOneWidget);
     await tester.tap(find.text('夜は短し歩けよ乙女'));
     expect(opened, isTrue);
-    await tester.tap(find.byIcon(Icons.edit_rounded));
+    await tester.tap(find.text('記録する'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '３２１');
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -175,7 +175,7 @@ void main() {
                 titleOverCover: true)),
         width: 320,
         scale: 2);
-    expect(find.text('53%'), findsOneWidget);
+    expect(find.textContaining('53%'), findsOneWidget);
   });
   testWidgets('compact progress is shown for volumes only', (tester) async {
     final first = _book(1);
@@ -199,7 +199,7 @@ void main() {
         .read<DisplayCubit>()
         .setDisplayType(DisplayType.compactList);
     await tester.pumpAndSettle();
-    expect(find.text('53%'), findsOneWidget);
+    expect(find.textContaining('53%'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
   });
   testWidgets('display settings wrap', (tester) async {

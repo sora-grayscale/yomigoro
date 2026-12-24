@@ -13,6 +13,8 @@ import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
 import 'package:openreads/ui/book_screen/book_screen.dart';
 import 'package:openreads/ui/book_screen/widgets/page_dialog.dart';
+import 'package:openreads/ui/diary_screen/diary_cover.dart';
+import 'package:openreads/ui/diary_screen/diary_style.dart';
 
 /// A shortcut independent of which tab and filters are currently active.
 class CurrentRead extends StatelessWidget {
@@ -96,78 +98,85 @@ class CurrentReadCard extends StatelessWidget {
       }
     }
 
+    final style = DiaryText(context);
+    final large = MediaQuery.textScalerOf(context).scale(10) > 13;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-      child: Material(
-        color: colors.primary,
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onOpen,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-            child: Row(children: [
-              SizedBox(
-                  width: 48,
-                  height: 72,
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(diaryCoverRadius),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.18),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: SizedBox(
+                  width: 80,
+                  height: 120,
                   child: ExcludeSemantics(
-                      child: BookCover(book: book, cacheWidth: 160))),
-              const SizedBox(width: 12),
-              Expanded(
-                  child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(children: [
-                    Expanded(
-                        child: Text(LocaleKeys.books_in_progress.tr(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                                color: colors.onPrimary,
-                                fontWeight: FontWeight.bold))),
-                    if (progress != null)
-                      Text('${(progress * 100).round()}%',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                              color: colors.onPrimary,
-                              fontWeight: FontWeight.bold)),
-                  ]),
-                  Text(title,
-                      maxLines: MediaQuery.textScalerOf(context).scale(10) > 13
-                          ? 2
-                          : 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                          color: colors.onPrimary,
-                          fontWeight: FontWeight.bold)),
-                  if (progress != null) ...[
-                    const SizedBox(height: 6),
-                    LinearProgressIndicator(
-                        value: progress,
-                        borderRadius: BorderRadius.circular(6),
-                        color: colors.onPrimary,
-                        backgroundColor:
-                            colors.onPrimary.withValues(alpha: .14)),
-                    const SizedBox(height: 4),
-                  ],
-                  Text(label,
+                      child: BookCover(
+                          book: book,
+                          heroTag: 'current_read_${book.id}',
+                          cacheWidth: 260))),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+                child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontSize: 18, fontWeight: FontWeight.w700)),
+                if (!large && book.author.isNotEmpty)
+                  Text(book.author,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: colors.onPrimary)),
+                      style: style.meta),
+                const SizedBox(height: 8),
+                if (progress != null) ...[
+                  LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 4,
+                      borderRadius: BorderRadius.circular(2),
+                      backgroundColor: colors.surfaceContainerHighest),
+                  const SizedBox(height: 4),
                 ],
-              )),
-              const SizedBox(width: 4),
-              IconButton.filled(
-                style: IconButton.styleFrom(
-                    backgroundColor: colors.onPrimary,
-                    foregroundColor: colors.primary),
-                tooltip: LocaleKeys.page_now.tr(),
-                icon: const Icon(Icons.edit_rounded, size: 20),
-                onPressed: edit,
-              ),
-            ]),
-          ),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    Text(
+                        [
+                          label,
+                          if (progress != null) '${(progress * 100).round()}%',
+                        ].join(' · '),
+                        style: style.meta),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
+                      onPressed: edit,
+                      child: Text(LocaleKeys.diary_record.tr()),
+                    ),
+                  ],
+                ),
+              ],
+            )),
+          ]),
         ),
       ),
     );

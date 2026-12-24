@@ -589,29 +589,6 @@ class DatabaseController {
     return booksWithTag;
   }
 
-  Future<List<Book>> getBooksWithSameAuthor(String author) async {
-    final db = await dbClient.db;
-
-    var result = await db.query(
-      "booksTable",
-      where: 'deleted = 0',
-      orderBy: 'publication_year ASC',
-    );
-
-    final normalizedAuthor = normalizeForSearch(author);
-
-    final books = result
-        .map((item) => Book.fromJSON(item))
-        .where((book) => normalizeForSearch(book.author) == normalizedAuthor)
-        .toList();
-
-    // the volumes of a series in order
-    final titleKeys = titleSortKeys(books, false);
-    books.sort((a, b) => titleKeys[a]!.compareTo(titleKeys[b]!));
-
-    return books;
-  }
-
   Future<List<Book>> getBooksWithSamePublisher(String publisher) async {
     final db = await dbClient.db;
 

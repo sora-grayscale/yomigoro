@@ -47,11 +47,11 @@ const widths = [320.0, 360.0, 412.0];
 const scales = [1.0, 1.3, 2.0];
 
 final themes = <String, ThemeData>{
-  'light': AppTheme.light(seed: const Color(0xff1F3A5F), locale: ja),
+  'light': AppTheme.light(seed: const Color(0xff3548C8), locale: ja),
   'light yellow': AppTheme.light(seed: const Color(0xffFFEB3B), locale: ja),
   'dark': AppTheme.dark(seed: const Color(0xff1A237E), locale: ja),
   'amoled':
-      AppTheme.dark(seed: const Color(0xff1F3A5F), locale: ja, amoled: true),
+      AppTheme.dark(seed: const Color(0xff3548C8), locale: ja, amoled: true),
 };
 
 Future<void> setUpUi() async {

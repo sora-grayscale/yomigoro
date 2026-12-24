@@ -62,8 +62,6 @@ class BookCubit extends Cubit {
   final BehaviorSubject<Book?> _bookFetcher = BehaviorSubject<Book?>();
   final BehaviorSubject<List<Book>?> _booksWithSameTagFetcher =
       BehaviorSubject<List<Book>?>();
-  final BehaviorSubject<List<Book>?> _booksWithSameAuthorFetcher =
-      BehaviorSubject<List<Book>?>();
   final BehaviorSubject<List<Book>?> _booksWithSamePublisherFetcher =
       BehaviorSubject<List<Book>?>();
 
@@ -82,8 +80,6 @@ class BookCubit extends Cubit {
   Stream<List<String>> get authors => _authorsFetcher.stream;
   Stream<List<String>> get publishers => _publishersFetcher.stream;
   Stream<List<Book>?> get booksWithSameTag => _booksWithSameTagFetcher.stream;
-  Stream<List<Book>?> get booksWithSameAuthor =>
-      _booksWithSameAuthorFetcher.stream;
   Stream<List<Book>?> get booksWithSamePublisher =>
       _booksWithSamePublisherFetcher.stream;
 
@@ -592,14 +588,6 @@ class BookCubit extends Cubit {
     List<Book> books = await repository.getBooksWithSameTag(tag);
 
     _booksWithSameTagFetcher.sink.add(books);
-  }
-
-  Future<void> getBooksWithSameAuthor(String author) async {
-    _booksWithSameAuthorFetcher.sink.add(null);
-
-    List<Book> books = await repository.getBooksWithSameAuthor(author);
-
-    _booksWithSameAuthorFetcher.sink.add(books);
   }
 
   Future<void> getBooksWithSamePublisher(String publisher) async {

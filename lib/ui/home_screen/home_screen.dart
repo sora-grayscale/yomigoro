@@ -15,7 +15,6 @@ import 'package:openreads/core/helpers/shared_book_text.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/ui/diary_screen/diary_screen.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
-import 'package:openreads/ui/books_screen/widgets/filters.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
@@ -59,29 +58,6 @@ class _HomeScreenState extends State<HomeScreen> {
   int currentPageIndex = 0;
 
   late double appBarHeight;
-
-  void openSortFilterSheet() {
-    FocusManager.instance.primaryFocus?.unfocus();
-
-    if (Platform.isIOS) {
-      showCupertinoModalBottomSheet(
-        context: context,
-        expand: false,
-        builder: (_) {
-          return const SortBottomSheet();
-        },
-      );
-    } else {
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (context) {
-          return const SortBottomSheet();
-        },
-      );
-    }
-  }
 
   void goToDisplayScreen() {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -167,6 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<PopupMenuEntry<void>> _menu() {
+    final shelf = currentPageIndex == _booksPage;
     final unfinished = context
             .read<BookListsOrderCubit>()
             .state
@@ -178,20 +155,26 @@ class _HomeScreenState extends State<HomeScreen> {
             .length;
 
     return [
-      if (_tab() != ShelfTab.wanted)
+      if (ReleaseNotes.unseen.value)
         PopupMenuItem(
-          onTap: openSortFilterSheet,
-          child: Text(LocaleKeys.sort_filter.tr()),
+          onTap: () => showNewReleaseNotes(context),
+          child: Badge(
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            alignment: AlignmentDirectional.centerEnd,
+            offset: const Offset(12, -3),
+            child: Text(LocaleKeys.release_notes_new.tr()),
+          ),
         ),
-      if (unfinished > 0)
+      if (shelf && unfinished > 0)
         PopupMenuItem(
           onTap: _goToUnfinished,
           child: Text(LocaleKeys.shelf_unfinished.tr(args: ['$unfinished'])),
         ),
-      PopupMenuItem(
-        onTap: goToDisplayScreen,
-        child: Text(LocaleKeys.display.tr()),
-      ),
+      if (shelf)
+        PopupMenuItem(
+          onTap: goToDisplayScreen,
+          child: Text(LocaleKeys.display.tr()),
+        ),
       PopupMenuItem(
         onTap: goToSettingsScreen,
         child: Text(LocaleKeys.settings.tr()),
@@ -566,6 +549,7 @@ class _HomeScreenState extends State<HomeScreen> {
         : multiSelectList.isNotEmpty && currentPageIndex == _booksPage
             ? const MultiSelectFAB()
             : FloatingActionButton(
+                shape: const CircleBorder(),
                 onPressed: _onFabPressed,
                 tooltip: _watchTab(context) == ShelfTab.wanted
                     ? LocaleKeys.add_wanted_book.tr()
@@ -598,20 +582,6 @@ class _HomeScreenState extends State<HomeScreen> {
       // the page, the name of the app is on the phone already
       title: Text(_pageTitle),
       actions: [
-        // there until it was opened, and says nothing by itself
-        ValueListenableBuilder<bool>(
-          valueListenable: ReleaseNotes.unseen,
-          builder: (context, unseen, _) => unseen
-              ? IconButton(
-                  onPressed: () => showNewReleaseNotes(context),
-                  tooltip: LocaleKeys.release_notes_new.tr(),
-                  icon: Badge(
-                    backgroundColor: Theme.of(context).colorScheme.primary,
-                    child: const Icon(Icons.auto_awesome_outlined),
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
         currentPageIndex == _booksPage
             ? IconButton(
                 onPressed: _goToSearchInUserBooksPage,
@@ -619,23 +589,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: const Icon(Icons.search_rounded),
               )
             : const SizedBox(),
-        // sorting and filters at hand, with a dot when books are hidden
-        if (currentPageIndex == _booksPage)
-          Builder(builder: (context) {
-            final tab = _watchTab(context);
-            // they are in the order of their series, and all are there
-            if (tab == ShelfTab.wanted) return const SizedBox.shrink();
-            final filtered =
-                sortBlocOf(context, tab.status, listen: true).state.hasFilters;
-            return IconButton(
-              onPressed: openSortFilterSheet,
-              tooltip: LocaleKeys.sort_filter.tr(),
-              icon: Badge(
-                isLabelVisible: filtered,
-                child: const Icon(Icons.filter_list_rounded),
-              ),
-            );
-          }),
         if (currentPageIndex == _friendsPage) ...[
           IconButton(
             onPressed: () => openFriendQr(context),
@@ -660,15 +613,19 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ],
-        if (currentPageIndex == _booksPage)
-          PopupMenuButton<void>(itemBuilder: (_) => _menu())
-        else
-          // a menu of one would be a press more
-          IconButton(
-            onPressed: goToSettingsScreen,
-            tooltip: LocaleKeys.settings.tr(),
-            icon: const Icon(Icons.settings_outlined),
+        // a dot for what is new, which is said in the menu
+        ValueListenableBuilder<bool>(
+          valueListenable: ReleaseNotes.unseen,
+          builder: (context, unseen, _) => PopupMenuButton<void>(
+            icon: Badge(
+              isLabelVisible: unseen,
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              child: const Icon(Icons.more_horiz_rounded),
+            ),
+            itemBuilder: (_) => _menu(),
           ),
+        ),
+        const SizedBox(width: 4),
       ],
     );
 

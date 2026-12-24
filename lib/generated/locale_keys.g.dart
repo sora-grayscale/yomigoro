@@ -555,7 +555,6 @@ abstract class LocaleKeys {
   static const no_books_match_filters = 'no_books_match_filters';
   static const clear_filters = 'clear_filters';
   static const books_count = 'books_count';
-  static const books_count_filtered = 'books_count_filtered';
   static const on_shelf = 'on_shelf';
   static const restored_books = 'restored_books';
   static const restored_books_skipped = 'restored_books_skipped';
@@ -786,6 +785,14 @@ abstract class LocaleKeys {
   static const stats_viewings = 'stats_viewings';
   static const stats_seen_by_month = 'stats_seen_by_month';
   static const stats_liked = 'stats_liked';
+  static const date_from = 'date_from';
+  static const date_added_on = 'date_added_on';
+  static const date_modified_on = 'date_modified_on';
+  static const published_in = 'published_in';
+  static const by_author = 'by_author';
+  static const no_author = 'no_author';
+  static const filters_on = 'filters_on';
+  static const books_count_of = 'books_count_of';
   static const calendar_empty = 'calendar_empty';
   static const calendar_deleted_book = 'calendar_deleted_book';
   static const diary_filter_in_records = 'diary_filter_in_records';
