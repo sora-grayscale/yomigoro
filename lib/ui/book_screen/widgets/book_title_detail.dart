@@ -13,6 +13,7 @@ class BookTitleDetail extends StatelessWidget {
     required this.publicationYear,
     required this.bookType,
     this.tags,
+    this.category,
   });
 
   final String title;
@@ -21,6 +22,9 @@ class BookTitleDetail extends StatelessWidget {
   final String publicationYear;
   final BookFormat bookType;
   final List<String>? tags;
+
+  /// Before the tags
+  final Widget? category;
 
   Widget _buildTagChip({
     required String tag,
@@ -133,7 +137,11 @@ class BookTitleDetail extends StatelessWidget {
           children: [
             Expanded(
               child: Wrap(
-                children: _generateTagChips(context: context),
+                spacing: 4,
+                children: [
+                  if (category != null) category!,
+                  ..._generateTagChips(context: context),
+                ],
               ),
             ),
           ],

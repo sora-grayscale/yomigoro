@@ -94,3 +94,13 @@ class ChangeGroupingEvent extends SortEvent {
   @override
   List<Object?> get props => [grouping];
 }
+
+class ChangeCategoryEvent extends SortEvent {
+  /// Its name, null for all
+  final String? category;
+
+  const ChangeCategoryEvent(this.category);
+
+  @override
+  List<Object?> get props => [category];
+}

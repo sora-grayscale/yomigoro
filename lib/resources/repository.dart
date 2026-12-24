@@ -1,3 +1,4 @@
+import 'package:openreads/core/helpers/book_category.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/database/database_controler.dart';
 import 'package:openreads/model/book.dart';
@@ -38,6 +39,13 @@ class Repository {
 
   Future<void> updateSeries(List<Book> books, {required bool alignAuthors}) =>
       dbController.updateSeries(books, alignAuthors: alignAuthors);
+
+  Future<List<Book>> updateCategories(
+          List<int> ids, BookCategory? category, DateTime now) =>
+      dbController.updateCategories(ids, category, now);
+
+  Future<void> setClassifications(List<Book> books) =>
+      dbController.setClassifications(books);
 
   Future<void> updateStatuses(List<Book> books) =>
       dbController.updateStatuses(books);
@@ -102,9 +110,6 @@ class Repository {
 
   Future<List<Book>> getBooksWithSameTag(String tag) =>
       dbController.getBooksWithSameTag(tag);
-
-  Future<List<Book>> getBooksWithSameAuthor(String author) =>
-      dbController.getBooksWithSameAuthor(author);
 
   Future<List<Book>> getBooksWithSamePublisher(String publisher) =>
       dbController.getBooksWithSamePublisher(publisher);

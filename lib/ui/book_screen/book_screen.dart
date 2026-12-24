@@ -1,6 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openreads/ui/book_screen/widgets/category_chip.dart';
+import 'package:openreads/core/helpers/book_category.dart';
 import 'package:openreads/logic/ja/book_memos.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/core/helpers/status_change.dart';
@@ -514,7 +516,13 @@ class BookScreen extends StatelessWidget {
       subtitle: state.subtitle,
       author: state.author.toString(),
       publicationYear: (state.publicationYear ?? "").toString(),
-      tags: state.tags?.split('|||||'),
+      // the category says manga already
+      tags: tagsOf(state)
+          .where(
+              (e) => e != mangaTag || categoryOf(state) != BookCategory.manga)
+          .toList(),
+      category:
+          state.id == null || state.deleted ? null : CategoryChip(book: state),
       bookType: state.bookFormat,
     );
   }

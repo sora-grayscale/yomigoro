@@ -1,5 +1,6 @@
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
+import 'package:openreads/core/helpers/authors.dart';
 import 'package:openreads/core/helpers/series_parser.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/model/book.dart';
@@ -339,7 +340,8 @@ List<FriendEvent> friendEvents(
   int days = 30,
 }) {
   final today = DateTime(now.year, now.month, now.day);
-  final since = today.subtract(Duration(days: days));
+  // with today
+  final since = DateTime(now.year, now.month, now.day - days + 1);
   bool recent(DateTime? date) =>
       date != null && !date.isBefore(since) && !date.isAfter(today);
 
@@ -380,6 +382,151 @@ List<FriendEvent> friendEvents(
     }
   }
   return events..sort((a, b) => b.date.compareTo(a.date));
+}
+
+/// The volumes of a series on a card, or a book alone, seen as one
+class CardSeries {
+  CardSeries(this.books);
+
+  /// In the order they were in, so the first is the one to show
+  final List<CardBook> books;
+
+  CardBook get first => books.first;
+  bool get isSeries => books.length > 1;
+
+  /// The name of the series, or that of the book
+  String get title => isSeries
+      ? first.book.seriesInfo.baseTitle
+      : [first.title, first.subtitle]
+          .whereType<String>()
+          .where((e) => e.isNotEmpty)
+          .join(' ');
+
+  /// The best any of them got, 0 for none
+  int get rating =>
+      books.fold(0, (best, e) => (e.rating ?? 0) > best ? e.rating ?? 0 : best);
+  bool get favourite => books.any((e) => e.favourite);
+}
+
+/// The books with the volumes of a series together, where the first of them
+/// was
+List<CardSeries> groupCardSeries(Iterable<CardBook> books) {
+  final byKey = <String, CardSeries>{};
+  final result = <CardSeries>[];
+  for (final book in books) {
+    final key = seriesOf(book.book);
+    final known = key == null ? null : byKey[key];
+    if (known != null) {
+      known.books.add(book);
+      continue;
+    }
+    final series = CardSeries([book]);
+    if (key != null) byKey[key] = series;
+    result.add(series);
+  }
+  return result;
+}
+
+/// The books of an author on a card; the name is empty for those of nobody
+class CardAuthor {
+  CardAuthor(this.name, this.books);
+
+  final String name;
+  final List<CardBook> books;
+}
+
+/// The books by who wrote them: the author read most first, as cards have
+/// no readings to put the names in order by
+List<CardAuthor> groupCardAuthors(Iterable<CardBook> books) {
+  final byKey = <String, CardAuthor>{};
+  for (final book in books) {
+    final author = mainAuthor(book.book);
+    byKey
+        .putIfAbsent(
+            author?.key ?? '', () => CardAuthor(author?.name ?? '', []))
+        .books
+        .add(book);
+  }
+  final nobody = byKey.remove('');
+  final authors = byKey.values.toList();
+  final order = {for (var i = 0; i < authors.length; i++) authors[i]: i};
+  authors.sort((a, b) {
+    final more = b.books.length.compareTo(a.books.length);
+    return more != 0 ? more : order[a]!.compareTo(order[b]!);
+  });
+  return [...authors, if (nobody != null) nobody];
+}
+
+/// What a friend did with a book, a series or a work lately
+class FriendDigestItem {
+  FriendDigestItem(this.events);
+
+  /// The one to show first
+  final List<FriendEvent> events;
+
+  FriendEvent get first => events.first;
+}
+
+/// What one friend did lately
+class FriendDigest {
+  FriendDigest(this.friendId, this.events, Set<String> news)
+      : isNew = events.any((e) => news.contains(e.key)),
+        items = _items(events, news);
+
+  final String friendId;
+
+  /// The latest first
+  final List<FriendEvent> events;
+
+  /// Whether some of it wasn't seen before
+  final bool isNew;
+
+  /// What is new first, with the volumes of a series as one
+  final List<FriendDigestItem> items;
+
+  DateTime get latest => events.first.date;
+
+  int count(FriendEventKind kind) => events.where((e) => e.kind == kind).length;
+
+  static List<FriendDigestItem> _items(
+      List<FriendEvent> events, Set<String> news) {
+    final bySeries = <String, FriendDigestItem>{};
+    final items = <FriendDigestItem>[];
+    for (final event in [
+      ...events.where((e) => news.contains(e.key)),
+      ...events.where((e) => !news.contains(e.key)),
+    ]) {
+      final book = event.book;
+      final key = book == null ? null : seriesOf(book.book);
+      final known = key == null ? null : bySeries[key];
+      if (known != null) {
+        known.events.add(event);
+        continue;
+      }
+      final item = FriendDigestItem([event]);
+      if (key != null) bySeries[key] = item;
+      items.add(item);
+    }
+    return items;
+  }
+}
+
+/// [events] (the latest first) by friend: those with news first, then the
+/// one who did something last
+List<FriendDigest> friendDigests(
+    Iterable<FriendEvent> events, Set<String> news) {
+  final byFriend = <String, List<FriendEvent>>{};
+  for (final event in events) {
+    byFriend.putIfAbsent(event.friendId, () => []).add(event);
+  }
+  final digests = [
+    for (final each in byFriend.entries)
+      FriendDigest(each.key, each.value, news),
+  ];
+  return [
+    ...digests.where((e) => e.isNew),
+    ...digests.where((e) => !e.isNew),
+  ];
 }
 
 /// Books finished in the month of the card, as the card may be old

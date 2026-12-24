@@ -2,17 +2,10 @@ import 'package:diacritic/diacritic.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
-import 'package:openreads/logic/bloc/rating_type_bloc/rating_type_bloc.dart';
-import 'package:openreads/logic/bloc/sort_bloc/sort_finished_books_bloc.dart';
-import 'package:openreads/logic/bloc/sort_bloc/sort_for_later_books_bloc.dart';
-import 'package:openreads/logic/bloc/sort_bloc/sort_in_progress_books_bloc.dart';
-import 'package:openreads/logic/bloc/sort_bloc/sort_state.dart';
-import 'package:openreads/logic/bloc/sort_bloc/sort_unfinished_books_bloc.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/logic/cubit/selected_books_cubit.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
@@ -20,6 +13,8 @@ import 'package:openreads/main.dart';
 import 'package:openreads/ui/book_screen/widgets/page_dialog.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
+import 'package:openreads/ui/books_screen/widgets/filters.dart';
+import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/similiar_books_screen/similiar_books_screen.dart';
 
 class BookCardList extends StatelessWidget {
@@ -44,75 +39,45 @@ class BookCardList extends StatelessWidget {
   final Color? cardColor;
   final String? selectedTag;
 
-  Widget _buildSortAttribute() {
-    return BlocBuilder<DisplayCubit, DisplayState>(
-      builder: (context, state) {
-        if (!state.sortAttributesOnList) return const SizedBox();
+  /// What the books are sorted by, in a word or two
+  SortType? _sortType(BuildContext context) =>
+      context.select((DisplayCubit cubit) => cubit.state.sortAttributesOnList)
+          ? sortBlocOf(context, book.status, listen: true).state.sortType
+          : null;
 
-        switch (book.status) {
-          case BookStatus.read:
-            return BlocBuilder<SortFinishedBooksBloc, SortState>(
-              builder: (_, state) => _buildSortAttributeContent(state.sortType),
-            );
-          case BookStatus.inProgress:
-            return BlocBuilder<SortInProgressBooksBloc, SortState>(
-              builder: (_, state) => _buildSortAttributeContent(state.sortType),
-            );
-          case BookStatus.forLater:
-            return BlocBuilder<SortForLaterBooksBloc, SortState>(
-              builder: (_, state) => _buildSortAttributeContent(state.sortType),
-            );
-          case BookStatus.unfinished:
-            return BlocBuilder<SortUnfinishedBooksBloc, SortState>(
-              builder: (_, state) => _buildSortAttributeContent(state.sortType),
-            );
-        }
-      },
-    );
-  }
-
-  Widget _buildSortAttributeContent(SortType sortType) {
-    if (sortType == SortType.byPages) {
-      return (book.pages != null) ? _buildPagesAttribute() : const SizedBox();
-    } else if (sortType == SortType.byStartDate) {
-      final latestStartDate = getLatestStartDate(book);
-
-      return (latestStartDate != null)
-          ? _buildDateAttribute(
-              latestStartDate,
-              LocaleKeys.started_on_date.tr(),
-              false,
-            )
-          : const SizedBox();
-    } else if (sortType == SortType.byFinishDate) {
-      final latestFinishDate = getLatestFinishDate(book);
-
-      return (latestFinishDate != null)
-          ? _buildDateAttribute(
-              latestFinishDate,
-              LocaleKeys.finished_on_date.tr(),
-              false,
-            )
-          : const SizedBox();
-    } else if (sortType == SortType.byDateAdded) {
-      return _buildDateAttribute(
-        book.dateAdded,
-        LocaleKeys.added_on.tr(),
-        true,
-      );
-    } else if (sortType == SortType.byDateModified) {
-      return _buildDateAttribute(
-        book.dateModified,
-        LocaleKeys.modified_on.tr(),
-        true,
-      );
-    } else if (sortType == SortType.byPublicationYear) {
-      return (book.publicationYear != null)
-          ? _buildPublicationYearAttribute()
-          : const SizedBox();
+  String? _sortAttribute(SortType? sortedBy) {
+    String day(DateTime date) {
+      final locale = dateFormat.locale;
+      return (date.year == DateTime.now().year
+              ? DateFormat.MMMd(locale)
+              : DateFormat.yMMMd(locale))
+          .format(date);
     }
 
-    return const SizedBox();
+    switch (sortedBy) {
+      case SortType.byPages:
+        return book.pages == null
+            ? null
+            : LocaleKeys.pages_short.tr(args: ['${book.pages}']);
+      case SortType.byStartDate:
+        final date = getLatestStartDate(book);
+        return date == null ? null : LocaleKeys.date_from.tr(args: [day(date)]);
+      case SortType.byFinishDate:
+        final date = getLatestFinishDate(book);
+        return date == null ? null : day(date);
+      case SortType.byDateAdded:
+        return LocaleKeys.date_added_on.tr(args: [day(book.dateAdded)]);
+      case SortType.byDateModified:
+        return LocaleKeys.date_modified_on.tr(args: [day(book.dateModified)]);
+      case SortType.byPublicationYear:
+        return book.publicationYear == null
+            ? null
+            : LocaleKeys.published_in.tr(args: ['${book.publicationYear}']);
+      case SortType.byPublisher:
+        return book.publisher;
+      default:
+        return null;
+    }
   }
 
   // the page being read now
@@ -182,57 +147,6 @@ class BookCardList extends StatelessWidget {
                     ]),
         ),
       ),
-    );
-  }
-
-  Text _buildPagesAttribute() =>
-      Text('${book.pages} ${LocaleKeys.pages_lowercase.tr()}');
-
-  Column _buildPublicationYearAttribute() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Text(
-          LocaleKeys.enter_publication_year.tr(),
-          style: const TextStyle(fontSize: 12),
-        ),
-        Text(
-          book.publicationYear.toString(),
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Column _buildDateAttribute(
-    DateTime date,
-    String label,
-    bool includeTime,
-  ) {
-    const timeTextStyle = TextStyle(
-      fontSize: 13,
-      fontWeight: FontWeight.bold,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12),
-        ),
-        includeTime
-            ? Text(
-                '${dateFormat.format(date)} ${date.hour}:${date.minute.toString().padLeft(2, '0')}',
-                style: timeTextStyle,
-              )
-            : Text(
-                dateFormat.format(date),
-                style: timeTextStyle,
-              ),
-      ],
     );
   }
 
@@ -329,27 +243,26 @@ class BookCardList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(5, 0, 5, addBottomPadding ? 90 : 5),
-      child: Card.filled(
+      padding: EdgeInsets.only(bottom: addBottomPadding ? 90 : 0),
+      child: Material(
         color: cardColor ?? Colors.transparent,
         child: InkWell(
           onTap: onPressed,
           onLongPress: onLongPressed,
-          borderRadius: BorderRadius.circular(12),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: 85,
-                  height: 85 * 1.5,
+                  width: 60,
+                  height: 90,
                   child: ExcludeSemantics(
-                    child: BookCover(book: book, heroTag: heroTag),
+                    child: BookCover(
+                        book: book, heroTag: heroTag, withAuthor: false),
                   ),
                 ),
-                const SizedBox(width: 15),
-                _buildDetails(context),
+                const SizedBox(width: 16),
+                Expanded(child: _buildDetails(context)),
               ],
             ),
           ),
@@ -358,154 +271,86 @@ class BookCardList extends StatelessWidget {
     );
   }
 
-  Expanded _buildDetails(BuildContext context) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  book.title,
-                  softWrap: true,
-                  // the volume at the end of long titles stays seen
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
+  Widget _buildDetails(BuildContext context) {
+    final style = DiaryText(context);
+    final rating = book.status == BookStatus.read ? book.rating : null;
+    final sortedBy = _sortType(context);
+    // the pages read say more than the day it was begun
+    final attribute = showProgress &&
+            book.status == BookStatus.inProgress &&
+            sortedBy == SortType.byStartDate
+        ? null
+        : _sortAttribute(sortedBy);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                book.title,
+                // the volume at the end of long titles stays seen
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: style.title,
               ),
-              book.favourite
-                  ? Padding(
-                      padding: const EdgeInsets.only(left: 10),
-                      child: Icon(
-                        Icons.favorite_rounded,
-                        size: 15,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    )
-                  : const SizedBox(),
-              const SizedBox(width: 10),
-              if (book.pinned)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: Icon(
-                    Icons.push_pin,
-                    size: 15,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-              _buildBookFormatIcon(context),
-            ],
+            ),
+            if (book.favourite) _mark(context, Icons.favorite_rounded),
+            if (book.pinned) _mark(context, Icons.push_pin),
+            _buildBookFormatIcon(context),
+          ],
+        ),
+        if (book.subtitle?.isNotEmpty == true)
+          Text(
+            book.subtitle!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style.meta,
           ),
-          book.subtitle != null && book.subtitle!.isNotEmpty
-              ? Text(
-                  book.subtitle!,
-                  softWrap: true,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                )
-              : const SizedBox(),
+        if (book.author.isNotEmpty)
           Text(
             book.author,
-            softWrap: true,
-            overflow: TextOverflow.clip,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: style.meta,
           ),
-          (book.publisher != null || book.publicationYear != null)
-              ? Text(
-                  '${book.publisher ?? ''}${book.publisher != null && book.publicationYear != null ? ', ' : ''}${book.publicationYear ?? ''}',
-                  softWrap: true,
-                  overflow: TextOverflow.clip,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                )
-              : const SizedBox(),
-          if (showProgress) _buildProgress(context),
-          const SizedBox(height: 5),
-          // under each other where large text has no room
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              spacing: 8,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                book.status == BookStatus.read
-                    ? _buildRating(context)
-                    : const SizedBox(),
-                _buildSortAttribute(),
-              ],
-            ),
+        if (showProgress) _buildProgress(context),
+        if (rating != null || attribute != null) ...[
+          const SizedBox(height: 4),
+          Text.rich(
+            TextSpan(children: [
+              if (rating != null)
+                TextSpan(text: diaryRatingText(rating), style: style.accent),
+              if (rating != null && attribute != null)
+                const TextSpan(text: ' · '),
+              if (attribute != null) TextSpan(text: attribute),
+            ]),
+            style: style.meta,
           ),
-          _buildTags(context),
         ],
-      ),
+        _buildTags(context),
+      ],
     );
   }
 
-  Widget _buildBookFormatIcon(BuildContext context) {
-    return BlocBuilder<DisplayCubit, DisplayState>(builder: (context, state) {
-      if (!state.bookFormatOnList) return const SizedBox();
-
-      return Icon(
-        book.bookFormat == BookFormat.audiobook
-            ? Icons.headphones_rounded
-            : book.bookFormat == BookFormat.ebook
-                ? Icons.tablet_android_rounded
-                : Icons.menu_book_rounded,
-        size: 15,
-        color: Theme.of(context).colorScheme.primary,
+  Widget _mark(BuildContext context, IconData icon) => Padding(
+        padding: const EdgeInsets.only(left: 8, top: 3),
+        child:
+            Icon(icon, size: 15, color: Theme.of(context).colorScheme.primary),
       );
-    });
-  }
 
-  Widget _buildRating(BuildContext context) {
-    return BlocBuilder<RatingTypeBloc, RatingTypeState>(
-      builder: (context, state) {
-        if (state is RatingTypeBar) {
-          return RatingBar.builder(
-            initialRating: (book.rating == null) ? 0 : (book.rating! / 10),
-            allowHalfRating: true,
-            unratedColor: Theme.of(context).colorScheme.surfaceContainerLow,
-            glow: false,
-            glowRadius: 1,
-            itemSize: 18,
-            ignoreGestures: true,
-            itemPadding: const EdgeInsets.only(right: 3),
-            itemBuilder: (context, _) => Icon(
-              Icons.star_rounded,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            onRatingUpdate: (_) {},
-          );
-        } else {
-          return Row(
-            children: [
-              Text(
-                (book.rating == null) ? '0' : '${(book.rating! / 10)}',
-              ),
-              const SizedBox(width: 5),
-              Icon(
-                Icons.star_rounded,
-                color: Theme.of(context).colorScheme.primary,
-                size: 14,
-              ),
-            ],
-          );
-        }
-      },
-    );
+  // paper is what most books are, and isn't told
+  Widget _buildBookFormatIcon(BuildContext context) {
+    final shown =
+        context.select((DisplayCubit cubit) => cubit.state.bookFormatOnList);
+    if (shown && book.bookFormat == BookFormat.audiobook) {
+      return _mark(context, Icons.headphones_rounded);
+    }
+    if (shown && book.bookFormat == BookFormat.ebook) {
+      return _mark(context, Icons.tablet_android_rounded);
+    }
+    return const SizedBox.shrink();
   }
 }

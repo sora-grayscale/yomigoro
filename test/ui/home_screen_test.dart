@@ -107,12 +107,12 @@ void main() {
     expect(find.widgetWithText(Tab, '中断'), findsOneWidget);
 
     // the wanted books have nothing to sort
-    expect(find.byIcon(Icons.filter_list_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
     await tester.ensureVisible(find.widgetWithText(Tab, 'ほしい'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(Tab, 'ほしい'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.filter_list_rounded), findsNothing);
+    expect(find.byIcon(Icons.tune_rounded), findsNothing);
     expect(find.byTooltip('ほしい本を追加'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -157,7 +157,7 @@ void main() {
 
     await tester.tap(find.text('友達'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('新着', findRichText: true), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('、新着、')), findsOneWidget);
     expect(friends.state.seen, hasLength(1));
     expect(mark, findsNothing);
 
@@ -179,7 +179,7 @@ void main() {
     expect(mark, findsOneWidget);
     await tester.tap(find.text('友達'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('新着', findRichText: true), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('、新着、')), findsOneWidget);
   });
 
   testWidgets('a page is left as it was, and pressed again goes to its top',
@@ -273,23 +273,29 @@ void main() {
         BlocProvider.of<FriendsCubit>(tester.element(find.byType(HomeScreen)));
     friends.see(const []);
     final now = DateTime.now();
+    // as many friends as fill more than the screen
     void card(int books) => friends.emit(friends.state.copyWith(friends: [
-          Friend(
-              friendId: 'f',
-              cardId: 'c',
-              name: 'さくら',
-              updatedAt: now,
-              bookCount: books),
+          for (var f = 0; f < 5; f++)
+            Friend(
+                friendId: 'f$f',
+                cardId: 'c$f',
+                name: 'さくら$f',
+                updatedAt: now,
+                bookCount: books),
         ], cards: {
-          'f':
-              ReadingCard(fromId: 'c', fromName: 'さくら', updatedAt: now, books: [
-            for (var i = 0; i < books; i++)
-              CardBook(
-                  title: '友達の本 $i',
-                  author: '著者',
-                  status: BookStatus.read,
-                  finishDate: DateTime(now.year, now.month, now.day)),
-          ]),
+          for (var f = 0; f < 5; f++)
+            'f$f': ReadingCard(
+                fromId: 'c$f',
+                fromName: 'さくら$f',
+                updatedAt: now,
+                books: [
+                  for (var i = 0; i < books; i++)
+                    CardBook(
+                        title: '友達の本 $i',
+                        author: '著者',
+                        status: BookStatus.read,
+                        finishDate: DateTime(now.year, now.month, now.day)),
+                ]),
         }));
     Future<void> go(String page) async {
       await tester.tap(find.widgetWithText(NavigationDestination, page));
@@ -318,10 +324,10 @@ void main() {
     await go('鑑賞');
     card(21);
     await tester.pumpAndSettle();
-    expect(friends.state.seen, hasLength(20));
+    expect(friends.state.seen, hasLength(5 * 20));
     await go('友達');
     expect(place(), 0);
-    expect(friends.state.seen, hasLength(21));
+    expect(friends.state.seen, hasLength(5 * 21));
   });
 
   forEachSize('where a book goes is seen and chosen',
@@ -402,9 +408,16 @@ void main() {
     await pumpAt(tester, home(), width: width, scale: scale);
     await tester.runAsync(ReleaseNotes.load);
     await tester.pumpAndSettle();
-    final mark = find.byTooltip('新しくなったこと');
+    // a dot on the menu, which says it in words
+    final menu = find.byType(PopupMenuButton<void>);
+    final mark = find.descendant(
+        of: menu,
+        matching:
+            find.byWidgetPredicate((e) => e is Badge && e.isLabelVisible));
     expect(mark, findsOneWidget);
-    await tester.tap(mark);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新しくなったこと'));
     await real();
     expect(find.textContaining('新しくなったこと · ja.'), findsOneWidget);
     expect(mark, findsNothing);

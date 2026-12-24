@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/core/constants/constants.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/current_read.dart';
+import 'package:openreads/core/helpers/reading_calendar.dart';
 import 'package:openreads/core/helpers/series_grouping.dart';
 import 'package:openreads/logic/cubit/book_cubit.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
@@ -124,16 +125,20 @@ void main() {
         tester,
         CurrentReadCard(
             book: _book(1),
+            streak: ReadingStreak(
+                [for (var i = 1; i < 13; i++) DateTime(2026, 1, i)],
+                DateTime(2026, 1, 13)),
             onOpen: () => opened = true,
             onSave: (p) async {
               saved = p;
             }),
         width: width,
         scale: scale);
-    expect(find.text('53%'), findsOneWidget);
+    expect(find.textContaining('53%'), findsOneWidget);
+    expect(find.text('12日つづいています'), findsOneWidget);
     await tester.tap(find.text('夜は短し歩けよ乙女'));
     expect(opened, isTrue);
-    await tester.tap(find.byIcon(Icons.edit_rounded));
+    await tester.tap(find.text('記録する'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '３２１');
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -175,7 +180,7 @@ void main() {
                 titleOverCover: true)),
         width: 320,
         scale: 2);
-    expect(find.text('53%'), findsOneWidget);
+    expect(find.textContaining('53%'), findsOneWidget);
   });
   testWidgets('compact progress is shown for volumes only', (tester) async {
     final first = _book(1);
@@ -199,7 +204,7 @@ void main() {
         .read<DisplayCubit>()
         .setDisplayType(DisplayType.compactList);
     await tester.pumpAndSettle();
-    expect(find.text('53%'), findsOneWidget);
+    expect(find.textContaining('53%'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
   });
   testWidgets('display settings wrap', (tester) async {

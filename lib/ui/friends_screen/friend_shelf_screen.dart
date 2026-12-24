@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
-import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
 import 'package:openreads/logic/diary/diary_covers.dart';
@@ -62,6 +61,8 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
         final card = state.cards[friendId];
         return Scaffold(
           appBar: AppBar(
+            // beside the arrow, over what is under it
+            titleSpacing: 0,
             title: Text(card?.fromName ?? ''),
             actions: [
               if (card != null &&
@@ -137,8 +138,7 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
                       if (!snapshot.hasData) {
                         return const Center(child: CircularProgressIndicator());
                       }
-                      return _buildList(
-                          context, state, card, snapshot.data!, list);
+                      return _buildList(context, card, snapshot.data!, list);
                     },
                   ),
           ),
@@ -149,7 +149,6 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
 
   Widget _buildList(
     BuildContext context,
-    FriendsState state,
     ReadingCard card,
     List<Book> library,
     bool list,
@@ -159,14 +158,7 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
         books: card.books,
         list: list,
         library: library,
-        recommendations: recommendationsFor(
-          [FriendCard(friendId: friendId, card: card)],
-          library,
-          hidden: state.hidden,
-        ),
         onAdd: (book) => addFriendBookToWanted(context, book),
-        onHide: (recommendation) =>
-            context.read<FriendsCubit>().hide(recommendation.keys),
         onOpenMine: (book) => openShelfBook(context, book.id!, ''),
       );
 }

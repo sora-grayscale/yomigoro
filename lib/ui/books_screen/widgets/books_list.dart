@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
-import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/helpers/series_grouping.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
@@ -21,8 +20,7 @@ class BooksList extends StatefulWidget {
     this.seriesGroups,
     this.seriesStatus,
     this.enableSelection = true,
-    this.filteredBooksCount,
-    this.showAuthorHeaders = false,
+    this.top,
     this.header,
   });
 
@@ -43,11 +41,8 @@ class BooksList extends StatefulWidget {
   // multi-select by long-pressing a book
   final bool enableSelection;
 
-  // e.g. the number of books when a series is shown as one book
-  final int? filteredBooksCount;
-
-  // for books grouped by author
-  final bool showAuthorHeaders;
+  /// Above the books, in place of their number
+  final Widget? top;
 
   @override
   State<BooksList> createState() => _BooksListState();
@@ -108,13 +103,10 @@ class _BooksListState extends State<BooksList>
 
     return CustomScrollView(
       slivers: [
-        widget.allBooksCount != null
-            ? NumberOfBooks(
-                filteredBooksCount:
-                    widget.filteredBooksCount ?? widget.books.length,
-                allBooksCount: widget.allBooksCount!,
-              )
-            : const SliverToBoxAdapter(),
+        if (widget.top != null)
+          SliverToBoxAdapter(child: widget.top)
+        else if (widget.allBooksCount != null)
+          NumberOfBooks(count: widget.allBooksCount!),
         if (widget.header != null) widget.header!,
         BlocBuilder<SelectedBooksCubit, List<int>>(builder: (context, list) {
           return _buildList(list: list);
@@ -131,38 +123,9 @@ class _BooksListState extends State<BooksList>
   }) {
     bool multiSelectMode = list.isNotEmpty;
 
-    final booksByAuthor = <String, int>{};
-    if (widget.showAuthorHeaders) {
-      for (final book in widget.books) {
-        final author = normalizeForSearch(book.author);
-        booksByAuthor[author] = (booksByAuthor[author] ?? 0) + 1;
-      }
-    }
-
     return SliverList.builder(
       itemCount: widget.books.length,
-      itemBuilder: (context, index) {
-        final card = _buildCard(index, multiSelectMode, list);
-        if (!widget.showAuthorHeaders ||
-            !startsNewAuthor(widget.books, index)) {
-          return card;
-        }
-
-        final author = widget.books[index].author;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Text(
-                '$author (${booksByAuthor[normalizeForSearch(author)] ?? 1})',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-            ),
-            card,
-          ],
-        );
-      },
+      itemBuilder: (context, index) => _buildCard(index, multiSelectMode, list),
     );
   }
 

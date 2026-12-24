@@ -106,6 +106,7 @@ void main() {
   setUpAll(setUpUi);
 
   setUp(() {
+    Statistics.details.value = true;
     ReadingLog.entries.value = [
       for (var i = 0; i < 5; i++)
         ReadingLogEntry(
@@ -136,6 +137,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<CoversCalendar>(find.byType(CoversCalendar)).year,
         _now.year - 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  forEachSize('the first numbers, and the others once asked for',
+      (tester, width, scale) async {
+    Statistics.details.value = false;
+    final state = await _load(tester, _books);
+    await _pump(tester, state, width: width, scale: scale, booksGoal: 40);
+    expect(find.byType(StreakCard), findsOneWidget);
+    expect(find.text('平均評価'), findsOneWidget);
+    expect(find.text('平均ページ数'), findsNothing);
+    expect(find.byType(MonthChart), findsNothing);
+    await tester.ensureVisible(find.text('くわしく見る'));
+    await tester.tap(find.text('くわしく見る'));
+    await tester.pumpAndSettle();
+    expect(find.text('平均ページ数'), findsOneWidget);
+    expect(find.byType(MonthChart), findsNWidgets(2));
+    expect(find.text('とじる'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

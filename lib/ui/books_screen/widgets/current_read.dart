@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/helpers/current_read.dart';
+import 'package:openreads/core/helpers/reading_calendar.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
@@ -13,6 +14,9 @@ import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
 import 'package:openreads/ui/book_screen/book_screen.dart';
 import 'package:openreads/ui/book_screen/widgets/page_dialog.dart';
+import 'package:openreads/ui/diary_screen/diary_cover.dart';
+import 'package:openreads/ui/diary_screen/diary_style.dart';
+import 'package:openreads/ui/statistics_screen/widgets/streak.dart';
 
 /// A shortcut independent of which tab and filters are currently active.
 class CurrentRead extends StatelessWidget {
@@ -38,21 +42,48 @@ class CurrentRead extends StatelessWidget {
             final book = currentRead(books, log,
                 lastPageBookId: ReadingLog.lastPageBookId);
             if (book == null) return const SizedBox.shrink();
-            return CurrentReadCard(
-              book: book,
-              onOpen: () {
-                context.read<CurrentBookCubit>().setBook(book);
-                Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) =>
-                      BookScreen(heroTag: 'current_read_${book.id}'),
-                ));
-              },
-              onSave: (page) => ReadingLog.savePage(book, page),
-            );
+            return StreakBuilder(
+                builder: (context, streak) => CurrentReadCard(
+                      book: book,
+                      streak: streak,
+                      onOpen: () {
+                        context.read<CurrentBookCubit>().setBook(book);
+                        Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) =>
+                              BookScreen(heroTag: 'current_read_${book.id}'),
+                        ));
+                      },
+                      onSave: (page) => ReadingLog.savePage(book, page),
+                    ));
           },
         );
       },
     );
+  }
+}
+
+int _pageOf(Book book) {
+  final progress = readingProgress(book);
+  return progress == null
+      ? (book.currentPage ?? 0)
+      : (book.pages! * progress).round();
+}
+
+/// Asks the page [book] is at now and saves it
+Future<void> askCurrentPage(BuildContext context, Book book,
+    {required Future<void> Function(int page) onSave}) async {
+  final page = await askPage(context,
+      title: LocaleKeys.page_now.tr(),
+      current: _pageOf(book),
+      total: (book.pages ?? 0) > 0 ? book.pages : null);
+  if (page == null || !context.mounted || book.currentPage == page) return;
+  try {
+    await onSave(page);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(LocaleKeys.internal_error.tr())));
+    }
   }
 }
 
@@ -61,9 +92,13 @@ class CurrentReadCard extends StatelessWidget {
       {super.key,
       required this.book,
       required this.onOpen,
-      required this.onSave});
+      required this.onSave,
+      this.streak});
 
   final Book book;
+
+  /// Told from its second day
+  final ReadingStreak? streak;
   final VoidCallback onOpen;
   final Future<void> Function(int page) onSave;
 
@@ -73,101 +108,101 @@ class CurrentReadCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final total = (book.pages ?? 0) > 0 ? book.pages : null;
     final progress = readingProgress(book);
-    final current = progress == null
-        ? (book.currentPage ?? 0)
-        : (total! * progress).round();
+    final current = _pageOf(book);
     final title = [book.title, book.subtitle].whereType<String>().join(' ');
     final label = book.currentPage == null
         ? LocaleKeys.page_now.tr()
         : total == null
             ? LocaleKeys.page_at.tr(args: ['$current'])
             : LocaleKeys.page_of.tr(args: ['$current', '$total']);
-    Future<void> edit() async {
-      final page = await askPage(context,
-          title: LocaleKeys.page_now.tr(), current: current, total: total);
-      if (page == null || !context.mounted || book.currentPage == page) return;
-      try {
-        await onSave(page);
-      } catch (_) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(LocaleKeys.internal_error.tr())));
-        }
-      }
-    }
-
+    final style = DiaryText(context);
+    final large = MediaQuery.textScalerOf(context).scale(10) > 13;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-      child: Material(
-        color: colors.primary,
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onOpen,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-            child: Row(children: [
-              SizedBox(
-                  width: 48,
-                  height: 72,
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(diaryCoverRadius),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.18),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: SizedBox(
+                  width: 80,
+                  height: 120,
                   child: ExcludeSemantics(
-                      child: BookCover(book: book, cacheWidth: 160))),
-              const SizedBox(width: 12),
-              Expanded(
-                  child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(children: [
-                    Expanded(
-                        child: Text(LocaleKeys.books_in_progress.tr(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                                color: colors.onPrimary,
-                                fontWeight: FontWeight.bold))),
-                    if (progress != null)
-                      Text('${(progress * 100).round()}%',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                              color: colors.onPrimary,
-                              fontWeight: FontWeight.bold)),
-                  ]),
-                  Text(title,
-                      maxLines: MediaQuery.textScalerOf(context).scale(10) > 13
-                          ? 2
-                          : 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                          color: colors.onPrimary,
-                          fontWeight: FontWeight.bold)),
-                  if (progress != null) ...[
-                    const SizedBox(height: 6),
-                    LinearProgressIndicator(
-                        value: progress,
-                        borderRadius: BorderRadius.circular(6),
-                        color: colors.onPrimary,
-                        backgroundColor:
-                            colors.onPrimary.withValues(alpha: .14)),
-                    const SizedBox(height: 4),
-                  ],
-                  Text(label,
+                      child: BookCover(
+                          book: book,
+                          heroTag: 'current_read_${book.id}',
+                          cacheWidth: 260))),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+                child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (streak != null && streak!.days >= 2) ...[
+                  StreakLine(
+                    streak!,
+                    onTap: () => showStreakSheet(
+                        context, bookCubit.allBooksNow ?? [book]),
+                  ),
+                  const SizedBox(height: 2),
+                ],
+                Text(title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontSize: 18, fontWeight: FontWeight.w700)),
+                if (!large && book.author.isNotEmpty)
+                  Text(book.author,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: colors.onPrimary)),
+                      style: style.meta),
+                const SizedBox(height: 8),
+                if (progress != null) ...[
+                  LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 4,
+                      borderRadius: BorderRadius.circular(2),
+                      backgroundColor: colors.surfaceContainerHighest),
+                  const SizedBox(height: 4),
                 ],
-              )),
-              const SizedBox(width: 4),
-              IconButton.filled(
-                style: IconButton.styleFrom(
-                    backgroundColor: colors.onPrimary,
-                    foregroundColor: colors.primary),
-                tooltip: LocaleKeys.page_now.tr(),
-                icon: const Icon(Icons.edit_rounded, size: 20),
-                onPressed: edit,
-              ),
-            ]),
-          ),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    Text(
+                        [
+                          label,
+                          if (progress != null) '${(progress * 100).round()}%',
+                        ].join(' · '),
+                        style: style.meta),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
+                      onPressed: () =>
+                          askCurrentPage(context, book, onSave: onSave),
+                      child: Text(LocaleKeys.diary_record.tr()),
+                    ),
+                  ],
+                ),
+              ],
+            )),
+          ]),
         ),
       ),
     );

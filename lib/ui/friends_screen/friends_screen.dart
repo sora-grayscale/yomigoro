@@ -20,6 +20,7 @@ import 'package:openreads/ui/friends_screen/friend_shelf_screen.dart';
 import 'package:openreads/ui/friends_screen/friend_works.dart';
 import 'package:openreads/ui/friends_screen/friends_view.dart';
 import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
+import 'package:openreads/ui/statistics_screen/widgets/book_records.dart';
 
 /// Friends' reading: what they read lately and the books they liked (#32)
 class FriendsScreen extends StatefulWidget {
@@ -108,6 +109,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
       together: wantedTogether(diary, friends),
       mine: mine.like,
       covers: LibraryCovers(books),
+      library: books,
+      onOpenMine: (book) => openShelfBook(context, book.id!, ''),
       waitingForKey: waitingForKey(state, sync),
       nudge: _nudge(state, books),
       // the body is behind the app bar of the home screen

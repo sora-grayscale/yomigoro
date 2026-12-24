@@ -10,6 +10,8 @@ import 'package:openreads/core/constants/enums/book_status.dart';
 import 'package:openreads/core/constants/enums/display_type.dart';
 import 'package:openreads/core/constants/enums/shelf_tab.dart';
 import 'package:openreads/core/constants/enums/sort_type.dart';
+import 'package:openreads/core/helpers/authors.dart';
+import 'package:openreads/core/helpers/book_category.dart';
 import 'package:openreads/core/helpers/book_sorting.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/helpers/series_grouping.dart';
@@ -25,6 +27,8 @@ import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/logic/cubit/selected_books_cubit.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/books_screen/widgets/author_shelves.dart';
+import 'package:openreads/ui/books_screen/widgets/browse_row.dart';
 import 'package:openreads/ui/books_screen/widgets/filters.dart';
 import 'package:openreads/ui/books_screen/widgets/current_read.dart';
 import 'package:openreads/ui/books_screen/widgets/widgets.dart';
@@ -768,35 +772,21 @@ class _BooksScreenState extends State<BooksScreen>
   // and the number of books
   List<Book> _group(
     List<Book> sorted,
-    SortState sortState,
     Map<int, SeriesGroup> seriesGroups, {
     required bool firstVolume,
-  }) {
-    switch (sortState.grouping) {
-      case BookGrouping.none:
-        return sorted;
-      case BookGrouping.author:
-        // authors A–Z, unless the books are sorted by author Z–A
-        return groupByAuthor(
-          sorted,
-          isAsc: sortState.sortType != SortType.byAuthor || sortState.isAsc,
-        );
-      case BookGrouping.series:
-        return groupSeries(sorted, seriesGroups, firstVolume: firstVolume)
-            .map((book) {
-          final group = seriesGroups[book.id];
-          if (group == null) return book;
+  }) =>
+      groupSeries(sorted, seriesGroups, firstVolume: firstVolume).map((book) {
+        final group = seriesGroups[book.id];
+        if (group == null) return book;
 
-          return book.copyWith(
-            title: group.title,
-            subtitle: LocaleKeys.series_books_count
-                .tr(args: ['${group.books.length}']),
-            // shown pinned if a volume is
-            pinned: group.books.any((e) => e.pinned),
-          );
-        }).toList();
-    }
-  }
+        return book.copyWith(
+          title: group.title,
+          subtitle:
+              LocaleKeys.series_books_count.tr(args: ['${group.books.length}']),
+          // shown pinned if a volume is
+          pinned: group.books.any((e) => e.pinned),
+        );
+      }).toList();
 
   bool _displayIsGrid(DisplayState state) {
     return state.type == DisplayType.grid ||
@@ -894,6 +884,18 @@ class _BooksScreenState extends State<BooksScreen>
       ),
     );
   }
+
+  // books chosen can't be hidden by it, they'd be changed unseen
+  Widget _whileNotSelecting(Widget child) =>
+      BlocBuilder<SelectedBooksCubit, List<int>>(
+        builder: (context, selected) => AbsorbPointer(
+          absorbing: selected.isNotEmpty,
+          child: ExcludeSemantics(
+            excluding: selected.isNotEmpty,
+            child: Opacity(opacity: selected.isEmpty ? 1 : 0.4, child: child),
+          ),
+        ),
+      );
 
   Widget _buildTab(ShelfTab tab) {
     switch (tab) {
@@ -995,28 +997,67 @@ class _BooksScreenState extends State<BooksScreen>
             return const ThisListIsEmpty();
           }
 
+          final all = snapshot.data!;
+          final category = BookCategory.of(sortState.category);
+          final inCategory = category == null
+              ? all
+              : all.where((e) => categoryOf(e) == category).toList();
           final sorted = sorting != null
-              ? sorting(state: sortState, list: snapshot.data!)
-              : snapshot.data!;
+              ? sorting(state: sortState, list: inCategory)
+              : inCategory;
+          final status = _statusOfList(listNumber);
+          final browse = _whileNotSelecting(BrowseRow(
+            status: status,
+            shown: sorted.length,
+            all: all.length,
+            categories: categoriesIn(all, and: category),
+          ));
           if (sorted.isEmpty) {
-            return NoBooksMatchFilters(status: _statusOfList(listNumber));
+            return Column(children: [
+              browse,
+              Expanded(child: NoBooksMatchFilters(status: status)),
+            ]);
           }
-          final seriesGroups = <int, SeriesGroup>{};
-          final grouped = _group(
-            sorted,
-            sortState,
-            seriesGroups,
-            // the next volume to read, except in the books read (list 0)
-            firstVolume: listNumber != 0,
-          );
-          // the headers of authors need the books of an author together
-          final books = sortState.grouping == BookGrouping.author
-              ? grouped
-              : pinnedFirst(grouped, seriesGroups);
           // what to read next, above all the books not read yet
           final header = listNumber == 2 && !sortState.hasFilters
               ? const NextToReadHeader()
               : null;
+          // the next volume to read, except in the books read (list 0)
+          final firstVolume = listNumber != 0;
+          final seriesGroups = <int, SeriesGroup>{};
+
+          if (sortState.grouping == BookGrouping.author) {
+            return AuthorShelves(
+              shelves: [
+                for (final shelf in shelvesByAuthor(
+                  sorted,
+                  // A–Z or Z–A when the books are sorted by author
+                  mostFirst: sortState.sortType != SortType.byAuthor,
+                  isAsc: sortState.sortType != SortType.byAuthor ||
+                      sortState.isAsc,
+                ))
+                  AuthorShelf(
+                    shelf.name,
+                    pinnedFirst(
+                      _group(shelf.books, seriesGroups,
+                          firstVolume: firstVolume),
+                      seriesGroups,
+                    ),
+                  ),
+              ],
+              seriesGroups: seriesGroups,
+              status: status,
+              top: browse,
+              header: header,
+            );
+          }
+
+          final books = pinnedFirst(
+            sortState.grouping == BookGrouping.series
+                ? _group(sorted, seriesGroups, firstVolume: firstVolume)
+                : sorted,
+            seriesGroups,
+          );
 
           return BlocBuilder<DisplayCubit, DisplayState>(
             builder: (context, displayState) {
@@ -1029,19 +1070,17 @@ class _BooksScreenState extends State<BooksScreen>
                   gridSize: displayState.gridSize,
                   titleOverCover: displayState.showTitleOverCover,
                   seriesGroups: seriesGroups,
-                  seriesStatus: _statusOfList(listNumber),
-                  filteredBooksCount: sorted.length,
+                  seriesStatus: status,
+                  top: browse,
                   header: header,
                 );
               } else {
                 return BooksList(
                   books: books,
                   listNumber: listNumber,
-                  allBooksCount: snapshot.data!.length,
                   seriesGroups: seriesGroups,
-                  seriesStatus: _statusOfList(listNumber),
-                  filteredBooksCount: sorted.length,
-                  showAuthorHeaders: sortState.grouping == BookGrouping.author,
+                  seriesStatus: status,
+                  top: browse,
                   header: header,
                 );
               }

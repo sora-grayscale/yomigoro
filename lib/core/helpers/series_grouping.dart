@@ -1,6 +1,4 @@
 import 'package:openreads/core/constants/ja_tags.dart';
-import 'package:openreads/core/helpers/book_sorting.dart';
-import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/core/helpers/series_parser.dart';
 import 'package:openreads/model/book.dart';
@@ -87,31 +85,6 @@ List<Book> groupSeries(
 
   return result;
 }
-
-/// Puts the books of each author together, keeping the sorted order within
-/// an author. Authors are in the order of their names.
-List<Book> groupByAuthor(List<Book> sorted, {required bool isAsc}) {
-  final byAuthor = <String, List<Book>>{};
-  for (final book in sorted) {
-    byAuthor.putIfAbsent(_authorKey(book), () => []).add(book);
-  }
-
-  // by the reading of Japanese names (五十音順)
-  final sortKeys = authorSortKeys(sorted);
-  String sortKey(String author) => sortKeys[byAuthor[author]!.first]!;
-  final authors = byAuthor.keys.toList()
-    ..sort((a, b) => sortKey(a).compareTo(sortKey(b)));
-  return [
-    for (final author in isAsc ? authors : authors.reversed)
-      ...byAuthor[author]!,
-  ];
-}
-
-/// Whether the book starts a new author in a list made by [groupByAuthor]
-bool startsNewAuthor(List<Book> books, int index) =>
-    index == 0 || _authorKey(books[index - 1]) != _authorKey(books[index]);
-
-String _authorKey(Book book) => normalizeForSearch(book.author);
 
 /// What has been read of a series and what's missing,
 /// from all the books of the series (of any status)

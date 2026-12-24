@@ -18,6 +18,16 @@ String? _literal(dynamic field) {
   return value is String ? value : null;
 }
 
+final _class = RegExp(r'/class/(ndc|ndlc)\d*/([^/]+)$');
+
+String? _classification(Map book) => joinCodes([
+      for (final subject in _strings(book['dcterms:subject_rdf:resource-u'])
+          .map(_class.firstMatch)
+          .whereType<RegExpMatch>())
+        '${subject[1]}:${subject[2]}',
+      if (_strings(book['dcterms:audience-s']).contains('児童')) 'for:児童',
+    ]);
+
 // Japan Search's national bibliography includes videos and recordings.
 // Only the ISBN links on the bibliographic resource identify the edition.
 Iterable<NDLSearchResult> japanSearchBooks(List items) sync* {
@@ -77,6 +87,7 @@ Iterable<NDLSearchResult> japanSearchBooks(List items) sync* {
       series: formatLabel(_literal(book['dcndl:seriesTitle'])),
       isManga: _strings(book['dcterms:subject_rdf:resource-u'])
           .any((s) => s.endsWith('/726.1')),
+      classification: _classification(book),
     );
   }
 }

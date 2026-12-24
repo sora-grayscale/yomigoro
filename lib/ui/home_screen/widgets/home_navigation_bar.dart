@@ -36,34 +36,45 @@ class _HomeNavigationBarState extends State<HomeNavigationBar> {
   Widget build(BuildContext context) {
     return BlocBuilder<WelcomeBloc, WelcomeState>(builder: (context, state) {
       // final useHub = state is HideWelcomeState ? state.useHub : false;
-      return NavigationBar(
-        onDestinationSelected: (int index) {
-          widget.onTap(index);
-        },
-        selectedIndex: widget.currentIndex,
-        destinations: <Widget>[
-          NavigationDestination(
-            icon: const Icon(Icons.auto_stories_outlined),
-            selectedIcon: const Icon(Icons.auto_stories_rounded),
-            label: LocaleKeys.bookshelf.tr(),
+      return DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+              width: 0.5,
+            ),
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.movie_outlined),
-            selectedIcon: const Icon(Icons.movie_rounded),
-            label: LocaleKeys.diary.tr(),
-          ),
-          NavigationDestination(
-            icon: const _FriendsIcon(),
-            selectedIcon: const Icon(Icons.group_rounded),
-            label: LocaleKeys.friends.tr(),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.insights_outlined),
-            selectedIcon: const Icon(Icons.insights_rounded),
-            label: LocaleKeys.statistics.tr(),
-          ),
-          // ..._addHubDestination(useHub),
-        ],
+        ),
+        child: NavigationBar(
+          onDestinationSelected: (int index) {
+            widget.onTap(index);
+          },
+          selectedIndex: widget.currentIndex,
+          destinations: <Widget>[
+            NavigationDestination(
+              icon: const Icon(Icons.auto_stories_outlined),
+              selectedIcon: const Icon(Icons.auto_stories_rounded),
+              label: LocaleKeys.bookshelf.tr(),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.movie_outlined),
+              selectedIcon: const Icon(Icons.movie_rounded),
+              label: LocaleKeys.diary.tr(),
+            ),
+            NavigationDestination(
+              icon: const _FriendsIcon(),
+              selectedIcon: const Icon(Icons.group_rounded),
+              label: LocaleKeys.friends.tr(),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.insights_outlined),
+              selectedIcon: const Icon(Icons.insights_rounded),
+              label: LocaleKeys.statistics.tr(),
+            ),
+            // ..._addHubDestination(useHub),
+          ],
+        ),
       );
     });
   }

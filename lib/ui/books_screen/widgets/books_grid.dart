@@ -21,14 +21,14 @@ class BooksGrid extends StatefulWidget {
     super.key,
     required this.books,
     required this.listNumber,
-    required this.allBooksCount,
+    this.allBooksCount,
     required this.gridType,
     required this.gridSize,
     required this.titleOverCover,
     this.seriesGroups,
     this.seriesStatus,
     this.enableSelection = true,
-    this.filteredBooksCount,
+    this.top,
     this.header,
   });
 
@@ -37,7 +37,7 @@ class BooksGrid extends StatefulWidget {
 
   final List<Book> books;
   final int listNumber;
-  final int allBooksCount;
+  final int? allBooksCount;
   final DisplayType gridType;
   final int gridSize;
   final bool titleOverCover;
@@ -51,8 +51,8 @@ class BooksGrid extends StatefulWidget {
   // multi-select by long-pressing a book
   final bool enableSelection;
 
-  // e.g. the number of books when a series is shown as one book
-  final int? filteredBooksCount;
+  /// Above the books, in place of their number
+  final Widget? top;
 
   /// Books across: no more than two with large text and titles under the
   /// covers, or only a character or two of them would be seen
@@ -121,10 +121,10 @@ class _BooksGridState extends State<BooksGrid>
 
     return CustomScrollView(
       slivers: [
-        NumberOfBooks(
-          filteredBooksCount: widget.filteredBooksCount ?? widget.books.length,
-          allBooksCount: widget.allBooksCount,
-        ),
+        if (widget.top != null)
+          SliverToBoxAdapter(child: widget.top)
+        else if (widget.allBooksCount != null)
+          NumberOfBooks(count: widget.allBooksCount!),
         if (widget.header != null) widget.header!,
         BlocBuilder<SelectedBooksCubit, List<int>>(builder: (context, list) {
           return _buildGrid(list: list);

@@ -8,14 +8,14 @@ part 'theme_state.dart';
 part 'theme_event.dart';
 
 /// The indigo of the よみごろ icon, the color when Material You is off
-const brandColor = Color(0xff1F3A5F);
+const brandColor = Color(0xff3548C8);
 
-// the teal of Openreads, the default before よみごろ, is moved to the new
-// default; a color picked by the user stays
-const _oldDefaultColor = 0xff3FA796;
+// the teal of Openreads and the navy of the icon of before, the defaults
+// until now, are moved to the new default; a color picked by the user stays
+const _oldDefaultColors = [0xff3FA796, 0xff1F3A5F];
 
 int? _migratedColor(int? saved) =>
-    saved == _oldDefaultColor ? brandColor.toARGB32() : saved;
+    _oldDefaultColors.contains(saved) ? brandColor.toARGB32() : saved;
 
 class ThemeBloc extends HydratedBloc<ThemeEvent, ThemeState> {
   /// null for the font of the phone, which has Japanese

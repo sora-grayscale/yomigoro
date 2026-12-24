@@ -106,6 +106,9 @@ class Statistics extends StatelessWidget {
   /// Whether what was seen is shown, not the books, where there are both
   static final seen = ValueNotifier(false);
 
+  /// Whether all of the numbers of the books are shown, not only the first
+  static final details = ValueNotifier(false);
+
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<DiaryFile>(
         valueListenable: Diary.current,
@@ -134,6 +137,10 @@ class Statistics extends StatelessWidget {
       {required bool seen}) {
     final state = this.state;
     final read = state != null && (year == null || state.years.contains(year));
+    // the goal of a year gone by isn't what is looked for first
+    final goalFirst = year == null || year == DateTime.now().year;
+    // one not set yet has nothing to show, and is only offered
+    final goalSet = _hasGoal(context.watch<ChallengeBloc>().state);
     return SingleChildScrollView(
       // the last clear of the button to add
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
@@ -142,8 +149,14 @@ class Statistics extends StatelessWidget {
         builder: (context, chosen, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (year == null) StreakCard(books: books),
+            if (read && goalFirst && goalSet)
+              _buildReadingGoal(context, state, year),
+            if (year == null || (read && goalFirst)) const SizedBox(height: 12),
             // the one place to see all that was read and seen
             CoversCalendar(books: books, year: year),
+            if (read && goalFirst && !goalSet)
+              _buildReadingGoal(context, state, year),
             if (read && seen)
               Padding(
                 padding: const EdgeInsets.only(top: 28),
@@ -168,12 +181,34 @@ class Statistics extends StatelessWidget {
               SeenYear(diary: diary, year: year)
             else if (read) ...[
               _buildFigures(state, year),
-              _buildReadingGoal(context, state, year),
-              _buildRecords(state, year),
-              _buildFinishedBooksByMonth(context, state, year),
-              _buildFinishedPagesByMonth(context, state, year),
-              if (year == null) ..._buildShelf(context, state),
-              ..._buildTopCounts(context, state, year),
+              if (!goalFirst) _buildReadingGoal(context, state, year),
+              ValueListenableBuilder<bool>(
+                valueListenable: Statistics.details,
+                builder: (context, open, _) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 20),
+                    FilledButton.tonalIcon(
+                      onPressed: () => Statistics.details.value = !open,
+                      iconAlignment: IconAlignment.end,
+                      icon: Icon(open
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded),
+                      label: Text(
+                          (open ? LocaleKeys.stats_less : LocaleKeys.stats_more)
+                              .tr()),
+                    ),
+                    if (open) ...[
+                      _buildAverages(state, year),
+                      _buildRecords(state, year),
+                      _buildFinishedBooksByMonth(context, state, year),
+                      _buildFinishedPagesByMonth(context, state, year),
+                      if (year == null) ..._buildShelf(context, state),
+                      ..._buildTopCounts(context, state, year),
+                    ],
+                  ],
+                ),
+              ),
             ] else ...[
               const SizedBox(height: 28),
               Text(LocaleKeys.add_books_and_come_back.tr(),
@@ -268,6 +303,14 @@ class Statistics extends StatelessWidget {
           ),
         ),
     ];
+  }
+
+  bool _hasGoal(ChallengeState state) {
+    final saved = state is SetChallengeState ? state.yearlyChallenges : null;
+    return saved != null &&
+        _parseYearlyChallenges(saved).any((e) =>
+            e.year == DateTime.now().year &&
+            ((e.books ?? 0) > 0 || (e.pages ?? 0) > 0));
   }
 
   Widget _buildReadingGoal(
@@ -562,14 +605,35 @@ class Statistics extends StatelessWidget {
     );
   }
 
-  /// The numbers of [year]; an average of nothing isn't shown
+  /// An average of [year], null for one of nothing
+  static String? _average(List<BookYearlyStat> stats, int? year) {
+    final value = _of(stats, year)?.value;
+    return value == null || value.isEmpty || value == '0' ? null : value;
+  }
+
+  Widget _buildAverages(StatsLoaded state, int? year) {
+    final pages = _average(state.averagePages, year);
+    final time = _average(state.averageReadingTime, year);
+    if (pages == null && time == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: StatFigures([
+        if (pages != null)
+          StatFigure(
+            LocaleKeys.average_pages.tr(),
+            pages,
+            unit: LocaleKeys.pages_lowercase.tr(),
+          ),
+        if (time != null)
+          StatFigure(LocaleKeys.average_reading_time.tr(), time),
+      ]),
+    );
+  }
+
+  /// The numbers of [year] to see first
   Widget _buildFigures(StatsLoaded state, int? year) {
     int sum(List<BookReadStat> stats) =>
         _months(stats, year).fold(0, (a, b) => a + b);
-    String? average(List<BookYearlyStat> stats) {
-      final value = _of(stats, year)?.value;
-      return value == null || value.isEmpty || value == '0' ? null : value;
-    }
 
     final books = year == null
         ? state.finishedBooksAll
@@ -577,9 +641,7 @@ class Statistics extends StatelessWidget {
     final pages = year == null
         ? state.finishedPagesAll
         : sum(state.finishedPagesByMonthAllTypes);
-    final rating = average(state.averageRating);
-    final averagePages = average(state.averagePages);
-    final time = average(state.averageReadingTime);
+    final rating = _average(state.averageRating, year);
 
     return Padding(
       padding: const EdgeInsets.only(top: 28),
@@ -588,14 +650,6 @@ class Statistics extends StatelessWidget {
         StatFigure(LocaleKeys.finished_pages.tr(), _number(pages)),
         if (rating != null)
           StatFigure(LocaleKeys.average_rating.tr(), '★$rating'),
-        if (averagePages != null)
-          StatFigure(
-            LocaleKeys.average_pages.tr(),
-            averagePages,
-            unit: LocaleKeys.pages_lowercase.tr(),
-          ),
-        if (time != null)
-          StatFigure(LocaleKeys.average_reading_time.tr(), time),
       ]),
     );
   }

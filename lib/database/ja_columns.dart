@@ -14,6 +14,8 @@ const jaBookColumns = {
   'pinned': 'INTEGER DEFAULT 0',
   // of Openreads too, which added it to its version 10 without a new number
   'language': 'TEXT',
+  'classification': 'TEXT',
+  'category': 'TEXT',
 };
 
 /// Tables that only Openreads JA has, made when the database is opened

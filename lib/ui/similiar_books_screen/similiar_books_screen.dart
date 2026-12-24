@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openreads/core/helpers/authors.dart';
 import 'package:openreads/core/helpers/book_sorting.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
@@ -38,6 +39,15 @@ class _SimiliarBooksScreenState extends State<SimiliarBooksScreen> {
         .toList(),
   );
 
+  // however the name is written, and with others or not
+  late final Stream<List<Book>> _booksOfAuthor = bookCubit.allBooks.map((all) {
+    final books =
+        all.where((e) => !e.deleted && isBy(e, widget.author!)).toList();
+    // the volumes of a series in order
+    final keys = titleSortKeys(books, false);
+    return books..sort((a, b) => keys[a]!.compareTo(keys[b]!));
+  });
+
   String _labelKey(String? label) =>
       label != null ? kanaFold(normalizeForSearch(label)) : '';
 
@@ -45,8 +55,6 @@ class _SimiliarBooksScreenState extends State<SimiliarBooksScreen> {
   void initState() {
     if (widget.tag != null) {
       bookCubit.getBooksWithSameTag(widget.tag!);
-    } else if (widget.author != null) {
-      bookCubit.getBooksWithSameAuthor(widget.author!);
     } else if (widget.publisher != null) {
       bookCubit.getBooksWithSamePublisher(widget.publisher!);
     }
@@ -109,7 +117,7 @@ class _SimiliarBooksScreenState extends State<SimiliarBooksScreen> {
           stream: widget.tag != null
               ? bookCubit.booksWithSameTag
               : widget.author != null
-                  ? bookCubit.booksWithSameAuthor
+                  ? _booksOfAuthor
                   : widget.label != null
                       ? _booksWithSameLabel
                       : bookCubit.booksWithSamePublisher,

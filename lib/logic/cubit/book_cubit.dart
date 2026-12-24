@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:openreads/core/helpers/book_category.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/core/helpers/cover_fetcher.dart';
 import 'package:openreads/core/helpers/library_lookup.dart';
@@ -62,8 +63,6 @@ class BookCubit extends Cubit {
   final BehaviorSubject<Book?> _bookFetcher = BehaviorSubject<Book?>();
   final BehaviorSubject<List<Book>?> _booksWithSameTagFetcher =
       BehaviorSubject<List<Book>?>();
-  final BehaviorSubject<List<Book>?> _booksWithSameAuthorFetcher =
-      BehaviorSubject<List<Book>?>();
   final BehaviorSubject<List<Book>?> _booksWithSamePublisherFetcher =
       BehaviorSubject<List<Book>?>();
 
@@ -82,8 +81,6 @@ class BookCubit extends Cubit {
   Stream<List<String>> get authors => _authorsFetcher.stream;
   Stream<List<String>> get publishers => _publishersFetcher.stream;
   Stream<List<Book>?> get booksWithSameTag => _booksWithSameTagFetcher.stream;
-  Stream<List<Book>?> get booksWithSameAuthor =>
-      _booksWithSameAuthorFetcher.stream;
   Stream<List<Book>?> get booksWithSamePublisher =>
       _booksWithSamePublisherFetcher.stream;
 
@@ -496,6 +493,27 @@ class BookCubit extends Cubit {
     await getAllBooks();
   }
 
+  /// Puts [books] in [category] by hand, or back where their codes put them
+  /// with null
+  Future<List<Book>> setCategory(
+      List<Book> books, BookCategory? category) async {
+    final changed = await repository.updateCategories(
+        [for (final book in books) book.id!], category, DateTime.now());
+    await getAllBooksByStatus();
+    await getAllBooks();
+    return changed;
+  }
+
+  /// Keeps the codes of libraries [books] have now. The shelf is shown again
+  /// with them once [refresh]ed.
+  Future<void> setClassifications(List<Book> books,
+      {required bool refresh}) async {
+    await repository.setClassifications(books);
+    if (!refresh) return;
+    await getAllBooksByStatus();
+    await getAllBooks();
+  }
+
   Future<void> updateMetadata(
       Set<int> ids, BulkEditOption field, String value) async {
     if (ids.isEmpty) return;
@@ -592,14 +610,6 @@ class BookCubit extends Cubit {
     List<Book> books = await repository.getBooksWithSameTag(tag);
 
     _booksWithSameTagFetcher.sink.add(books);
-  }
-
-  Future<void> getBooksWithSameAuthor(String author) async {
-    _booksWithSameAuthorFetcher.sink.add(null);
-
-    List<Book> books = await repository.getBooksWithSameAuthor(author);
-
-    _booksWithSameAuthorFetcher.sink.add(books);
   }
 
   Future<void> getBooksWithSamePublisher(String publisher) async {

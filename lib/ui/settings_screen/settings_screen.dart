@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/books_screen/widgets/classify_sheet.dart';
 import 'package:openreads/ui/friends_screen/share_settings_screen.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -583,6 +584,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  SettingsTile _buildClassify() => SettingsTile.navigation(
+        title: Text(
+          LocaleKeys.classify.tr(),
+          style: const TextStyle(fontSize: 16),
+        ),
+        leading: const Icon(Icons.auto_awesome_mosaic_outlined),
+        onPressed: showClassifySheet,
+      );
+
   SettingsTile _buildTabOrderSetting(BuildContext context) {
     return SettingsTile.navigation(
       title: Text(
@@ -828,6 +838,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           _buildTabOrderSetting(context),
                           _buildDefaultTags(context),
                           _buildDownloadMissingCovers(context),
+                          _buildClassify(),
                         ],
                       ),
                       SettingsSection(

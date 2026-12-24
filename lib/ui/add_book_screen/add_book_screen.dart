@@ -528,6 +528,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
       titleReading: book.titleReading ?? details.titleReading,
       authorReading: book.authorReading ?? details.authorReading,
       label: book.label ?? details.series,
+      classification: book.classification ?? details.classification,
       tags: details.isManga && !hasTag(book, mangaTag)
           ? tagsWith(book, mangaTag, added: true)
           : null,

@@ -5,6 +5,7 @@ import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/themes/app_theme.dart';
@@ -19,6 +20,26 @@ import 'package:openreads/logic/cubit/book_lists_order_cubit.dart';
 import 'package:openreads/logic/cubit/books_tab_index_cubit.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/ui/books_screen/widgets/widgets.dart';
+
+/// How the list of the tab shown is sorted, grouped and filtered
+void showSortSheet(BuildContext context) {
+  FocusManager.instance.primaryFocus?.unfocus();
+
+  if (Platform.isIOS) {
+    showCupertinoModalBottomSheet(
+      context: context,
+      expand: false,
+      builder: (_) => const SortBottomSheet(),
+    );
+  } else {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const SortBottomSheet(),
+    );
+  }
+}
 
 class SortBottomSheet extends StatefulWidget {
   const SortBottomSheet({super.key});

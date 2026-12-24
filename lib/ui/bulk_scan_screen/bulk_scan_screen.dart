@@ -265,6 +265,7 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
           authorReading: scanned.result!.authorReading,
           label: scanned.result!.series,
           publicationDate: scanned.result!.publicationDate,
+          classification: scanned.result!.classification,
         ),
     ];
 

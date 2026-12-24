@@ -60,22 +60,6 @@ void main() {
     });
   });
 
-  group('groupByAuthor', () {
-    test('keeps the order within an author', () {
-      final b1 = _book('B 1', author: 'b');
-      final a1 = _book('A 1', author: 'a');
-      final b2 = _book('B 2', author: 'b');
-
-      final grouped = groupByAuthor([b1, a1, b2], isAsc: true);
-      expect(grouped, [a1, b1, b2]);
-      expect(
-        [for (var i = 0; i < grouped.length; i++) startsNewAuthor(grouped, i)],
-        [true, true, false],
-      );
-      expect(groupByAuthor([b1, a1, b2], isAsc: false), [b1, b2, a1]);
-    });
-  });
-
   group('SeriesProgress', () {
     test('finds the last volume read and the next one', () {
       final progress = SeriesProgress([
