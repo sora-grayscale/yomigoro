@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/helpers/backup/backup.dart';
 import 'package:openreads/logic/backup/auto_backup.dart';
+import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/logic/ja/book_memos.dart';
@@ -85,5 +87,9 @@ class _AutoBackupTriggerState extends State<AutoBackupTrigger>
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) =>
+      BlocListener<ChallengeBloc, ChallengeState>(
+        listener: (_, __) => _changed(),
+        child: widget.child,
+      );
 }

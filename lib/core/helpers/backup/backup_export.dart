@@ -83,7 +83,8 @@ class BackupExport {
       files: [XFile(file)],
       sharePositionOrigin: origin,
     ));
-    if (result.status == ShareResultStatus.success) {
+    // on Android it means only that an app was chosen
+    if (!Platform.isAndroid && result.status == ShareResultStatus.success) {
       await AutoBackup.madeByHand(DateTime.now());
     }
   }
@@ -97,7 +98,7 @@ class BackupExport {
       }
       final file =
           File('${appTempDirectory.path}/${await _prepareBackupFileName()}');
-      await file.writeAsBytes(backup, flush: true);
+      await file.writeAsBytes(backup.bytes, flush: true);
       return file.path;
     } on FormatException {
       BackupGeneral.showInfoSnackbar(LocaleKeys.backup_invalid_data.tr());
@@ -114,8 +115,9 @@ class BackupExport {
   /// All of what is recorded as a backup, null when there is nothing.
   /// Throws when it can't be read or doesn't fit together, and while a
   /// restore replaces it.
-  static Future<Uint8List?> encodeAll(BuildContext context) async {
+  static Future<EncodedBackup?> encodeAll(BuildContext context) async {
     if (BackupImport.restoring) throw StateError('Restoring');
+    final restores = BackupImport.restores;
     // before anything is waited for, the screen can be gone then
     final state = BlocProvider.of<ChallengeBloc>(context).state;
     final challengeTargets =
@@ -160,9 +162,9 @@ class BackupExport {
     }
 
     // compressing hundreds of covers takes a while, not on the UI thread
-    final encoded = await compute(
-      _encodeBackup,
-      _BackupContents(
+    final backup = await compute(
+      encodeBackup,
+      BackupContents(
         books: records.join('@@@@@'),
         challengeTargets: challengeTargets,
         readingLog: jsonEncode([
@@ -180,8 +182,8 @@ class BackupExport {
       ),
     );
     // some of it can be of the shelf before
-    if (BackupImport.restoring) throw StateError('Restoring');
-    return encoded is Uint8List ? encoded : Uint8List.fromList(encoded);
+    if (BackupImport.restores != restores) throw StateError('Restored');
+    return backup;
   }
 
   static Future<String> _getAppVersion() async {
@@ -205,8 +207,8 @@ class BackupExport {
   }
 }
 
-class _BackupContents {
-  const _BackupContents({
+class BackupContents {
+  const BackupContents({
     required this.books,
     required this.challengeTargets,
     required this.readingLog,
@@ -230,7 +232,7 @@ class _BackupContents {
 // a backup of version 5: books.backup, challenges.backup,
 // reading_log.backup, book_memos.backup, diary.backup, <id>.jpg covers,
 // diary_covers/<work id>.jpg own covers of the diary and info.txt in a zip
-List<int> _encodeBackup(_BackupContents contents) {
+EncodedBackup encodeBackup(BackupContents contents) {
   final plan = RestorePlan.parse(
     records: contents.books,
     readingLog: contents.readingLog,
@@ -258,7 +260,15 @@ List<int> _encodeBackup(_BackupContents contents) {
   contents.covers.forEach(add);
   contents.diaryCovers
       .forEach((id, bytes) => add('$diaryCoversFolder/$id.jpg', bytes));
+  final content = [
+    for (final file in archive.files)
+      '${file.name} ${file.size} ${getCrc32(file.content)}',
+  ].join('\n');
   add('info.txt', utf8.encode(contents.info));
 
-  return ZipEncoder().encode(archive);
+  final bytes = ZipEncoder().encode(archive);
+  return EncodedBackup(
+    bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+    '${getCrc32(utf8.encode(content))}-${content.length}',
+  );
 }

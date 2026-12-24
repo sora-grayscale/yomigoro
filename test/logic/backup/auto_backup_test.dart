@@ -8,26 +8,32 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _Folder extends BackupFolder {
   final files = <String>['of another phone.backup'];
   bool gone = false;
+  bool locked = false;
 
   @override
   Future<MapEntry<String, String>?> pick() async =>
       const MapEntry('content://books', '本の記録');
 
   @override
-  Future<String> write(String folder, String name, Uint8List bytes) async {
+  Future<BackupFile> write(String folder, String name, Uint8List bytes) async {
     if (gone) throw StateError('gone');
     files.add(name);
-    return name;
+    return BackupFile(name, bytes.length);
   }
 
   @override
-  Future<void> delete(String file) async => files.remove(file);
+  Future<void> delete(BackupFile file) async {
+    if (locked) throw StateError('locked');
+    files.remove(file.uri);
+  }
 }
 
 void main() {
   late _Folder folder;
   final bytes = Uint8List(3);
-  Future<Uint8List?> read() async => bytes;
+  // other records each time
+  var records = 0;
+  Future<EncodedBackup?> read() async => EncodedBackup(bytes, '${records++}');
   DateTime day(int day, [int hour = 21]) => DateTime(2026, 12, day, hour);
 
   setUp(() {
@@ -94,11 +100,11 @@ void main() {
 
   test('recorded while it is made, there is one the next day too', () async {
     await AutoBackup.choose();
-    final reading = Completer<Uint8List?>();
+    final reading = Completer<EncodedBackup?>();
     final running = AutoBackup.run(() => reading.future, now: day(1));
     await pumpEventQueue();
     await AutoBackup.changed();
-    reading.complete(bytes);
+    reading.complete(EncodedBackup(bytes, 'x'));
     await running;
     expect(AutoBackup.state.value.changed, isTrue);
     await AutoBackup.run(read, now: day(2));
@@ -113,5 +119,51 @@ void main() {
     await AutoBackup.run(read, now: day(2));
     expect(folder.files, hasLength(2));
     expect(AutoBackup.state.value.newest, day(1));
+  });
+
+  test('the same records again push nothing out', () async {
+    Future<EncodedBackup?> same() async => EncodedBackup(bytes, 'same');
+    await AutoBackup.choose();
+    for (var i = 1; i <= 3; i++) {
+      await AutoBackup.changed();
+      await AutoBackup.run(same, now: day(i));
+    }
+    expect(folder.files, hasLength(2));
+    expect(AutoBackup.state.value.last, day(1));
+  });
+
+  test('what could not be deleted is tried again', () async {
+    await AutoBackup.choose();
+    folder.locked = true;
+    for (var i = 1; i <= 9; i++) {
+      await AutoBackup.changed();
+      await AutoBackup.run(read, now: day(i));
+    }
+    expect(folder.files, hasLength(10));
+    folder.locked = false;
+    await AutoBackup.changed();
+    await AutoBackup.run(read, now: day(10));
+    expect(folder.files, hasLength(1 + AutoBackup.kept));
+  });
+
+  test('the same folder chosen again makes no other one that day', () async {
+    await AutoBackup.choose();
+    await AutoBackup.run(read, now: day(1));
+    await AutoBackup.choose();
+    await AutoBackup.changed();
+    await AutoBackup.run(read, now: day(1, 22));
+    expect(folder.files, hasLength(2));
+  });
+
+  test('turned off while it is made, nothing is written', () async {
+    await AutoBackup.choose();
+    final reading = Completer<EncodedBackup?>();
+    final running = AutoBackup.run(() => reading.future, now: day(1));
+    await pumpEventQueue();
+    await AutoBackup.turnOff();
+    reading.complete(EncodedBackup(bytes, 'x'));
+    await running;
+    expect(folder.files, hasLength(1));
+    expect(AutoBackup.state.value.on, isFalse);
   });
 }
