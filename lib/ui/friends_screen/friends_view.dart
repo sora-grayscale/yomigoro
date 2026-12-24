@@ -7,6 +7,7 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_share.dart';
+import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
@@ -27,6 +28,7 @@ class FriendsView extends StatefulWidget {
     this.together = const [],
     this.mine = _none,
     required this.covers,
+    this.library = const [],
     this.waitingForKey = const {},
     this.nudge,
     this.padding = EdgeInsets.zero,
@@ -37,6 +39,7 @@ class FriendsView extends StatefulWidget {
     required this.onFriendOptions,
     required this.onAddToWanted,
     required this.onHide,
+    this.onOpenMine,
     this.onOpenMyWork,
     this.onOpenWork,
   });
@@ -58,6 +61,9 @@ class FriendsView extends StatefulWidget {
   final DiaryRow? Function(SharedWork work) mine;
   final LibraryCovers covers;
 
+  /// My books
+  final List<Book> library;
+
   /// Friends whose key to receive cards isn't found
   final Set<String> waitingForKey;
 
@@ -73,6 +79,9 @@ class FriendsView extends StatefulWidget {
   final void Function(CardBook book) onAddToWanted;
   final void Function(Recommendation recommendation) onHide;
 
+  /// With my book that is the same as a friend's
+  final ValueChanged<Book>? onOpenMine;
+
   /// With the ID of a work in my diary
   final void Function(String id)? onOpenMyWork;
 
@@ -84,54 +93,26 @@ class FriendsView extends StatefulWidget {
 }
 
 class _FriendsViewState extends State<FriendsView> {
-  static const _events = 8;
+  static const _blocks = 5;
 
-  var _allEvents = false;
-
-  // books or works alone, null for both
-  bool? _works;
-
-  @override
-  void didUpdateWidget(FriendsView old) {
-    super.didUpdateWidget(old);
-    // what came while the other kind was looked at is not missed
-    if (_works != null &&
-        widget.events.any((e) =>
-            (e.work != null) != _works &&
-            widget.news.contains(e.key) &&
-            !old.news.contains(e.key))) {
-      _works = null;
-    }
-  }
+  var _all = false;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final books = widget.events.any((e) => e.book != null);
-    final works = widget.events.any((e) => e.work != null);
-    // nothing to choose between when there are only books, or only works
-    final chosen = books && works ? _works : null;
-    final all = [
-      for (final event in widget.events)
-        if (chosen == null || chosen == (event.work != null)) event,
+    final digests = friendDigests(widget.events, widget.news);
+    final byFriend = {for (final each in digests) each.friendId: each};
+    final friends = {for (final each in widget.friends) each.friendId: each};
+    // those who did something, then the quiet ones
+    final order = [
+      for (final digest in digests)
+        if (friends.containsKey(digest.friendId)) friends[digest.friendId]!,
+      for (final friend in widget.friends)
+        if (!byFriend.containsKey(friend.friendId)) friend,
     ];
-    // what is new is there at once, wherever its date puts it
-    final shown = max(_allEvents ? 30 : _events,
-        all.lastIndexWhere((e) => widget.news.contains(e.key)) + 1);
-    final events = all.take(shown).toList();
-
-    Widget header(String text) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text(text, style: DiaryText(context).title),
-        );
-
-    Widget more(String text, VoidCallback onPressed) => Align(
-          alignment: Alignment.centerLeft,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: TextButton(onPressed: onPressed, child: Text(text)),
-          ),
-        );
+    // a friend with news is never behind a press
+    final shown = _all
+        ? order.length
+        : max(_blocks, digests.where((e) => e.isNew).length);
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -142,65 +123,46 @@ class _FriendsViewState extends State<FriendsView> {
         else ...[
           if (widget.nudge != null)
             _Nudge(text: widget.nudge!, onSend: widget.onSendCard),
-          _FriendRow(
-            friends: widget.friends,
-            cards: widget.cards,
-            waitingForKey: widget.waitingForKey,
-            onOpen: widget.onOpenFriend,
-            onOptions: widget.onFriendOptions,
-          ),
+          for (final friend in order.take(shown))
+            _FriendBlock(
+              key: ValueKey(friend.friendId),
+              friend: friend,
+              digest: byFriend[friend.friendId],
+              news: widget.news,
+              status: widget.cards[friend.friendId] == null
+                  ? LocaleKeys.friend_waiting_card.tr()
+                  : widget.waitingForKey.contains(friend.friendId)
+                      ? LocaleKeys.friend_waiting_key.tr()
+                      : null,
+              covers: widget.covers,
+              mine: widget.mine,
+              onOpen: widget.cards[friend.friendId] == null
+                  ? () => widget.onFriendOptions(friend)
+                  : () => widget.onOpenFriend(friend.friendId),
+              onOptions: () => widget.onFriendOptions(friend),
+              onOpenItem: _open,
+            ),
+          if (order.length > shown)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: TextButton(
+                  onPressed: () => setState(() => _all = true),
+                  child: Text(LocaleKeys.show_more.tr()),
+                ),
+              ),
+            ),
           WantedTogetherRow(
             together: widget.together,
             onOpen: (id) => widget.onOpenMyWork?.call(id),
           ),
-          header(LocaleKeys.friends_activity.tr()),
-          if (books && works)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Wrap(
-                spacing: 8,
-                children: [
-                  for (final choice in [null, false, true])
-                    ChoiceChip(
-                      label: Text((choice == null
-                              ? LocaleKeys.friends_activity_all
-                              : choice
-                                  ? LocaleKeys.friend_works
-                                  : LocaleKeys.friend_books)
-                          .tr()),
-                      labelStyle: diaryChipText(context, choice == chosen),
-                      selected: choice == chosen,
-                      onSelected: (_) => setState(() => _works = choice),
-                    ),
-                ],
-              ),
-            ),
-          if (events.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                LocaleKeys.no_friend_activity.tr(),
-                style: textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          for (final event in events)
-            _EventTile(
-              key: ObjectKey(event.work ?? event.book),
-              event: event,
-              isNew: widget.news.contains(event.key),
-              covers: widget.covers,
-              mine: event.work == null ? null : widget.mine(event.work!),
-              onTap: () => event.work == null
-                  ? widget.onOpenFriend(event.friendId)
-                  : widget.onOpenWork?.call(event.name, event.work!),
-            ),
-          if (!_allEvents && all.length > shown)
-            more(LocaleKeys.show_more.tr(),
-                () => setState(() => _allEvents = true)),
           if (widget.recommendations.isNotEmpty) ...[
-            header(LocaleKeys.friends_recommendations.tr()),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text(LocaleKeys.friends_recommendations.tr(),
+                  style: DiaryText(context).title),
+            ),
             RecommendationRow(
               recommendations: widget.recommendations,
               covers: widget.covers,
@@ -220,6 +182,249 @@ class _FriendsViewState extends State<FriendsView> {
           ],
         ],
       ],
+    );
+  }
+
+  void _open(FriendDigestItem item) {
+    final event = item.first;
+    if (event.work != null) {
+      widget.onOpenWork?.call(event.name, event.work!);
+      return;
+    }
+    void book(CardBook book) => showFriendBook(
+          context,
+          name: event.name,
+          book: book,
+          library: widget.library,
+          covers: widget.covers,
+          onAdd: widget.onAddToWanted,
+          onOpenMine: widget.onOpenMine,
+        );
+    if (item.events.length == 1) return book(event.book!);
+    showFriendSeries(
+      context,
+      series: CardSeries([for (final each in item.events) each.book!]),
+      covers: widget.covers,
+      keys: libraryKeys(widget.library),
+      onOpen: book,
+    );
+  }
+}
+
+/// 今日, 昨日 or 3日前, and the date once that's long ago
+String _since(DateTime date) {
+  final now = DateTime.now();
+  final days = DateTime.utc(now.year, now.month, now.day)
+      .difference(DateTime.utc(date.year, date.month, date.day))
+      .inDays;
+  if (days <= 0) return LocaleKeys.diary_today.tr();
+  if (days == 1) return LocaleKeys.diary_yesterday.tr();
+  return days < 7
+      ? LocaleKeys.friend_days_ago.tr(args: ['$days'])
+      : shortDate(date);
+}
+
+/// A friend and what they did lately: when, the covers and how many. The
+/// name opens all there is of them.
+class _FriendBlock extends StatelessWidget {
+  const _FriendBlock({
+    super.key,
+    required this.friend,
+    required this.digest,
+    required this.news,
+    required this.status,
+    required this.covers,
+    required this.mine,
+    required this.onOpen,
+    required this.onOptions,
+    required this.onOpenItem,
+  });
+
+  final Friend friend;
+
+  /// Null for a friend who did nothing lately
+  final FriendDigest? digest;
+  final Set<String> news;
+
+  /// What is waited for, null for nothing
+  final String? status;
+  final LibraryCovers covers;
+  final DiaryRow? Function(SharedWork work) mine;
+  final VoidCallback onOpen;
+  final VoidCallback onOptions;
+  final ValueChanged<FriendDigestItem> onOpenItem;
+
+  static const _width = 64.0;
+
+  String _counts(FriendDigest digest) => LocaleKeys.friend_recent.tr(args: [
+        [
+          for (final part in {
+            FriendEventKind.finished: LocaleKeys.friend_recent_finished,
+            FriendEventKind.started: LocaleKeys.friend_recent_started,
+            FriendEventKind.watched: LocaleKeys.friend_recent_watched,
+          }.entries)
+            if (digest.count(part.key) > 0)
+              part.value.tr(args: ['${digest.count(part.key)}']),
+        ].join('・'),
+      ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final digest = this.digest;
+    final style = DiaryText(context);
+    final when = digest == null ? null : _since(digest.latest);
+    final line = digest == null
+        ? status ?? LocaleKeys.friend_quiet.tr()
+        : _counts(digest);
+    final isNew = digest?.isNew ?? false;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            button: true,
+            header: true,
+            label: [
+              friend.name,
+              if (isNew) LocaleKeys.friend_event_new.tr(),
+              if (when != null) when,
+              if (status != null) status!,
+              if (line != status) line,
+            ].join('、'),
+            onTap: onOpen,
+            onLongPress: onOptions,
+            onLongPressHint: LocaleKeys.open_friend_options.tr(),
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: onOpen,
+              onLongPress: onOptions,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 20,
+                      backgroundColor: style.colors.secondaryContainer,
+                      foregroundColor: style.colors.onSecondaryContainer,
+                      child: Text(
+                        friend.name.characters.isEmpty
+                            ? '?'
+                            : friend.name.characters.first,
+                        textScaler: TextScaler.noScaling,
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            Flexible(
+                              child: Text(
+                                friend.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: style.title,
+                              ),
+                            ),
+                            if (when != null)
+                              Text(' · $when', maxLines: 1, style: style.meta),
+                            if (isNew)
+                              Container(
+                                width: 8,
+                                height: 8,
+                                margin: const EdgeInsets.only(left: 8),
+                                decoration: BoxDecoration(
+                                  color: style.colors.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                          ]),
+                          Text(line, style: style.meta),
+                        ],
+                      ),
+                    ),
+                    if (status != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Icon(Icons.hourglass_empty_rounded,
+                            size: 16, color: style.colors.onSurfaceVariant),
+                      ),
+                    const SizedBox(width: 4),
+                    Icon(Icons.chevron_right_rounded,
+                        size: 20, color: style.colors.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (digest != null) _strip(context, digest),
+        ],
+      ),
+    );
+  }
+
+  Widget _strip(BuildContext context, FriendDigest digest) {
+    // dots on all of them would tell nothing apart
+    final marked =
+        digest.isNew && digest.events.any((e) => !news.contains(e.key));
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.5,
+      child: Builder(
+        builder: (context) => SizedBox(
+          height: _width * 1.5 + 4 + MediaQuery.textScalerOf(context).scale(18),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: digest.items.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) => _item(digest.items[index],
+                marked && news.contains(digest.items[index].first.key)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _item(FriendDigestItem item, bool isNew) {
+    final event = item.first;
+    final book = event.book;
+    final work = event.work;
+    final rating = book == null
+        ? work!.rating
+        : event.kind == FriendEventKind.finished
+            ? book.rating
+            : null;
+    return FriendCover(
+      cover: book != null
+          ? FriendBookJacket(
+              book: book,
+              covers: covers,
+              width: _width,
+              marked: item.events.length > 1)
+          : FriendPoster(work: work!, width: _width, mine: mine(work)),
+      label: book == null
+          ? '${work!.title}、${diaryKindText(work.kind)}'
+          : cardSeriesLabel(
+              CardSeries([for (final each in item.events) each.book!])),
+      width: _width,
+      volumes: item.events.length > 1 ? item.events.length : null,
+      accent: (rating ?? 0) > 0 ? ratingText(rating!) : '',
+      note: (rating ?? 0) > 0
+          ? ''
+          : (book == null
+                  ? LocaleKeys.friend_seen
+                  : event.kind == FriendEventKind.finished
+                      ? LocaleKeys.books_finished
+                      : LocaleKeys.books_in_progress)
+              .tr(),
+      isNew: isNew,
+      onTap: () => onOpenItem(item),
     );
   }
 }
@@ -264,6 +469,7 @@ class _Empty extends StatelessWidget {
   }
 }
 
+/// A reason to send my card, in a line: friends are what is seen here
 class _Nudge extends StatelessWidget {
   const _Nudge({required this.text, required this.onSend});
 
@@ -271,253 +477,16 @@ class _Nudge extends StatelessWidget {
   final VoidCallback onSend;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final button = FilledButton(
-      onPressed: onSend,
-      child: Text(LocaleKeys.send.tr()),
-    );
-    return Card.filled(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      color: scheme.secondaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        // with big text the button goes under the words, or the words
-        // get a column a few letters wide
-        child: MediaQuery.textScalerOf(context).scale(14) > 18
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4, right: 8),
-                    child: Text(
-                      text,
-                      style: TextStyle(color: scheme.onSecondaryContainer),
-                    ),
-                  ),
-                  Align(
-                      alignment: AlignmentDirectional.centerEnd, child: button),
-                ],
-              )
-            : Row(
-                children: [
-                  Icon(Icons.auto_stories_rounded,
-                      color: scheme.onSecondaryContainer),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      text,
-                      style: TextStyle(color: scheme.onSecondaryContainer),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  button,
-                ],
-              ),
-      ),
-    );
-  }
-}
-
-/// Friends as a row of avatars, with their name only: counts side by
-/// side would rank them
-class _FriendRow extends StatelessWidget {
-  const _FriendRow({
-    required this.friends,
-    required this.cards,
-    required this.waitingForKey,
-    required this.onOpen,
-    required this.onOptions,
-  });
-
-  final List<Friend> friends;
-  final Map<String, ReadingCard> cards;
-  final Set<String> waitingForKey;
-  final void Function(String friendId) onOpen;
-  final void Function(Friend friend) onOptions;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // a ratio even with Android 14's non-linear scaling
-    final scale =
-        (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, 2.0);
-    // the name grows with the text, the avatar doesn't; narrow enough
-    // that the next friend peeks out, so the row looks scrollable
-    final width = (72 * scale).clamp(72.0, 104.0);
-
-    return SizedBox(
-      height: 56 + 8 + 20 * scale + 16,
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 2,
-        child: ListView.builder(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          itemCount: friends.length,
-          itemBuilder: (context, index) {
-            final friend = friends[index];
-            final hasCard = cards[friend.friendId] != null;
-            final waiting = !hasCard || waitingForKey.contains(friend.friendId);
-
-            final status = !hasCard
-                ? LocaleKeys.friend_waiting_card.tr()
-                : waiting
-                    ? LocaleKeys.friend_waiting_key.tr()
-                    : null;
-
-            return SizedBox(
-              width: width,
-              // one node: the name and what's missing, not the initial
-              child: Semantics(
-                button: true,
-                label: status == null ? friend.name : '${friend.name}、$status',
-                onLongPressHint: LocaleKeys.open_friend_options.tr(),
-                excludeSemantics: true,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: hasCard
-                      ? () => onOpen(friend.friendId)
-                      : () => onOptions(friend),
-                  onLongPress: () => onOptions(friend),
-                  child: Column(
-                    children: [
-                      Badge(
-                        isLabelVisible: waiting,
-                        backgroundColor:
-                            theme.colorScheme.surfaceContainerHighest,
-                        offset: const Offset(-2, -2),
-                        label: Icon(
-                          Icons.hourglass_empty_rounded,
-                          size: 10,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        child: CircleAvatar(
-                          radius: 28,
-                          backgroundColor: theme.colorScheme.primaryContainer,
-                          foregroundColor: theme.colorScheme.onPrimaryContainer,
-                          child: Text(
-                            friend.name.characters.isEmpty
-                                ? '?'
-                                : friend.name.characters.first,
-                            textScaler: TextScaler.noScaling,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        friend.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.labelMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-/// A friend started or finished a book, or watched a work: who first, then
-/// what
-class _EventTile extends StatelessWidget {
-  const _EventTile({
-    super.key,
-    required this.event,
-    required this.isNew,
-    required this.covers,
-    required this.mine,
-    required this.onTap,
-  });
-
-  final FriendEvent event;
-  final bool isNew;
-  final LibraryCovers covers;
-  final DiaryRow? mine;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final book = event.book;
-    final work = event.work;
-    final action = work != null
-        ? friendWatched(event.name, work)
-        : (event.kind == FriendEventKind.finished
-                ? LocaleKeys.friend_finished
-                : LocaleKeys.friend_started)
-            .tr(args: [event.name]);
-    final line = book != null
-        ? book.author
-        : [
-            diaryKindText(work!.kind),
-            if (work.year != null) '${work.year}',
-            if (work.rating != null) diaryRatingText(work.rating!),
-          ].join(' · ');
-
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(left: 16, right: 4, bottom: 4),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (book != null)
-              FriendBookJacket(book: book, covers: covers)
-            else
-              FriendPoster(work: work!, width: 40, mine: mine),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text.rich(
-                    TextSpan(children: [
-                      if (isNew)
-                        TextSpan(
-                          text: '${LocaleKeys.friend_event_new.tr()} · ',
-                          style: TextStyle(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      TextSpan(text: '$action · ${shortDate(event.date)}'),
-                    ]),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    book != null ? cardBookTitle(book) : work!.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  if (line.isNotEmpty)
-                    Text(
-                      line,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
-              ),
+            Expanded(child: Text(text, style: DiaryText(context).meta)),
+            TextButton(
+              onPressed: onSend,
+              child: Text(LocaleKeys.send.tr()),
             ),
           ],
         ),
-      ),
-    );
-  }
+      );
 }
