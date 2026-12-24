@@ -34,18 +34,16 @@ String _progress(CardBook book) => '${book.currentPage} / ${book.pages}';
 bool _hasProgress(CardBook book) =>
     book.currentPage != null && (book.pages ?? 0) > 0;
 
-/// The books on a friend's card: what they read now, what they liked and I
-/// don't have, and those they read as a wall of covers, by year. What a
+/// The books on a friend's card: what they read now, those they liked best,
+/// and those they read as a wall of covers, by year or by author. What a
 /// cover says isn't told again by it.
 class FriendBooks extends StatefulWidget {
   const FriendBooks({
     super.key,
     required this.name,
     required this.books,
-    required this.recommendations,
     required this.library,
     required this.onAdd,
-    required this.onHide,
     required this.onOpenMine,
     this.list = false,
   });
@@ -55,12 +53,10 @@ class FriendBooks extends StatefulWidget {
 
   /// Rows with all that is known, instead of a wall of covers
   final bool list;
-  final List<Recommendation> recommendations;
 
   /// My books
   final List<Book> library;
   final ValueChanged<CardBook> onAdd;
-  final ValueChanged<Recommendation> onHide;
   final ValueChanged<Book> onOpenMine;
 
   @override
@@ -80,10 +76,16 @@ class _Section {
 
 class _FriendBooksState extends State<FriendBooks> {
   static const _reading = 3;
+  // what is said of the liked ones is lost among as many as all of them
+  static const _fewLiked = 3;
+  static const _liked = 20;
+  // of a few, the years would be more than the books
+  static const _many = 6;
 
   // as the user left them
   final _open = <String, bool>{};
   bool _allReading = false;
+  bool _byAuthor = false;
 
   static DateTime? _date(CardBook book) => book.finishDate ?? book.startDate;
 
@@ -98,43 +100,52 @@ class _FriendBooksState extends State<FriendBooks> {
             book,
       ]..sort(_byDate);
 
-  List<_Section> _sections() {
-    final read = _of(BookStatus.read);
+  /// The ones they liked best, the latest first among as many stars
+  static List<CardSeries> _best(List<CardBook> read) {
+    final liked = [
+      for (final book in read)
+        if ((book.rating ?? 0) >= 45 || book.favourite) book,
+    ];
+    final order = {for (var i = 0; i < liked.length; i++) liked[i]: i};
+    liked.sort((a, b) {
+      final byRating = (b.rating ?? 0).compareTo(a.rating ?? 0);
+      return byRating != 0 ? byRating : order[a]!.compareTo(order[b]!);
+    });
+    return groupCardSeries(liked);
+  }
+
+  List<_Section> _years(List<CardBook> read) {
     final years = <int?, List<CardBook>>{};
     for (final book in read) {
       (years[book.finishDate?.year] ??= []).add(book);
     }
-    final finished = LocaleKeys.books_finished.tr();
-    // of a few, the years would be more than the books
-    final byYear = read.length >= 6 && years.length > 1;
+    if (years.length < 2 || read.length < _many) return const [];
     var index = 0;
     return [
-      if (!byYear && read.isNotEmpty)
-        _Section('read', finished, read, open: true)
-      else if (byYear)
-        for (final year in years.entries)
-          _Section(
-            'read ${year.key}',
-            year.key == null
-                ? '$finished ${LocaleKeys.diary_undated.tr()}'
-                : '$finished ${diaryDateText(context, '${year.key}')}',
-            year.value,
-            open: index++ < 2,
-          ),
-      for (final rest in [
-        _Section('later', LocaleKeys.books_for_later.tr(),
-            _of(BookStatus.forLater, wanted: false),
-            open: false),
-        _Section('wanted', LocaleKeys.wanted_books.tr(),
-            _of(BookStatus.forLater, wanted: true),
-            open: false),
-        _Section('unfinished', LocaleKeys.books_unfinished.tr(),
-            _of(BookStatus.unfinished),
-            open: false),
-      ])
-        if (rest.books.isNotEmpty) rest,
+      for (final year in years.entries)
+        _Section(
+          'read ${year.key}',
+          diaryDateText(context, year.key == null ? '' : '${year.key}'),
+          year.value,
+          open: index++ < 2,
+        ),
     ];
   }
+
+  List<_Section> _rest() => [
+        for (final rest in [
+          _Section('later', LocaleKeys.books_for_later.tr(),
+              _of(BookStatus.forLater, wanted: false),
+              open: false),
+          _Section('wanted', LocaleKeys.wanted_books.tr(),
+              _of(BookStatus.forLater, wanted: true),
+              open: false),
+          _Section('unfinished', LocaleKeys.books_unfinished.tr(),
+              _of(BookStatus.unfinished),
+              open: false),
+        ])
+          if (rest.books.isNotEmpty) rest,
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -142,117 +153,208 @@ class _FriendBooksState extends State<FriendBooks> {
     final covers = LibraryCovers(widget.library);
     final keys = libraryKeys(widget.library);
     final reading = _of(BookStatus.inProgress);
-    final sections = _sections();
+    final read = _of(BookStatus.read);
+    final best = _best(read);
+    final years = _years(read);
+    final rest = _rest();
     // nothing else to see, so it isn't closed
-    final alone = sections.length == 1 && reading.isEmpty;
+    final alone = rest.length == 1 && reading.isEmpty && read.isEmpty;
 
-    void open(CardBook book, [Recommendation? recommendation]) =>
-        showFriendBook(
+    void openBook(CardBook book) => showFriendBook(
           context,
           name: widget.name,
           book: book,
           library: widget.library,
-          recommendation: recommendation,
           onAdd: widget.onAdd,
-          onHide: widget.onHide,
           onOpenMine: widget.onOpenMine,
         );
+    void open(CardSeries series) => series.isSeries
+        ? showFriendSeries(context,
+            series: series, covers: covers, keys: keys, onOpen: openBook)
+        : openBook(series.first);
 
     return LayoutBuilder(
-      builder: (context, box) => CustomScrollView(
-        slivers: [
-          if (reading.isNotEmpty) ...[
-            SliverToBoxAdapter(
-              child: _Heading(LocaleKeys.books_in_progress.tr()),
-            ),
-            SliverList(
-              delegate: SliverChildListDelegate([
-                for (final book
-                    in _allReading ? reading : reading.take(_reading))
-                  _BookRow(book: book, covers: covers, onTap: () => open(book)),
-                if (!_allReading && reading.length > _reading)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: TextButton(
-                        onPressed: () => setState(() => _allReading = true),
-                        child: Text(LocaleKeys.friend_books_more
-                            .tr(args: ['${reading.length - _reading}'])),
-                      ),
-                    ),
-                  ),
-              ]),
-            ),
-          ],
-          if (widget.recommendations.isNotEmpty) ...[
-            SliverToBoxAdapter(
-              child:
-                  _Heading(LocaleKeys.recommended_by.tr(args: [widget.name])),
-            ),
-            SliverToBoxAdapter(
-              child: RecommendationRow(
-                recommendations: widget.recommendations,
-                covers: covers,
-                onOpen: (recommendation) =>
-                    open(recommendation.book, recommendation),
-              ),
-            ),
-          ],
-          for (final section in sections) ...[
+      builder: (context, box) {
+        Widget books(List<CardBook> books) {
+          final series = groupCardSeries(books);
+          return widget.list
+              ? _rows(series, covers, keys, open)
+              : _wall(series, covers, keys, box.maxWidth, open);
+        }
+
+        List<Widget> folding(_Section section, {bool alone = false}) {
+          final opened = alone || (_open[section.id] ?? section.open);
+          return [
             SliverToBoxAdapter(
               child: _SectionHeading(
                 section: section,
-                open: alone || (_open[section.id] ?? section.open),
+                open: opened,
                 covers: covers,
                 onTap: alone
                     ? null
-                    : () => setState(() => _open[section.id] =
-                        !(_open[section.id] ?? section.open)),
+                    : () => setState(() => _open[section.id] = !opened),
               ),
             ),
-            if (alone || (_open[section.id] ?? section.open))
-              widget.list
-                  ? _rows(section.books, covers, keys, open)
-                  : _wall(section.books, covers, keys, box.maxWidth, open),
-          ],
-          if (widget.books.isEmpty)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(
-                  LocaleKeys.friend_no_books.tr(),
-                  textAlign: TextAlign.center,
-                  style: style.meta,
+            if (opened) books(section.books),
+          ];
+        }
+
+        return CustomScrollView(
+          slivers: [
+            if (reading.isNotEmpty) ...[
+              SliverToBoxAdapter(
+                child: _Heading(LocaleKeys.books_in_progress.tr()),
+              ),
+              SliverList(
+                delegate: SliverChildListDelegate([
+                  for (final book
+                      in _allReading ? reading : reading.take(_reading))
+                    _BookRow(
+                        series: CardSeries([book]),
+                        covers: covers,
+                        onTap: () => openBook(book)),
+                  if (!_allReading && reading.length > _reading)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: TextButton(
+                          onPressed: () => setState(() => _allReading = true),
+                          child: Text(LocaleKeys.friend_books_more
+                              .tr(args: ['${reading.length - _reading}'])),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+            ],
+            if (read.length >= _many && best.length >= _fewLiked) ...[
+              SliverToBoxAdapter(
+                child: _Heading(LocaleKeys.friend_top_rated.tr()),
+              ),
+              SliverToBoxAdapter(
+                child: _Strip(
+                  series: best.take(_liked).toList(),
+                  covers: covers,
+                  keys: keys,
+                  width: 96,
+                  rated: true,
+                  onOpen: open,
                 ),
               ),
-            ),
-          const SliverToBoxAdapter(child: SizedBox(height: 32)),
-        ],
-      ),
+            ],
+            if (read.isNotEmpty) ...[
+              SliverToBoxAdapter(
+                child: _Heading(LocaleKeys.books_finished.tr(),
+                    count: read.length),
+              ),
+              if (read.length >= _many)
+                SliverToBoxAdapter(child: _orders(context)),
+              if (_byAuthor && read.length >= _many)
+                _authors(groupCardAuthors(read), covers, keys, open)
+              else if (years.isEmpty)
+                books(read)
+              else
+                for (final year in years) ...folding(year),
+            ],
+            for (final section in rest) ...folding(section, alone: alone),
+            if (widget.books.isEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Text(
+                    LocaleKeys.friend_no_books.tr(),
+                    textAlign: TextAlign.center,
+                    style: style.meta,
+                  ),
+                ),
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+          ],
+        );
+      },
     );
   }
 
-  Widget _rows(List<CardBook> books, LibraryCovers covers, Set<String> keys,
-          ValueChanged<CardBook> open) =>
+  /// By year or by author
+  Widget _orders(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Wrap(
+          spacing: 8,
+          children: [
+            for (final byAuthor in [false, true])
+              ChoiceChip(
+                label: Text(
+                    (byAuthor ? LocaleKeys.by_author : LocaleKeys.friend_newest)
+                        .tr()),
+                labelStyle: diaryChipText(context, byAuthor == _byAuthor),
+                showCheckmark: false,
+                selected: byAuthor == _byAuthor,
+                onSelected: (_) => setState(() => _byAuthor = byAuthor),
+              ),
+          ],
+        ),
+      );
+
+  Widget _authors(List<CardAuthor> authors, LibraryCovers covers,
+          Set<String> keys, ValueChanged<CardSeries> open) =>
       SliverList(
         delegate: SliverChildBuilderDelegate(
-          childCount: books.length,
+          childCount: authors.length,
+          (context, index) {
+            final author = authors[index];
+            final series = groupCardSeries(author.books);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _Heading(
+                  author.name.isEmpty ? LocaleKeys.no_author.tr() : author.name,
+                  count: author.books.length,
+                ),
+                // a cover alone would leave the rest of the row empty
+                if (widget.list || series.length == 1)
+                  for (final each in series)
+                    _BookRow(
+                      series: each,
+                      covers: covers,
+                      withAuthor: false,
+                      mine: _mineIn(each, keys),
+                      onTap: () => open(each),
+                    )
+                else
+                  _Strip(
+                    series: series,
+                    covers: covers,
+                    keys: keys,
+                    width: 72,
+                    onOpen: open,
+                  ),
+              ],
+            );
+          },
+        ),
+      );
+
+  Widget _rows(List<CardSeries> series, LibraryCovers covers, Set<String> keys,
+          ValueChanged<CardSeries> open) =>
+      SliverList(
+        delegate: SliverChildBuilderDelegate(
+          childCount: series.length,
           (context, index) => _BookRow(
-            book: books[index],
+            series: series[index],
             covers: covers,
-            mine: matchKeys(books[index].book).any(keys.contains),
-            onTap: () => open(books[index]),
+            mine: _mineIn(series[index], keys),
+            onTap: () => open(series[index]),
           ),
         ),
       );
 
-  Widget _wall(List<CardBook> books, LibraryCovers covers, Set<String> keys,
-      double width, ValueChanged<CardBook> open) {
+  Widget _wall(List<CardSeries> books, LibraryCovers covers, Set<String> keys,
+      double width, ValueChanged<CardSeries> open) {
     const gap = 8.0;
     final across = max(3, (width - 32 + gap) ~/ (120 + gap));
     final cover = (width - 32 - gap * (across - 1)) / across;
-    final rated = books.any((e) => e.rating != null || e.favourite);
+    final rated = books.any((e) => e.rating > 0 || e.favourite);
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       sliver: SliverGrid(
@@ -265,36 +367,132 @@ class _FriendBooksState extends State<FriendBooks> {
         ),
         delegate: SliverChildBuilderDelegate(
           childCount: books.length,
-          (context, index) {
-            final book = books[index];
-            return _Cover(
-              book: book,
-              title: cardBookTitle(book),
-              covers: covers,
-              width: cover,
-              mine: matchKeys(book.book).any(keys.contains),
-              onTap: () => open(book),
-            );
-          },
+          (context, index) => _seriesCover(
+            books[index],
+            covers: covers,
+            width: cover,
+            mine: _mineIn(books[index], keys),
+            onTap: () => open(books[index]),
+          ),
         ),
       ),
     );
   }
 }
 
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
+/// Whether all of them are on my shelf
+bool _mineIn(CardSeries series, Set<String> keys) =>
+    series.books.every((e) => matchKeys(e.book).any(keys.contains));
 
-  final String text;
+/// The title, and of a series how many of it
+String cardSeriesLabel(CardSeries series) => [
+      series.isSeries ? series.title : cardBookTitle(series.first),
+      if (series.isSeries)
+        LocaleKeys.friend_section_count.tr(args: ['${series.books.length}']),
+    ].join('、');
+
+String _said(int rating, bool favourite) => [
+      if (rating > 0) ratingText(rating),
+      if (favourite) '♥',
+    ].join(' ');
+
+Widget _seriesCover(
+  CardSeries series, {
+  required LibraryCovers covers,
+  required double width,
+  required VoidCallback onTap,
+  bool mine = false,
+  bool rated = true,
+}) =>
+    FriendCover(
+      cover: FriendBookJacket(
+          book: series.first,
+          covers: covers,
+          width: width,
+          marked: series.isSeries),
+      label: [
+        cardSeriesLabel(series),
+        if (series.first.author.isNotEmpty) series.first.author,
+        if (mine) LocaleKeys.friend_shelf_owned.tr(),
+      ].join('、'),
+      width: width,
+      volumes: series.isSeries ? series.books.length : null,
+      accent: rated ? _said(series.rating, series.favourite) : '',
+      onTap: onTap,
+    );
+
+/// Covers side by side
+class _Strip extends StatelessWidget {
+  const _Strip({
+    required this.series,
+    required this.covers,
+    required this.keys,
+    required this.width,
+    required this.onOpen,
+    this.rated = false,
+  });
+
+  final List<CardSeries> series;
+  final LibraryCovers covers;
+  final Set<String> keys;
+  final double width;
+
+  /// With the stars under them
+  final bool rated;
+  final ValueChanged<CardSeries> onOpen;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-        child: Semantics(
-          header: true,
-          child: Text(text, style: DiaryText(context).title),
+  Widget build(BuildContext context) => SizedBox(
+        height: width * 1.5 +
+            (rated ? 4 + MediaQuery.textScalerOf(context).scale(18) : 0),
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: series.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (context, index) => _seriesCover(
+            series[index],
+            covers: covers,
+            width: width,
+            rated: rated,
+            mine: _mineIn(series[index], keys),
+            onTap: () => onOpen(series[index]),
+          ),
         ),
       );
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text, {this.count});
+
+  final String text;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DiaryText(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+      child: Semantics(
+        header: true,
+        child: Text.rich(
+            TextSpan(
+              text: text,
+              children: [
+                if (count != null)
+                  TextSpan(
+                    text: '  '
+                        '${LocaleKeys.friend_section_count.tr(args: [
+                          '$count'
+                        ])}',
+                    style: style.meta,
+                  ),
+              ],
+            ),
+            style: style.title),
+      ),
+    );
+  }
 }
 
 /// The heading of books that are closed and opened by it, with how many
@@ -321,15 +519,15 @@ class _SectionHeading extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(16, open ? 20 : 12, 16, open ? 8 : 12),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           child: Row(
             children: [
               Expanded(
                 child: Wrap(
-                  spacing: 12,
+                  spacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(section.title, style: style.title),
+                    Text(section.title, style: style.caption),
                     Text(
                       LocaleKeys.friend_section_count
                           .tr(args: ['${section.books.length}']),
@@ -360,31 +558,71 @@ class _SectionHeading extends StatelessWidget {
   }
 }
 
+/// The volumes of a series on a friend's card, each to be opened
+Future<void> showFriendSeries(
+  BuildContext context, {
+  required CardSeries series,
+  required LibraryCovers covers,
+  required Set<String> keys,
+  required ValueChanged<CardBook> onOpen,
+}) {
+  final books = [...series.books]..sort((a, b) =>
+      (a.book.seriesInfo.volume ?? 0).compareTo(b.book.seriesInfo.volume ?? 0));
+  return showModalBottomSheet<void>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheet) => ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text(series.title, style: DiaryText(sheet).heading),
+        ),
+        for (final book in books)
+          _BookRow(
+            series: CardSeries([book]),
+            covers: covers,
+            mine: matchKeys(book.book).any(keys.contains),
+            onTap: () {
+              Navigator.pop(sheet);
+              onOpen(book);
+            },
+          ),
+      ],
+    ),
+  );
+}
+
 /// A book and all that is known of it: of one being read how far they are,
 /// of the others what they thought and when
 class _BookRow extends StatelessWidget {
   const _BookRow(
-      {required this.book,
+      {required this.series,
       required this.covers,
       required this.onTap,
-      this.mine = false});
+      this.mine = false,
+      this.withAuthor = true});
 
-  final CardBook book;
+  final CardSeries series;
   final LibraryCovers covers;
   final VoidCallback onTap;
 
   /// On my shelf too
   final bool mine;
+  final bool withAuthor;
 
   @override
   Widget build(BuildContext context) {
     final style = DiaryText(context);
+    final book = series.first;
     final date = book.finishDate;
-    final said = [
-      if ((book.rating ?? 0) > 0) ratingText(book.rating!),
-      if (book.favourite) '♥',
-    ].join(' ');
+    final said = _said(series.rating, series.favourite);
     final rest = [
+      if (series.isSeries)
+        LocaleKeys.friend_section_count.tr(args: ['${series.books.length}']),
       if (date != null)
         diaryDateText(context, date.toIso8601String().substring(0, 10)),
       if (mine) LocaleKeys.friend_shelf_owned.tr(),
@@ -402,12 +640,12 @@ class _BookRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    cardBookTitle(book),
+                    series.isSeries ? series.title : cardBookTitle(book),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: style.title,
                   ),
-                  if (book.author.isNotEmpty)
+                  if (withAuthor && book.author.isNotEmpty)
                     Text(
                       book.author,
                       maxLines: 1,
@@ -448,52 +686,50 @@ class _BookRow extends StatelessWidget {
   }
 }
 
-/// A cover to press, with what they thought of it under it
-class _Cover extends StatelessWidget {
-  const _Cover({
+/// A cover to press, with a few words of it under it
+class FriendCover extends StatelessWidget {
+  const FriendCover({
     super.key,
-    required this.book,
-    required this.title,
-    required this.covers,
+    required this.cover,
+    required this.label,
     required this.width,
     required this.onTap,
-    this.mine = false,
-    this.from = '',
-    this.rating,
+    this.volumes,
+    this.accent = '',
+    this.note = '',
+    this.isNew = false,
   });
 
-  final CardBook book;
-  final String title;
-  final LibraryCovers covers;
+  final Widget cover;
+
+  /// What the cover is of, for screen readers
+  final String label;
   final double width;
   final VoidCallback onTap;
 
-  /// On my shelf too, marked at the corner
-  final bool mine;
+  /// How many of a series it stands for
+  final int? volumes;
 
-  /// Who liked it, where it may be more than one
-  final String from;
+  /// What they thought of it
+  final String accent;
 
-  /// When it's not of the book alone
-  final int? rating;
+  /// Something else to say, e.g. who liked it
+  final String note;
+
+  /// Not seen before
+  final bool isNew;
 
   @override
   Widget build(BuildContext context) {
     final style = DiaryText(context);
-    final rated = rating ?? book.rating ?? 0;
-    final line = [
-      if (rated > 0) ratingText(rated),
-      if (book.favourite) '♥',
-    ].join(' ');
     return Semantics(
       container: true,
       button: true,
       label: [
-        title,
-        if (book.author.isNotEmpty) book.author,
-        if (line.isNotEmpty) line,
-        if (from.isNotEmpty) from,
-        if (mine) LocaleKeys.friend_shelf_owned.tr(),
+        if (isNew) LocaleKeys.friend_event_new.tr(),
+        label,
+        if (accent.isNotEmpty) accent,
+        if (note.isNotEmpty) note,
       ].join('、'),
       onTap: onTap,
       excludeSemantics: true,
@@ -507,30 +743,60 @@ class _Cover extends StatelessWidget {
             children: [
               Stack(
                 children: [
-                  FriendBookJacket(book: book, covers: covers, width: width),
-                  if (mine)
+                  cover,
+                  if (volumes != null)
                     Positioned(
                       right: 4,
                       top: 4,
                       child: Container(
-                        padding: const EdgeInsets.all(2),
-                        decoration: const BoxDecoration(
-                          color: Color(0xB3000000),
-                          shape: BoxShape.circle,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: const Color(0xB3000000),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.check_rounded,
-                            size: 14, color: Colors.white),
+                        child: Text(
+                          '$volumes',
+                          textScaler: MediaQuery.textScalerOf(context)
+                              .clamp(maxScaleFactor: 1.3),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                 ],
               ),
-              if (line.isNotEmpty) ...[
+              if (accent.isNotEmpty || isNew) ...[
                 const SizedBox(height: 4),
-                Text(line, maxLines: 1, style: style.accent),
-              ],
-              if (from.isNotEmpty)
+                Row(children: [
+                  if (isNew)
+                    Container(
+                      width: 6,
+                      height: 6,
+                      margin: const EdgeInsets.only(right: 4),
+                      decoration: BoxDecoration(
+                        color: style.colors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  Flexible(
+                    child: Text(
+                      accent.isNotEmpty ? accent : note,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.fade,
+                      style: accent.isNotEmpty ? style.accent : style.meta,
+                    ),
+                  ),
+                ]),
+              ] else if (note.isNotEmpty)
+                const SizedBox(height: 4),
+              if (note.isNotEmpty && !(isNew && accent.isEmpty))
                 Text(
-                  from,
+                  note,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: style.meta,
@@ -575,14 +841,18 @@ class RecommendationRow extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final recommendation = recommendations[index];
-          return _Cover(
+          return FriendCover(
             key: ValueKey(recommendation.keys.join('\n')),
-            book: recommendation.book,
-            title: recommendationTitle(recommendation),
-            covers: covers,
+            cover: FriendBookJacket(
+                book: recommendation.book, covers: covers, width: _width),
+            label: [
+              recommendationTitle(recommendation),
+              if (recommendation.book.author.isNotEmpty)
+                recommendation.book.author,
+            ].join('、'),
             width: _width,
-            rating: recommendation.rating,
-            from: named ? recommendation.from.join('・') : '',
+            accent: _said(recommendation.rating, recommendation.book.favourite),
+            note: named ? recommendation.from.join('・') : '',
             onTap: () => onOpen(recommendation),
           );
         },

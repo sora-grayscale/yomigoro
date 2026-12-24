@@ -51,6 +51,7 @@ Widget _view({
   int recommendations = 5,
   int together = 0,
   int works = 0,
+  List<FriendEvent>? only,
   Set<String> news = const {},
   bool cards = true,
   String? nudge = '前回カードを送ってから3冊読み終えました',
@@ -69,29 +70,31 @@ Widget _view({
             {'id': '$i', 'title': _longTitle, 'kind': 'movie', 'year': 2021},
             const [_longName, '友1']),
     ],
-    events: [
-      for (var i = 0; i < works; i++)
-        FriendEvent(
-          friendId: 'f0',
-          name: _longName,
-          work: SharedWork(
-              title: '$_longTitle $i',
-              kind: 'movie',
-              year: 2021,
-              viewed: true,
-              rating: 45),
-          kind: FriendEventKind.watched,
-          date: _now,
-        ),
-      for (var i = 0; i < events; i++)
-        FriendEvent(
-          friendId: 'f0',
-          name: _longName,
-          book: _book(i),
-          kind: i.isEven ? FriendEventKind.finished : FriendEventKind.started,
-          date: _now,
-        ),
-    ],
+    events: only ??
+        [
+          for (var i = 0; i < works; i++)
+            FriendEvent(
+              friendId: 'f0',
+              name: _longName,
+              work: SharedWork(
+                  title: '$_longTitle $i',
+                  kind: 'movie',
+                  year: 2021,
+                  viewed: true,
+                  rating: 45),
+              kind: FriendEventKind.watched,
+              date: _now,
+            ),
+          for (var i = 0; i < events; i++)
+            FriendEvent(
+              friendId: 'f0',
+              name: _longName,
+              book: _book(i),
+              kind:
+                  i.isEven ? FriendEventKind.finished : FriendEventKind.started,
+              date: _now,
+            ),
+        ],
     recommendations: [
       for (var i = 0; i < recommendations; i++)
         Recommendation(
@@ -137,84 +140,92 @@ void main() {
     await pumpAt(tester, _view(friends: 12), width: width, scale: scale);
   });
 
-  forEachSize('something new is marked and there without 「もっと見る」',
+  FriendEvent did(int friend, int book, {int daysAgo = 0}) {
+    final now = DateTime.now();
+    return FriendEvent(
+      friendId: 'f$friend',
+      name: _friend(friend).name,
+      book: _book(book),
+      kind: FriendEventKind.finished,
+      date: DateTime(now.year, now.month, now.day - daysAgo),
+    );
+  }
+
+  Finder names() => find.byType(CircleAvatar);
+  final moreFriends = find.text('もっと見る');
+
+  forEachSize('five friends first, and all of those with news',
       (tester, width, scale) async {
-    final event = FriendEvent(
-        friendId: 'f0',
-        name: _longName,
-        book: _book(11),
-        kind: FriendEventKind.started,
-        date: _now);
-    await pumpAt(tester, _view(news: {event.key}),
+    final events = [for (var i = 0; i < 9; i++) did(i, 0, daysAgo: i)];
+    await pumpAt(tester, _view(friends: 12, only: events, recommendations: 0),
         width: width, scale: scale, height: 6000);
-    expect(find.textContaining('新着', findRichText: true), findsOneWidget);
-    expect(find.textContaining('$_longTitle 11'), findsWidgets);
-  });
+    expect(names(), findsNWidgets(5));
+    // the ones who did nothing too
+    await tester.tap(moreFriends);
+    await tester.pumpAndSettle();
+    expect(names(), findsNWidgets(12));
+    expect(moreFriends, findsNothing);
 
-  forEachSize('books and works can be seen apart',
-      (tester, width, scale) async {
-    await pumpAt(tester, _view(works: 2, events: 2, recommendations: 0),
-        width: width, scale: scale, height: 2400);
-    expect(find.byType(FriendPoster), findsNWidgets(2));
-    expect(find.byType(FriendBookJacket), findsNWidgets(2));
-    await tester.tap(find.widgetWithText(ChoiceChip, '本'));
-    await tester.pumpAndSettle();
-    expect(find.byType(FriendPoster), findsNothing);
-    expect(find.byType(FriendBookJacket), findsNWidgets(2));
-    await tester.tap(find.widgetWithText(ChoiceChip, '映画・ドラマ・アニメ'));
-    await tester.pumpAndSettle();
-    expect(find.byType(FriendPoster), findsNWidgets(2));
-    expect(find.byType(FriendBookJacket), findsNothing);
-  });
-
-  testWidgets('news of the kind not looked at are shown as they come',
-      (tester) async {
-    await pumpAt(tester, _view(works: 1, events: 2, recommendations: 0),
-        width: 360, scale: 1, height: 2400);
-    await tester.tap(find.widgetWithText(ChoiceChip, '本'));
-    await tester.pumpAndSettle();
-    expect(find.byType(FriendPoster), findsNothing);
-    final event = FriendEvent(
-        friendId: 'f0',
-        name: _longName,
-        work: SharedWork(title: '$_longTitle 1', kind: 'movie', viewed: true),
-        kind: FriendEventKind.watched,
-        date: _now);
+    await pumpAt(tester, const SizedBox(), width: width, scale: scale);
+    final news = {for (final event in events.skip(2)) event.key};
     await pumpAt(tester,
-        _view(works: 2, events: 2, recommendations: 0, news: {event.key}),
-        width: 360, scale: 1, height: 2400);
-    expect(find.byType(FriendPoster), findsNWidgets(2));
+        _view(friends: 12, only: events, recommendations: 0, news: news),
+        width: width, scale: scale, height: 6000);
+    expect(names(), findsNWidgets(7));
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('with books alone there is nothing to choose', (tester) async {
-    await pumpAt(tester, _view(events: 2), width: 360, scale: 1);
-    expect(find.byType(ChoiceChip), findsNothing);
+  testWidgets('when, how many, and what they thought of it', (tester) async {
+    final now = DateTime.now();
+    await pumpAt(
+      tester,
+      _view(friends: 1, recommendations: 0, only: [
+        did(0, 1),
+        did(0, 2, daysAgo: 1),
+        FriendEvent(
+          friendId: 'f0',
+          name: _longName,
+          work: SharedWork(
+              title: '怪物', kind: 'movie', year: 2023, viewed: true, rating: 45),
+          kind: FriendEventKind.watched,
+          date: DateTime(now.year, now.month, now.day - 2),
+        ),
+      ]),
+      width: 360,
+      scale: 1,
+    );
+    expect(find.text(' · 今日'), findsOneWidget);
+    expect(find.text('この30日で2冊読了・1本鑑賞'), findsOneWidget);
+    expect(find.byType(FriendPoster), findsOneWidget);
+    expect(find.text('★4.5'), findsOneWidget);
+    expect(find.text('読了'), findsNWidgets(2));
+    expect(find.text('一緒に観たい'), findsNothing);
   });
 
-  forEachSize('works watched and wanted together',
+  testWidgets('a press on a cover opens the book, which can be wanted',
+      (tester) async {
+    await pumpAt(
+        tester, _view(friends: 1, recommendations: 0, only: [did(0, 1)]),
+        width: 360, scale: 1);
+    await tester.tap(find.byType(FriendBookJacket));
+    await tester.pumpAndSettle();
+    expect(find.text('ほしい本に追加'), findsOneWidget);
+    expect(find.text('興味なし'), findsNothing);
+  });
+
+  forEachSize('works wanted together, and picks of friends',
       (tester, width, scale) async {
     await pumpAt(tester, _view(together: 4, works: 3, events: 2),
         width: width, scale: scale, height: 2400);
     expect(find.text('一緒に観たい'), findsOneWidget);
-    expect(find.textContaining('さんが観ました'), findsNWidgets(3));
-    expect(find.text('映画 · 2021 · ★4.5'), findsNWidgets(3));
-  });
-
-  testWidgets('8 events first, all of them on more', (tester) async {
-    await pumpAt(tester, _view(), width: 412, scale: 1.0, height: 20000);
-    // a jacket for each event, and for the picks beside each other
-    Finder picks() => find.descendant(
-        of: find.byType(RecommendationRow),
-        matching: find.byType(FriendBookJacket));
-    final beside = picks().evaluate().length;
-    expect(beside, greaterThan(2));
-    expect(find.byType(FriendBookJacket), findsNWidgets(8 + beside));
-    await tester.tap(find.text('もっと見る'));
-    await tester.pump();
-    expect(find.byType(FriendBookJacket), findsNWidgets(30 + beside));
+    expect(find.byType(FriendPoster), findsNWidgets(3));
 
     // adding one is in what a press on it opens
-    await tester.tap(picks().first);
+    await tester.tap(find
+        .descendant(
+            of: find.byType(RecommendationRow),
+            matching: find.byType(FriendBookJacket))
+        .first);
     await tester.pumpAndSettle();
     expect(find.text('ほしい本に追加'), findsOneWidget);
     expect(find.text('興味なし'), findsOneWidget);
@@ -234,15 +245,9 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pumpAt(tester, _view(friends: 2), width: 412, scale: 1.0);
     // f0 has a card and a key, f1 waits for a key
-    expect(find.bySemanticsLabel(_longName), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('^友1、.+')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^$_longName、')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^友1、相手の')), findsOneWidget);
     semantics.dispose();
-  });
-
-  testWidgets('the next friend peeks out at the biggest text', (tester) async {
-    await pumpAt(tester, _view(friends: 3), width: 320, scale: 2.0);
-    final third = tester.getRect(find.byType(CircleAvatar).at(2));
-    expect(third.left, lessThan(320));
   });
 
   test('friends\' books are never fetched from the network', () {

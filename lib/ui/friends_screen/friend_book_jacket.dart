@@ -54,11 +54,15 @@ class FriendBookJacket extends StatelessWidget {
     required this.book,
     required this.covers,
     this.width = 40,
+    this.marked = false,
   });
 
   final CardBook book;
   final LibraryCovers covers;
   final double width;
+
+  /// Whether a mark is over its top, which a made title is kept clear of
+  final bool marked;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +75,7 @@ class FriendBookJacket extends StatelessWidget {
         if (book.subtitle?.isNotEmpty == true) book.subtitle!,
         if (book.author.isNotEmpty) book.author,
       ].join(' · '),
+      top: marked ? 24 : 0,
     );
 
     // the title is told beside every one of them

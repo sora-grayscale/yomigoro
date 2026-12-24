@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
-import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
 import 'package:openreads/ui/friends_screen/friend_book_jacket.dart';
@@ -44,21 +43,14 @@ void main() {
   );
 
   List<Object> done = [];
-  Widget page(List<CardBook> books, {int picks = 4, bool list = false}) {
+  Widget page(List<CardBook> books, {bool list = false}) {
     done = [];
     return FriendBooks(
       name: _name,
       books: books,
       list: list,
       library: [mine],
-      recommendations: [
-        for (final book
-            in books.where((e) => e.rating != null).skip(1).take(picks))
-          Recommendation(keys: {book.title}, book: book, from: [_name])
-            ..rating = 45,
-      ],
       onAdd: done.add,
-      onHide: done.add,
       onOpenMine: done.add,
     );
   }
@@ -71,13 +63,13 @@ void main() {
     expect(find.text('96 / 320'), findsNWidgets(5));
 
     // the newest two years are open, the others by a press
-    expect(find.text('読了 2026年'), findsOneWidget);
+    expect(find.text('2026年'), findsOneWidget);
     final before = find.byType(FriendBookJacket).evaluate().length;
-    await tester.tap(find.text('読了 2023年'));
+    await tester.tap(find.text('2023年'));
     await tester.pumpAndSettle();
     expect(find.byType(FriendBookJacket).evaluate(),
         hasLength(greaterThanOrEqualTo(before)));
-    for (final title in ['読了 日付なし', '積読', '中断']) {
+    for (final title in ['日付なし', '積読', '中断']) {
       expect(find.text(title), findsOneWidget);
       await tester.tap(find.text(title));
       await tester.pumpAndSettle();
@@ -85,13 +77,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  forEachSize('the read ones by who wrote them', (tester, width, scale) async {
+    CardBook by(String author, String title, int day) => CardBook(
+          title: title,
+          author: author,
+          status: BookStatus.read,
+          rating: 45,
+          finishDate: DateTime(2026, 5, day),
+        );
+    final books = [
+      by('宮沢 賢治', '銀河鉄道の夜', 9),
+      by('荒川弘', '鋼の錬金術師 1', 1),
+      by('荒川 弘', '鋼の錬金術師 2', 2),
+      by('荒川弘', '銀の匙', 3),
+      by('', '広辞苑', 4),
+      by('夏目漱石', 'こころ', 5),
+    ];
+    await pumpAt(tester, page(books), width: width, scale: scale, height: 6000);
+    expect(find.text('高評価'), findsOneWidget);
+    await tester.tap(find.text('著者別'));
+    await tester.pumpAndSettle();
+    // the one read most is first, those of nobody last
+    double top(String text) => tester
+        .getTopLeft(find.textContaining(text, findRichText: true).last)
+        .dy;
+    expect(top('荒川弘'), lessThan(top('宮沢 賢治')));
+    expect(top('夏目漱石'), lessThan(top('著者なし')));
+
+    // the volumes are one cover, which opens them all
+    final semantics = tester.ensureSemantics();
+    await tester.tap(find.bySemanticsLabel(RegExp('^鋼の錬金術師、2冊')).last);
+    await tester.pumpAndSettle();
+    expect(find.text('鋼の錬金術師 1'), findsOneWidget);
+    await tester.tap(find.text('鋼の錬金術師 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('ほしい本に追加'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
+
   forEachSize('as a list, all that is known is beside the covers',
       (tester, width, scale) async {
-    await pumpAt(tester, page(books, picks: 0, list: true),
+    await pumpAt(tester, page(books, list: true),
         width: width, scale: scale, height: 6000);
     expect(find.text(books[7].title), findsOneWidget);
     // the year of the one I have
-    await tester.tap(find.text('読了 2024年'));
+    await tester.tap(find.text('2024年'));
     await tester.pumpAndSettle();
     expect(find.textContaining('★4.5 · ', findRichText: true), findsWidgets);
     expect(find.textContaining('持っている本', findRichText: true), findsOneWidget);

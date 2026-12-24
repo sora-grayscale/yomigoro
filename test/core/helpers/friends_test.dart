@@ -409,4 +409,83 @@ void main() {
       2,
     );
   });
+
+  group('friendDigests', () {
+    final now = DateTime(2026, 12, 24);
+    List<FriendEvent> events(Map<String, List<CardBook>> books) =>
+        friendEvents([
+          for (final each in books.entries) _friend(each.key, each.value),
+        ], now);
+
+    test('one for each friend, the latest first, volumes as one', () {
+      final all = events({
+        '春': [
+          _theirs('鬼滅の刃 1', finish: DateTime(2026, 12, 1)),
+          _theirs('鬼滅の刃 2', finish: DateTime(2026, 12, 3)),
+          _theirs('こころ', author: '夏目漱石', finish: DateTime(2026, 12, 2)),
+          _theirs('鬼滅の刃 3',
+              status: BookStatus.inProgress, start: DateTime(2026, 12, 4)),
+        ],
+        '夏': [_theirs('三四郎', finish: DateTime(2026, 12, 20))],
+        // too long ago
+        '秋': [_theirs('門', finish: DateTime(2026, 1, 20))],
+      });
+      final digests = friendDigests(all, const {});
+      expect(digests.map((e) => e.friendId), ['夏', '春']);
+      expect(digests.first.latest, DateTime(2026, 12, 20));
+      expect(digests.any((e) => e.isNew), isFalse);
+
+      final haru = digests.last;
+      expect(haru.count(FriendEventKind.finished), 3);
+      expect(haru.count(FriendEventKind.started), 1);
+      expect(haru.count(FriendEventKind.watched), 0);
+      expect(haru.items.map((e) => e.first.title), ['鬼滅の刃 3', 'こころ']);
+      expect(haru.items.first.events, hasLength(3));
+    });
+
+    test('news come first, of the friends and of what they did', () {
+      final all = events({
+        '春': [
+          _theirs('門', author: '夏目漱石', finish: DateTime(2026, 12, 3)),
+          _theirs('こころ', author: '夏目漱石', finish: DateTime(2026, 12, 1)),
+        ],
+        '夏': [_theirs('三四郎', finish: DateTime(2026, 12, 20))],
+      });
+      final digests =
+          friendDigests(all, {all.firstWhere((e) => e.title == 'こころ').key});
+      expect(digests.map((e) => e.friendId), ['春', '夏']);
+      expect(digests.first.isNew, isTrue);
+      expect(digests.first.items.map((e) => e.first.title), ['こころ', '門']);
+      // when they did something last, new or not
+      expect(digests.first.latest, DateTime(2026, 12, 3));
+    });
+  });
+
+  test('the volumes of a series are where the first of them was', () {
+    final books = [
+      _theirs('鬼滅の刃 3', rating: 40),
+      _theirs('こころ', author: '夏目漱石', favourite: true),
+      _theirs('鬼滅の刃 1', rating: 50),
+      // nobody's, so not known to be of one series
+      _theirs('辞典 1', author: ''),
+      _theirs('辞典 2', author: ''),
+    ];
+    final series = groupCardSeries(books);
+    expect(series.map((e) => e.title), ['鬼滅の刃', 'こころ', '辞典 1', '辞典 2']);
+    expect(series.first.books, [books[0], books[2]]);
+    expect(series.first.rating, 50);
+    expect(series.first.isSeries, isTrue);
+    expect(series[1].favourite, isTrue);
+  });
+
+  test('the author read most is first, nobody last', () {
+    final authors = groupCardAuthors([
+      _theirs('辞典', author: ''),
+      _theirs('銀河鉄道の夜', author: '宮沢 賢治'),
+      _theirs('門', author: '夏目漱石'),
+      _theirs('こころ', author: '夏目 漱石 著'),
+    ]);
+    expect(authors.map((e) => e.name), ['夏目漱石', '宮沢 賢治', '']);
+    expect(authors.first.books, hasLength(2));
+  });
 }
