@@ -8,6 +8,7 @@ import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
+import 'package:openreads/ui/common/on_resume.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/ui/friends_screen/friend_books.dart';
@@ -15,6 +16,7 @@ import 'package:openreads/ui/friends_screen/friend_layout.dart';
 import 'package:openreads/ui/friends_screen/friends_screen.dart';
 import 'package:openreads/ui/friends_screen/friend_works.dart';
 import 'package:openreads/ui/statistics_screen/widgets/book_records.dart';
+import 'package:openreads/ui/statistics_screen/widgets/streak.dart';
 
 /// The books and works on a friend's card, apart from mine
 class FriendShelfScreen extends StatefulWidget {
@@ -80,7 +82,8 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
           ),
           body: card == null
               ? const SizedBox.shrink()
-              : _buildBody(context, state, card),
+              : OnResume(
+                  builder: (context) => _buildBody(context, state, card)),
         );
       },
     );
@@ -96,7 +99,18 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-            child: Text(_summary(card), style: DiaryText(context).meta),
+            child: Text.rich(
+              TextSpan(style: DiaryText(context).meta, children: [
+                if (card.streak?.goesOn(DateTime.now()) ?? false)
+                  ...friendStreak(context, card.streak!),
+                TextSpan(text: _summary(card)),
+              ]),
+              semanticsLabel: [
+                if (card.streak?.goesOn(DateTime.now()) ?? false)
+                  LocaleKeys.streak_days.tr(args: ['${card.streak!.days}']),
+                _summary(card),
+              ].join('、'),
+            ),
           ),
           // a card without works is as it was
           if (card.works.isNotEmpty)

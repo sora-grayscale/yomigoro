@@ -5,6 +5,7 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
+import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
 import 'package:openreads/ui/friends_screen/share_settings_screen.dart';
@@ -59,19 +60,20 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<DiaryFile>(
-        valueListenable: Diary.current,
-        builder: (context, diary, _) => _build(
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([Diary.current, ReadingLog.entries]),
+        builder: (context, _) => _build(
           context,
           buildCard(
             widget.books,
-            diary: diary,
+            diary: Diary.current.value,
+            log: ReadingLog.entries.value,
             scope: widget.cubit.state.scope,
             id: widget.cubit.state.myId,
             name: _name.text.trim(),
             now: DateTime.now(),
           ),
-          diary,
+          Diary.current.value,
         ),
       );
 
@@ -121,6 +123,13 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
                       ? LocaleKeys.share_works_count
                           .tr(args: ['${card.works.length}'])
                       : LocaleKeys.share_none.tr()),
+            if (scope.streak)
+              row(
+                  LocaleKeys.share_streak.tr(),
+                  card.streak == null
+                      ? LocaleKeys.share_streak_none.tr()
+                      : LocaleKeys.friend_streak
+                          .tr(args: ['${card.streak!.days}'])),
             if (cut) ...[
               const SizedBox(height: 4),
               Text(

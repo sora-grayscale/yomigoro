@@ -7,6 +7,7 @@ import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_share.dart';
+import 'package:openreads/model/reading_log_entry.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/ndl_search_result.dart';
 import 'package:openreads/model/reading.dart';
@@ -165,6 +166,46 @@ class CardBook {
   }
 }
 
+/// The days a friend read or watched something on, as they told of them:
+/// how many in a row up to the last, never which ones or of what
+class SharedStreak {
+  const SharedStreak(this.days, this.last);
+
+  /// One that ended longer ago isn't sent
+  static const lately = 7;
+
+  /// Up to [last]
+  final int days;
+
+  /// At midnight, as the friend's calendar has it
+  final DateTime last;
+
+  int _ago(DateTime now) => DateTime.utc(now.year, now.month, now.day)
+      .difference(DateTime.utc(last.year, last.month, last.day))
+      .inDays;
+
+  // a friend can be a day ahead, across the date line
+  bool _within(DateTime now, int days) => _ago(now) >= -1 && _ago(now) <= days;
+
+  /// Whether it may still go on, by the rule of mine: an old card tells
+  /// nothing of today
+  bool goesOn(DateTime now) => days >= 2 && _within(now, 3);
+
+  bool inLastWeek(DateTime now) => _within(now, lately - 1);
+
+  bool isToday(DateTime now) => _within(now, 0);
+
+  Map<String, dynamic> toJson() =>
+      {'d': days, 'l': ReadingLogEntry.dayKey(last)};
+
+  static SharedStreak? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final days = _int(json['d'], 1, 100000);
+    final last = ReadingLogEntry.parseDay(json['l']);
+    return days == null || last == null ? null : SharedStreak(days, last);
+  }
+}
+
 /// What one person shares with friends: who they are and their books
 class ReadingCard {
   ReadingCard({
@@ -173,6 +214,7 @@ class ReadingCard {
     required this.updatedAt,
     required this.books,
     this.works = const [],
+    this.streak,
   });
 
   static const format = 'openreads-ja-card';
@@ -189,12 +231,16 @@ class ReadingCard {
   /// don't know of them and skip them.
   final List<SharedWork> works;
 
+  /// When chosen to be shared. Older versions skip it.
+  final SharedStreak? streak;
+
   ReadingCard at(DateTime updatedAt) => ReadingCard(
         fromId: fromId,
         fromName: fromName,
         updatedAt: updatedAt,
         books: books,
         works: works,
+        streak: streak,
       );
 
   Map<String, dynamic> toJson() => {
@@ -206,6 +252,7 @@ class ReadingCard {
         // without any the card is the same as before there were works
         if (works.isNotEmpty)
           'works': [for (final work in works) _workToJson(work)],
+        if (streak != null) 'streak': streak!.toJson(),
       };
 
   Uint8List encode() => Uint8List.fromList(utf8.encode(jsonEncode(toJson())));
@@ -266,6 +313,7 @@ class ReadingCard {
               .whereType<SharedWork>()
               .toList()
           : const [],
+      streak: SharedStreak.fromJson(json['streak']),
     );
   }
 }

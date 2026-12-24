@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/book_sorting.dart';
+import 'package:openreads/core/helpers/series_grouping.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/main.dart';
@@ -14,19 +15,21 @@ import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/wanted_screen/friend_recommendations_card.dart';
 import 'package:openreads/ui/wanted_screen/new_volumes_card.dart';
 
+/// The books to buy: the pinned first, then by title
+List<Book> wantedBooks(List<Book> books) {
+  final wanted = books
+      .where((e) => e.status == BookStatus.forLater && hasTag(e, wantTag))
+      .toList();
+  // the volumes of a series are together
+  final keys = titleSortKeys(wanted, false);
+  wanted.sort((a, b) => keys[a]!.compareTo(keys[b]!));
+  return pinnedFirst(wanted, const {});
+}
+
 /// The books with the tag ほしい, to buy, on the shelf. A bought book goes
 /// to 積読.
 class WantedList extends StatelessWidget {
   const WantedList({super.key});
-
-  List<Book> _wantedBooks(List<Book> books) {
-    final wanted = books
-        .where((e) => e.status == BookStatus.forLater && hasTag(e, wantTag))
-        .toList();
-    // the volumes of a series are together
-    final keys = titleSortKeys(wanted, false);
-    return wanted..sort((a, b) => keys[a]!.compareTo(keys[b]!));
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +41,7 @@ class WantedList extends StatelessWidget {
         }
 
         final library = snapshot.data!;
-        final books = _wantedBooks(library);
+        final books = wantedBooks(library);
 
         return ListView.builder(
           key: const PageStorageKey('wanted'),
@@ -152,6 +155,15 @@ class _WantedBookTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
+            if (book.pinned) ...[
+              Icon(
+                Icons.push_pin,
+                size: 16,
+                color: style.colors.primary,
+                semanticLabel: LocaleKeys.pinned_mark.tr(),
+              ),
+              const SizedBox(width: 8),
+            ],
             OutlinedButton(
               onPressed: () => _markBought(context),
               child: Text(LocaleKeys.mark_bought.tr()),

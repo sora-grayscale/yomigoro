@@ -12,6 +12,7 @@ import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/helpers/incoming_cards.dart';
 import 'package:openreads/core/helpers/sealed_card.dart';
+import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/logic/ja/identity.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
@@ -40,16 +41,22 @@ Future<void> shareMyCard(BuildContext context, {Rect? origin}) async {
   final cubit = context.read<FriendsCubit>();
   final books = await bookCubit.allBooks.first;
   // the counts of what is shared are of the diary read
-  var read = true;
-  await Diary.loaded
-      .timeout(const Duration(seconds: 5), onTimeout: () => read = false);
+  await Future.wait([Diary.loaded, ReadingLog.loaded])
+      .timeout(const Duration(seconds: 5), onTimeout: () => const []);
   if (!context.mounted) return;
-  if (!read && cubit.state.scope.works) {
+  bool unread() {
+    final scope = cubit.state.scope;
+    if ((Diary.isLoaded || !scope.ofDiary) &&
+        (ReadingLog.isLoaded || !scope.streak)) {
+      return false;
+    }
     // a card without them would take them back from friends
     ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(LocaleKeys.share_works_unread.tr())));
-    return;
+    return true;
   }
+
+  if (unread()) return;
 
   // whether to seal it for the friends with a key
   final choice = await showDialog<CardToShare>(
@@ -59,7 +66,9 @@ Future<void> shareMyCard(BuildContext context, {Rect? origin}) async {
       books: books,
     ),
   );
-  if (choice == null) return;
+  if (choice == null || !context.mounted) return;
+  // it can have been chosen only now
+  if (unread()) return;
 
   final state = cubit.state;
   final now = DateTime.now();

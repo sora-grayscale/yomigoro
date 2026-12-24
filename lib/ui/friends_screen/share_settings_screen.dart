@@ -11,6 +11,7 @@ import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
+import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
@@ -39,7 +40,8 @@ Future<void> openShareSettings(
   final navigator = Navigator.of(context);
   final shelf = books ?? await bookCubit.allBooks.first;
   if (!navigator.mounted) return;
-  final automatic = sync.state.enabled && friends.state.friendKeys.isNotEmpty;
+  final enabled = sync.state.enabled;
+  final automatic = enabled && friends.state.friendKeys.isNotEmpty;
   // nothing goes while it is being chosen
   sync.hold();
   try {
@@ -48,6 +50,7 @@ Future<void> openShareSettings(
         cubit: friends,
         books: shelf,
         automatic: automatic,
+        enabled: enabled,
       ),
     ));
   } finally {
@@ -62,6 +65,7 @@ class ShareSettingsScreen extends StatefulWidget {
     required this.cubit,
     required this.books,
     this.automatic = false,
+    this.enabled = false,
   });
 
   final FriendsCubit cubit;
@@ -69,6 +73,9 @@ class ShareSettingsScreen extends StatefulWidget {
 
   /// Whether cards go to friends on their own
   final bool automatic;
+
+  /// Whether they would once there is a friend to get them
+  final bool enabled;
 
   @override
   State<ShareSettingsScreen> createState() => _ShareSettingsScreenState();
@@ -146,11 +153,15 @@ class _ShareSettingsScreenState extends State<ShareSettingsScreen> {
     final card = buildCard(
       widget.books,
       diary: diary,
+      log: ReadingLog.entries.value,
       scope: scope,
       id: widget.cubit.state.myId,
       name: widget.cubit.state.myName,
       now: DateTime.now(),
     );
+
+    final streak =
+        sharedStreak(ReadingLog.entries.value, diary, DateTime.now());
 
     return SafeArea(
       child: Center(
@@ -159,7 +170,7 @@ class _ShareSettingsScreenState extends State<ShareSettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: [
-              note((widget.automatic
+              note((widget.automatic || widget.enabled
                       ? LocaleKeys.share_settings_auto
                       : LocaleKeys.share_settings_manual)
                   .tr()),
@@ -245,6 +256,16 @@ class _ShareSettingsScreenState extends State<ShareSettingsScreen> {
                       .tr(args: ['${card.works.length}'])),
                 note(LocaleKeys.share_works_note.tr()),
               ],
+              DiaryHeading(LocaleKeys.share_days.tr(), indent: 16),
+              choice(
+                LocaleKeys.share_streak.tr(),
+                streak == null
+                    ? LocaleKeys.share_streak_none.tr()
+                    : LocaleKeys.friend_streak.tr(args: ['${streak.days}']),
+                scope.streak,
+                (value) => scope.copyWith(streak: value),
+              ),
+              note(LocaleKeys.share_streak_note.tr()),
             ],
           ),
         ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
@@ -32,8 +34,15 @@ class ReadingLog {
   static int? _lastPageBookId;
   static int? get lastPageBookId => _lastPageBookId;
 
+  static final _loaded = Completer<void>();
+
+  /// When it was read for the first time
+  static Future<void> get loaded => _loaded.future;
+  static bool get isLoaded => _loaded.isCompleted;
+
   static Future<void> load() async {
     entries.value = await _repo.getReadingLog();
+    if (!_loaded.isCompleted) _loaded.complete();
   }
 
   static DateTime _today(DateTime? now) {

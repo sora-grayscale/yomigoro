@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/logic/cubit/card_sync_cubit.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/ja/card_sync_state.dart';
+import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/main.dart';
+import 'package:openreads/model/reading_card.dart';
 
 /// Starts the exchange of cards (#34): when the app opens or comes back,
 /// five minutes after what friends see last changed, and when a friend was
@@ -69,6 +72,27 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
       if (mounted) context.read<CardSyncCubit>().cardChanged();
     });
     Diary.current.addListener(_onDiary);
+    ReadingLog.entries.addListener(_onStreak);
+    Future.wait([ReadingLog.loaded, Diary.loaded])
+        .then((_) => _streak = _streakNow());
+  }
+
+  // the streak as friends would be told of it
+  SharedStreak? _streak;
+
+  SharedStreak? _streakNow() => sharedStreak(
+      ReadingLog.entries.value, Diary.current.value, DateTime.now());
+
+  /// A day more is news, the pages of it aren't
+  void _onStreak() {
+    // read for the first time, not changed
+    if (!ReadingLog.isLoaded || !Diary.isLoaded) return;
+    final before = _streak;
+    final streak = _streak = _streakNow();
+    if (streak?.days == before?.days && streak?.last == before?.last) return;
+    if (context.read<FriendsCubit>().state.scope.streak) {
+      context.read<CardSyncCubit>().cardChanged();
+    }
   }
 
   void _onDiary() {
@@ -77,6 +101,7 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
     if (context.read<FriendsCubit>().state.scope.works) {
       context.read<CardSyncCubit>().cardChanged();
     }
+    _onStreak();
   }
 
   /// Waits for the time the changed card is sent
@@ -96,6 +121,7 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     Diary.current.removeListener(_onDiary);
+    ReadingLog.entries.removeListener(_onStreak);
     _books?.cancel();
     _due?.cancel();
     super.dispose();

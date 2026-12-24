@@ -7,6 +7,7 @@ import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_year.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/model/reading_card.dart';
 import 'package:openreads/ui/books_screen/widgets/current_read.dart';
 import 'package:openreads/ui/common/record_page.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
@@ -26,6 +27,31 @@ ReadingStreak streakNow([DateTime? now]) => ReadingStreak(
       ],
       now ?? DateTime.now(),
     );
+
+/// The flame and the days of a friend's streak, before the rest of a line
+/// unless [alone]
+List<InlineSpan> friendStreak(BuildContext context, SharedStreak streak,
+    {bool alone = false}) {
+  final colors = Theme.of(context).colorScheme;
+  return [
+    WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: Icon(
+        Icons.local_fire_department_rounded,
+        size: 16,
+        color: streak.isToday(DateTime.now())
+            ? streakSignal(colors)
+            : colors.onSurfaceVariant,
+      ),
+    ),
+    TextSpan(
+      text: (alone ? LocaleKeys.streak_days : LocaleKeys.friend_streak)
+          .tr(args: ['${streak.days}']),
+      style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w600),
+    ),
+    if (!alone) const TextSpan(text: ' · '),
+  ];
+}
 
 /// Tells [builder] of the days read on, as they are today: the log changes,
 /// and a day passes while the app is aside

@@ -9,11 +9,13 @@ import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
+import 'package:openreads/ui/common/on_resume.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/ui/friends_screen/friend_book_jacket.dart';
 import 'package:openreads/ui/friends_screen/friend_books.dart';
 import 'package:openreads/ui/friends_screen/friend_works.dart';
+import 'package:openreads/ui/statistics_screen/widgets/streak.dart';
 
 /// The 友達 tab: friends, what they read lately and the books they liked.
 /// Only data in and callbacks out, the screen wires it to the app.
@@ -98,7 +100,9 @@ class _FriendsViewState extends State<FriendsView> {
   var _all = false;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => OnResume(builder: _build);
+
+  Widget _build(BuildContext context) {
     final digests = friendDigests(widget.events, widget.news);
     final byFriend = {for (final each in digests) each.friendId: each};
     final friends = {for (final each in widget.friends) each.friendId: each};
@@ -109,6 +113,7 @@ class _FriendsViewState extends State<FriendsView> {
       for (final friend in widget.friends)
         if (!byFriend.containsKey(friend.friendId)) friend,
     ];
+    final active = activeThisWeek(widget.cards, widget.events, DateTime.now());
     // a friend with news is never behind a press
     final shown = _all
         ? order.length
@@ -123,11 +128,17 @@ class _FriendsViewState extends State<FriendsView> {
         else ...[
           if (widget.nudge != null)
             _Nudge(text: widget.nudge!, onSend: widget.onSendCard),
+          if (active.length > 1)
+            _ThisWeek([
+              for (final friend in order)
+                if (active.contains(friend.friendId)) friend,
+            ]),
           for (final friend in order.take(shown))
             _FriendBlock(
               key: ValueKey(friend.friendId),
               friend: friend,
               digest: byFriend[friend.friendId],
+              streak: widget.cards[friend.friendId]?.streak,
               news: widget.news,
               status: widget.cards[friend.friendId] == null
                   ? LocaleKeys.friend_waiting_card.tr()
@@ -224,6 +235,78 @@ String _since(DateTime date) {
       : shortDate(date);
 }
 
+/// Who read or saw something this week, in a line: no order among them, and
+/// nobody missing is told of
+class _ThisWeek extends StatelessWidget {
+  const _ThisWeek(this.friends);
+
+  final List<Friend> friends;
+
+  static const _most = 5;
+
+  @override
+  Widget build(BuildContext context) {
+    final faces = friends.take(_most).toList();
+    const size = 28.0, step = 20.0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Row(children: [
+        ExcludeSemantics(
+          child: SizedBox(
+            width: size + step * (faces.length - 1),
+            height: size,
+            child: Stack(children: [
+              for (var i = 0; i < faces.length; i++)
+                Positioned(
+                  left: step * i,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                          width: 2,
+                          color: Theme.of(context).scaffoldBackgroundColor),
+                    ),
+                    child: _Face(faces[i].name, radius: size / 2 - 2),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            LocaleKeys.friends_this_week.tr(args: ['${friends.length}']),
+            style: DiaryText(context).meta,
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The first letter of a friend's name on a disc
+class _Face extends StatelessWidget {
+  const _Face(this.name, {required this.radius});
+
+  final String name;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: colors.secondaryContainer,
+      foregroundColor: colors.onSecondaryContainer,
+      child: Text(
+        name.characters.isEmpty ? '?' : name.characters.first,
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(fontSize: radius * 0.8, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}
+
 /// A friend and what they did lately: when, the covers and how many. The
 /// name opens all there is of them.
 class _FriendBlock extends StatelessWidget {
@@ -231,6 +314,7 @@ class _FriendBlock extends StatelessWidget {
     super.key,
     required this.friend,
     required this.digest,
+    required this.streak,
     required this.news,
     required this.status,
     required this.covers,
@@ -244,6 +328,7 @@ class _FriendBlock extends StatelessWidget {
 
   /// Null for a friend who did nothing lately
   final FriendDigest? digest;
+  final SharedStreak? streak;
   final Set<String> news;
 
   /// What is waited for, null for nothing
@@ -272,11 +357,20 @@ class _FriendBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final digest = this.digest;
     final style = DiaryText(context);
-    final when = digest == null ? null : _since(digest.latest);
     final line = digest == null
         ? status ?? LocaleKeys.friend_quiet.tr()
         : _counts(digest);
     final isNew = digest?.isNew ?? false;
+    final streak = this.streak;
+    final going = streak != null && streak.goesOn(DateTime.now());
+    // not that there is nothing of them, as there is this
+    final recent = streak != null && streak.inLastWeek(DateTime.now());
+    final alone = recent && digest == null && status == null;
+    final when = digest != null
+        ? _since(digest.latest)
+        : alone
+            ? _since(streak.last)
+            : null;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -290,8 +384,9 @@ class _FriendBlock extends StatelessWidget {
               friend.name,
               if (isNew) LocaleKeys.friend_event_new.tr(),
               if (when != null) when,
+              if (going) LocaleKeys.streak_days.tr(args: ['${streak.days}']),
               if (status != null) status!,
-              if (line != status) line,
+              if (line != status && !alone) line,
             ].join('、'),
             onTap: onOpen,
             onLongPress: onOptions,
@@ -305,19 +400,7 @@ class _FriendBlock extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundColor: style.colors.secondaryContainer,
-                      foregroundColor: style.colors.onSecondaryContainer,
-                      child: Text(
-                        friend.name.characters.isEmpty
-                            ? '?'
-                            : friend.name.characters.first,
-                        textScaler: TextScaler.noScaling,
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w600),
-                      ),
-                    ),
+                    _Face(friend.name, radius: 20),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -345,7 +428,12 @@ class _FriendBlock extends StatelessWidget {
                                 ),
                               ),
                           ]),
-                          Text(line, style: style.meta),
+                          if (going || !alone)
+                            Text.rich(TextSpan(style: style.meta, children: [
+                              if (going)
+                                ...friendStreak(context, streak, alone: alone),
+                              if (!alone) TextSpan(text: line),
+                            ])),
                         ],
                       ),
                     ),

@@ -44,6 +44,7 @@ class ReadingStreak {
     }
     // it goes on while a day read now would still belong to it
     if (previous != null && _joined(previous, this.today)) this.days = run;
+    last = previous;
   }
 
   // the calendar day in UTC, where every day has 24 hours
@@ -63,6 +64,9 @@ class ReadingStreak {
 
   /// The most there were in a streak
   int longest = 0;
+
+  /// The last day read on, in UTC
+  DateTime? last;
 
   bool read(DateTime day) => _read.contains(_date(day));
 

@@ -19,6 +19,9 @@ import 'package:openreads/logic/ja/card_sync_state.dart';
 import 'package:openreads/core/helpers/sealed_card.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
+import 'package:openreads/logic/ja/reading_log.dart';
+import 'package:openreads/model/reading_log_entry.dart';
+import 'package:openreads/resources/repository.dart';
 
 import '../../ui/harness.dart' show MemoryStorage;
 
@@ -57,6 +60,13 @@ class _Engine extends CardSyncEngine {
     if (!cancelled!()) sent.add(card);
     return state.copyWith(lastRun: clock(), lastError: error);
   }
+}
+
+class _Log extends Fake implements Repository {
+  _Log(this.rows);
+  final List<ReadingLogEntry> rows;
+  @override
+  Future<List<ReadingLogEntry>> getReadingLog() async => rows;
 }
 
 class _Store implements DiaryStore {
@@ -154,6 +164,27 @@ void main() {
       await run();
       expect(sync.dueAt, isNull);
     }
+
+    test('the streak waits for the log to be read, then goes', () async {
+      friends.setScope(const ShareScope(streak: true));
+      final wait = CardSyncCubit.diaryWait;
+      CardSyncCubit.diaryWait = const Duration(milliseconds: 10);
+      addTearDown(() => CardSyncCubit.diaryWait = wait);
+      await run();
+      expect(engine.sent, isEmpty);
+      ReadingLog.repository = _Log([
+        ReadingLogEntry(
+            bookId: 1, day: DateTime(2026, 12, 22), fromPage: 0, toPage: 9),
+      ]);
+      addTearDown(() {
+        ReadingLog.repository = null;
+        ReadingLog.entries.value = const [];
+      });
+      await ReadingLog.load();
+      await run();
+      expect(engine.sent.single.streak!.days, 1);
+      expect(engine.sent.single.works, isEmpty);
+    });
 
     test('a scope turned off during a run is not sent', () async {
       await thenLater(() => friends.setScope(const ShareScope()));

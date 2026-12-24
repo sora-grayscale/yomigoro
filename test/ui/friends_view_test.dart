@@ -38,7 +38,8 @@ Friend _friend(int i, {String? pubkey}) => Friend(
       pubkey: pubkey,
     );
 
-ReadingCard _card(int i) => ReadingCard(
+ReadingCard _card(int i, {SharedStreak? streak}) => ReadingCard(
+      streak: streak,
       fromId: 'c$i',
       fromName: _friend(i).name,
       updatedAt: _now,
@@ -54,6 +55,7 @@ Widget _view({
   List<FriendEvent>? only,
   Set<String> news = const {},
   bool cards = true,
+  SharedStreak? streak,
   String? nudge = '前回カードを送ってから3冊読み終えました',
 }) {
   final list = [for (var i = 0; i < friends; i++) _friend(i, pubkey: 'k$i')];
@@ -62,7 +64,7 @@ Widget _view({
     friends: list,
     cards: {
       if (cards)
-        for (var i = 0; i < friends; i++) 'f$i': _card(i)
+        for (var i = 0; i < friends; i++) 'f$i': _card(i, streak: streak)
     },
     together: [
       for (var i = 0; i < together; i++)
@@ -116,6 +118,10 @@ Widget _view({
   );
 }
 
+/// The friends, not the small faces of those of this week
+final _blocks = find.byWidgetPredicate(
+    (widget) => widget is CircleAvatar && widget.radius == 20);
+
 void main() {
   setUpAll(setUpUi);
 
@@ -151,7 +157,7 @@ void main() {
     );
   }
 
-  Finder names() => find.byType(CircleAvatar);
+  Finder names() => _blocks;
   final moreFriends = find.text('もっと見る');
 
   forEachSize('five friends first, and all of those with news',
@@ -270,5 +276,48 @@ void main() {
             reason: '${file.path} has $word');
       }
     }
+  });
+
+  forEachSize('the days in a row, and who read this week',
+      (tester, width, scale) async {
+    final now = DateTime.now();
+    await pumpAt(
+        tester,
+        _view(
+            friends: 7,
+            events: 0,
+            recommendations: 0,
+            streak: SharedStreak(128, DateTime(now.year, now.month, now.day))),
+        width: width,
+        scale: scale,
+        height: 1600);
+    expect(find.text('この7日間に、7人が読んだり観たりしました'), findsOneWidget);
+    expect(
+        find.textContaining('128日つづいています', findRichText: true), findsWidgets);
+    // there is something of them
+    expect(find.textContaining('この30日間の記録はありません', findRichText: true),
+        findsNothing);
+  });
+
+  testWidgets('one that ended is not told of', (tester) async {
+    final now = DateTime.now();
+    await pumpAt(
+        tester,
+        _view(
+            friends: 2,
+            events: 0,
+            recommendations: 0,
+            streak:
+                SharedStreak(128, DateTime(now.year, now.month, now.day - 5))),
+        width: 360,
+        scale: 1,
+        height: 1600);
+    expect(find.textContaining('128', findRichText: true), findsNothing);
+    // nor that there was nothing
+    // the other waits for a key, which is told instead
+    expect(find.textContaining('5日前'), findsOneWidget);
+    expect(find.textContaining('この30日間の記録はありません', findRichText: true),
+        findsNothing);
+    expect(find.text('この7日間に、2人が読んだり観たりしました'), findsOneWidget);
   });
 }
