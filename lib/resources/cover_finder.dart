@@ -19,6 +19,14 @@ class FoundCover {
   final Uint8List image;
 }
 
+/// What a work is about, in Japanese, and its page on TMDb
+class FoundOverview {
+  const FoundOverview(this.text, this.page);
+
+  final String text;
+  final String page;
+}
+
 /// Finds covers of works by their IDs on Wikidata and other sites; never
 /// by title, which would give covers of other works, and nothing but the
 /// ID is sent.
@@ -50,10 +58,7 @@ class CoverFinder {
   /// when it couldn't be told, to be tried again later.
   Future<FoundCover?> find(String item, String kind, Map<Object?, Object?> ids,
       {String tmdbKey = ''}) async {
-    String? id(String key) {
-      final value = ids[key];
-      return value is String && _plainId.hasMatch(value) ? value : null;
-    }
+    String? id(String key) => _idOf(ids, key);
 
     Object? failure;
     // null when it fails, which is told if nothing else is found
@@ -66,13 +71,8 @@ class CoverFinder {
       }
     }
 
-    // TMDb's numbers are of films and series apart
     if (tmdbKey.isNotEmpty && tmdbKey != _refused) {
-      final paths = [
-        if (id('tmdb_movie') != null) 'movie/${id('tmdb_movie')}',
-        if (id('tmdb_tv') != null) 'tv/${id('tmdb_tv')}',
-      ];
-      for (final path in kind == diaryMovie ? paths : paths.reversed) {
+      for (final path in _tmdbPaths(kind, ids)) {
         final cover = await attempt<FoundCover?>(() => _tmdb(path, tmdbKey));
         if (cover != null) return cover;
       }
@@ -96,6 +96,38 @@ class CoverFinder {
             : await attempt<FoundCover?>(() => _commons(poster.first)));
     if (found == null && failure != null) throw failure!;
     return found;
+  }
+
+  static String? _idOf(Map<Object?, Object?> ids, String key) {
+    final value = ids[key];
+    return value is String && _plainId.hasMatch(value) ? value : null;
+  }
+
+  // TMDb's numbers are of films and series apart
+  static Iterable<String> _tmdbPaths(String kind, Map<Object?, Object?> ids) {
+    final movie = _idOf(ids, 'tmdb_movie');
+    final tv = _idOf(ids, 'tmdb_tv');
+    final paths = [
+      if (movie != null) 'movie/$movie',
+      if (tv != null) 'tv/$tv',
+    ];
+    return kind == diaryMovie ? paths : paths.reversed;
+  }
+
+  /// What a work of [kind] is about, from TMDb by its number there; null
+  /// when it has nothing in Japanese. Throws when it couldn't be told.
+  Future<FoundOverview?> overview(String kind, Map<Object?, Object?> ids,
+      {required String tmdbKey}) async {
+    if (tmdbKey.isEmpty) return null;
+    for (final path in _tmdbPaths(kind, ids)) {
+      if (tmdbKey == _refused) return null;
+      final data = await _tmdbJson(path, tmdbKey);
+      final text = data?['overview'];
+      if (text is String && text.trim().isNotEmpty) {
+        return FoundOverview(text.trim(), 'https://www.themoviedb.org/$path');
+      }
+    }
+    return null;
   }
 
   void close() {

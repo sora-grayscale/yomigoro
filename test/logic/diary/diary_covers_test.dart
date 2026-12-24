@@ -13,6 +13,8 @@ class _Finder extends CoverFinder {
   FoundCover? answer;
   bool down = false;
   Completer<void>? hold;
+  FoundOverview? about;
+  int askedAbout = 0;
   final asked = <String>[];
   final keys = <String>[];
 
@@ -24,6 +26,14 @@ class _Finder extends CoverFinder {
     await hold?.future;
     if (down) throw StateError('down');
     return answer;
+  }
+
+  @override
+  Future<FoundOverview?> overview(String kind, Map<Object?, Object?> ids,
+      {required String tmdbKey}) async {
+    askedAbout++;
+    if (down) throw StateError('down');
+    return about;
   }
 }
 
@@ -280,5 +290,47 @@ void main() {
     finder.answer = _cover(coverTmdb);
     expect((await DiaryCovers.of(_work()))!.source, coverTmdb);
     expect(finder.keys, ['', 'key']);
+  });
+
+  group('what a work is about', () {
+    setUp(() => DiaryCovers.ownKey.value = 'k');
+
+    test('found once, asked again after five months, gone by six', () async {
+      finder.about = const FoundOverview('あらすじ', 'https://example.com/1');
+      expect((await DiaryCovers.overviewOf(_work()))!.text, 'あらすじ');
+      restart();
+      expect((await DiaryCovers.overviewOf(_work()))!.page,
+          'https://example.com/1');
+      expect(finder.askedAbout, 1);
+
+      finder.down = true;
+      now = now.add(const Duration(days: 151));
+      restart();
+      expect((await DiaryCovers.overviewOf(_work()))!.text, 'あらすじ');
+      expect(finder.askedAbout, 2);
+      now = now.add(const Duration(days: 30));
+      restart();
+      expect(await DiaryCovers.overviewOf(_work()), isNull);
+    });
+
+    test('none is remembered for two weeks', () async {
+      expect(await DiaryCovers.overviewOf(_work()), isNull);
+      restart();
+      expect(await DiaryCovers.overviewOf(_work()), isNull);
+      expect(finder.askedAbout, 1);
+      now = now.add(const Duration(days: 15));
+      restart();
+      await DiaryCovers.overviewOf(_work());
+      expect(finder.askedAbout, 2);
+    });
+
+    test('not asked while covers are off, nor without a key', () async {
+      DiaryCovers.enabled.value = false;
+      expect(await DiaryCovers.overviewOf(_work()), isNull);
+      DiaryCovers.enabled.value = true;
+      DiaryCovers.ownKey.value = '';
+      expect(await DiaryCovers.overviewOf(_work()), isNull);
+      expect(finder.askedAbout, 0);
+    });
   });
 }
