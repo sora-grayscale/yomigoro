@@ -158,12 +158,11 @@ class _HomeScreenState extends State<HomeScreen> {
       if (ReleaseNotes.unseen.value)
         PopupMenuItem(
           onTap: () => showNewReleaseNotes(context),
-          child: Badge(
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            alignment: AlignmentDirectional.centerEnd,
-            offset: const Offset(12, -3),
-            child: Text(LocaleKeys.release_notes_new.tr()),
-          ),
+          child: Row(children: [
+            Flexible(child: Text(LocaleKeys.release_notes_new.tr())),
+            const SizedBox(width: 8),
+            Badge(backgroundColor: Theme.of(context).colorScheme.primary),
+          ]),
         ),
       if (shelf && unfinished > 0)
         PopupMenuItem(

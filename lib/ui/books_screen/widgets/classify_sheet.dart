@@ -52,6 +52,8 @@ class _ClassifyChipState extends State<ClassifyChip> {
         return Padding(
           padding: const EdgeInsets.only(left: 8),
           child: ActionChip(
+            side: BorderSide.none,
+            backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
             avatar: const Icon(Icons.auto_awesome_mosaic_outlined, size: 18),
             label: Text(running
                 ? LocaleKeys.classify_running

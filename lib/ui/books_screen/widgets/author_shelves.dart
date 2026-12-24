@@ -99,21 +99,16 @@ class _AuthorShelvesState extends State<AuthorShelves>
     final text = DiaryText(context);
     final count = shelf.books.fold<int>(0,
         (sum, book) => sum + (widget.seriesGroups[book.id]?.books.length ?? 1));
-    final alone = shelf.books.length == 1 ? shelf.books.first : null;
     final named = shelf.name.isNotEmpty;
+    if (shelf.books.length == 1 && named) {
+      return _alone(shelf.name, shelf.books.single, count, selected);
+    }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         InkWell(
-          onTap: named
-              ? () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => SimiliarBooksScreen(author: shelf.name),
-                    ),
-                  )
-              : null,
+          onTap: named ? () => _openAuthor(shelf.name) : null,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
@@ -137,50 +132,81 @@ class _AuthorShelvesState extends State<AuthorShelves>
             ),
           ),
         ),
-        if (alone != null)
-          InkWell(
-            onTap: () => _open(alone),
-            onLongPress: () => _select(alone),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(children: [
-                ExcludeSemantics(child: _cover(alone, selected, tap: false)),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(alone.title,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodyLarge),
-                      if (alone.subtitle?.isNotEmpty == true)
-                        Text(alone.subtitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.meta),
-                    ],
-                  ),
-                ),
-              ]),
-            ),
-          )
-        else
-          SizedBox(
-            height: _coverWidth * 1.5,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: shelf.books.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (_, i) => _cover(shelf.books[i], selected),
-            ),
+        SizedBox(
+          height: _coverWidth * 1.5,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: shelf.books.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (_, i) => _cover(shelf.books[i], selected),
           ),
+        ),
       ]),
     );
   }
 
-  Widget _cover(Book book, List<int> selected, {bool tap = true}) {
+  void _openAuthor(String name) => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => SimiliarBooksScreen(author: name)),
+      );
+
+  // most authors have one book: its title is beside the cover, and no more
+  // height is taken than by the cover
+  Widget _alone(String author, Book book, int count, List<int> selected) {
+    final text = DiaryText(context);
+    final volumes = widget.seriesGroups[book.id] != null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 8, 20),
+      child: Row(children: [
+        _cover(book, selected),
+        const SizedBox(width: 8),
+        Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => _openAuthor(author),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(children: [
+                    Flexible(
+                      child: Text(author,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.title),
+                    ),
+                    Icon(Icons.chevron_right_rounded,
+                        size: 20, color: text.colors.onSurfaceVariant),
+                  ]),
+                ),
+              ),
+            ),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => _open(book),
+              onLongPress: () => _select(book),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                child: Text(
+                    volumes
+                        ? '${book.title} · '
+                            '${LocaleKeys.books_count.tr(args: ['$count'])}'
+                        : book.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _cover(Book book, List<int> selected) {
     final colors = Theme.of(context).colorScheme;
     final chosen = selected.contains(book.id);
     final volumes = widget.seriesGroups[book.id]?.books.length;
@@ -226,21 +252,19 @@ class _AuthorShelvesState extends State<AuthorShelves>
     return SizedBox(
       width: _coverWidth,
       height: _coverWidth * 1.5,
-      child: tap
-          ? Semantics(
-              button: true,
-              selected: chosen,
-              label: BookCover.label(book),
-              excludeSemantics: true,
-              onTap: () => _open(book),
-              onLongPress: () => _select(book),
-              child: GestureDetector(
-                onTap: () => _open(book),
-                onLongPress: () => _select(book),
-                child: cover,
-              ),
-            )
-          : cover,
+      child: Semantics(
+        button: true,
+        selected: chosen,
+        label: BookCover.label(book),
+        excludeSemantics: true,
+        onTap: () => _open(book),
+        onLongPress: () => _select(book),
+        child: GestureDetector(
+          onTap: () => _open(book),
+          onLongPress: () => _select(book),
+          child: cover,
+        ),
+      ),
     );
   }
 }

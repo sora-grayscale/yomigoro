@@ -61,19 +61,17 @@ class BrowseRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              FilterChip(
-                label: Text(LocaleKeys.by_author.tr()),
+              _Pill(
+                label: LocaleKeys.by_author.tr(),
                 selected: byAuthor,
-                showCheckmark: false,
                 onSelected: (on) => bloc.add(ChangeGroupingEvent(
                     on ? BookGrouping.author : BookGrouping.series)),
               ),
               for (final category in categories) ...[
                 const SizedBox(width: 8),
-                FilterChip(
-                  label: Text(category.label.tr()),
+                _Pill(
+                  label: category.label.tr(),
                   selected: state.category == category.name,
-                  showCheckmark: false,
                   onSelected: (on) =>
                       bloc.add(ChangeCategoryEvent(on ? category.name : null)),
                 ),
@@ -98,6 +96,37 @@ class BrowseRow extends StatelessWidget {
           );
         }),
       ]),
+    );
+  }
+}
+
+/// Quiet until it is on, then the strongest of the row
+class _Pill extends StatelessWidget {
+  const _Pill({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final ValueChanged<bool> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return FilterChip(
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      side: BorderSide.none,
+      backgroundColor: colors.surfaceContainerHigh,
+      selectedColor: colors.inverseSurface,
+      labelStyle: TextStyle(
+        color: selected ? colors.onInverseSurface : colors.onSurface,
+        fontWeight: selected ? FontWeight.w600 : null,
+      ),
+      onSelected: onSelected,
     );
   }
 }
