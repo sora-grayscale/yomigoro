@@ -1,9 +1,24 @@
 import 'package:equatable/equatable.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
+import 'package:openreads/logic/bloc/sort_bloc/sort_state.dart';
 
 class DisplayCubit extends HydratedCubit<DisplayState> {
-  DisplayCubit() : super(DisplayState.initial());
+  DisplayCubit()
+      : super(DisplayState.initial().copyWith(grouping: _groupingBefore()));
+
+  // each tab had its own before: the one of the books read goes for all
+  static BookGrouping _groupingBefore() {
+    final json = HydratedBloc.storage.read('SortFinishedBooksBloc');
+    try {
+      if (json is Map) {
+        return SortState.fromJsonWithSeriesByDefault(
+                Map<String, dynamic>.from(json))
+            .grouping;
+      }
+    } catch (_) {}
+    return BookGrouping.series;
+  }
 
   void setDisplayType(DisplayType type) {
     final other = state.copyWith(type: type).isGrid == state.isGrid
@@ -54,8 +69,10 @@ class DisplayCubit extends HydratedCubit<DisplayState> {
   }
 
   @override
-  DisplayState? fromJson(Map<String, dynamic> json) =>
-      DisplayState.fromJson(json);
+  DisplayState? fromJson(Map<String, dynamic> json) => DisplayState.fromJson({
+        ...json,
+        'grouping': json['grouping'] ?? _groupingBefore().name,
+      });
 
   @override
   Map<String, dynamic>? toJson(DisplayState state) => state.toJson();
@@ -74,9 +91,8 @@ class DisplayState extends Equatable {
   /// The type of a list while covers are shown, and of covers otherwise
   final DisplayType? _other;
 
-  /// Of all the tabs of the shelf; null until it's chosen, when each has the
-  /// one it had
-  final BookGrouping? grouping;
+  /// Of all the tabs of the shelf
+  final BookGrouping grouping;
 
   /// The name of the one shown on all the tabs, null for all
   final String? category;
@@ -97,7 +113,7 @@ class DisplayState extends Equatable {
     required this.tagsOnList,
     required this.gridSize,
     DisplayType? other,
-    this.grouping,
+    this.grouping = BookGrouping.series,
     this.category,
   }) : _other = other;
 
@@ -152,7 +168,7 @@ class DisplayState extends Equatable {
         'tags_on_list': tagsOnList,
         'grid_size': gridSize,
         if (_other != null) 'other_type': _displayTypeToString(_other!),
-        if (grouping != null) 'grouping': grouping!.name,
+        'grouping': grouping.name,
         if (category != null) 'category': category,
       };
 
@@ -181,7 +197,8 @@ class DisplayState extends Equatable {
       tagsOnList: tagsOnList,
       gridSize: gridSize,
       other: _displayTypeFromString(json['other_type'] as String?),
-      grouping: BookGrouping.values.asNameMap()[json['grouping']],
+      grouping: BookGrouping.values.asNameMap()[json['grouping']] ??
+          BookGrouping.series,
       category: json['category'] as String?,
     );
   }

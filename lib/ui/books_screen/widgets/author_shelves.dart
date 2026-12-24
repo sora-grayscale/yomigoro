@@ -80,7 +80,6 @@ class _AuthorShelvesState extends State<AuthorShelves>
   }
 
   void _select(Book book) {
-    if (!widget.enableSelection) return;
     if (book.id == null || widget.seriesGroups[book.id] != null) return;
     context.read<SelectedBooksCubit>().onBookPressed(book.id!);
   }
@@ -198,7 +197,7 @@ class _AuthorShelvesState extends State<AuthorShelves>
             InkWell(
               borderRadius: BorderRadius.circular(8),
               onTap: () => _open(book),
-              onLongPress: () => _select(book),
+              onLongPress: widget.enableSelection ? () => _select(book) : null,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
                 child: Text(
@@ -269,10 +268,10 @@ class _AuthorShelvesState extends State<AuthorShelves>
         label: BookCover.label(book),
         excludeSemantics: true,
         onTap: () => _open(book),
-        onLongPress: () => _select(book),
+        onLongPress: widget.enableSelection ? () => _select(book) : null,
         child: GestureDetector(
           onTap: () => _open(book),
-          onLongPress: () => _select(book),
+          onLongPress: widget.enableSelection ? () => _select(book) : null,
           child: cover,
         ),
       ),

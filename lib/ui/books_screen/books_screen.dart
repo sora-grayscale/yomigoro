@@ -1028,7 +1028,14 @@ class _BooksScreenState extends State<BooksScreen>
     final tab = _tabOfList(listNumber);
     final wanted = tab == ShelfTab.wanted;
     if (all.isEmpty) {
-      return wanted ? const WantedList(books: []) : const ThisListIsEmpty();
+      final browse = BrowseRow(tab: tab, shown: 0, books: all);
+      return wanted
+          ? WantedList(books: all, top: browse)
+          : Column(children: [
+              browse,
+              const Expanded(
+                  child: SingleChildScrollView(child: ThisListIsEmpty())),
+            ]);
     }
 
     final category = BookCategory.of(display.category);
@@ -1057,7 +1064,7 @@ class _BooksScreenState extends State<BooksScreen>
     // the next volume to read, except in the books read
     final firstVolume = tab != ShelfTab.read;
     final seriesGroups = <int, SeriesGroup>{};
-    final grouping = display.grouping ?? sortState.grouping;
+    final grouping = display.grouping;
     // each volume to buy is one to buy
     List<Book> group(List<Book> books) =>
         wanted ? books : _group(books, seriesGroups, firstVolume: firstVolume);

@@ -18,6 +18,7 @@ import 'package:openreads/logic/bloc/stats_bloc/stats_bloc.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_year.dart';
+import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/main.dart';
 
 import 'package:openreads/model/book_read_stat.dart';
@@ -122,7 +123,8 @@ class _StatisticsState extends State<Statistics> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([Diary.current, Statistics.of]),
+        listenable: Listenable.merge(
+            [Diary.current, ReadingLog.entries, Statistics.of]),
         builder: (context, _) => WhenShown(
             builder: (context) => _build(context, Diary.current.value)),
       );
@@ -130,13 +132,19 @@ class _StatisticsState extends State<Statistics> {
   Widget _build(BuildContext context, DiaryFile diary) {
     final stats = widget.state;
     final seenYears = diaryYears(diary.entries).map(int.parse).toSet();
-    final years = {...?stats?.years, ...seenYears}.toList()
+    final log = ReadingLog.entries.value;
+    final years = {
+      ...?stats?.years,
+      ...seenYears,
+      // read on, though nothing was finished
+      for (final entry in log) entry.day.year,
+    }.toList()
       ..sort((a, b) => b.compareTo(a));
     // all of them when the year is gone with its last book
     final year = years.contains(_year) ? _year : null;
     // the choice is there in every year, or it would come and go
-    final both =
-        stats != null && diary.entries.any((e) => e['type'] == diaryViewing);
+    final both = (stats != null || log.isNotEmpty) &&
+        diary.entries.any((e) => e['type'] == diaryViewing);
     final of = both ? Statistics.of.value : StatsOf.all;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -206,7 +214,7 @@ class _StatisticsState extends State<Statistics> {
             _buildFigures(stats, year),
             if (!goalFirst) _buildReadingGoal(context, stats, year),
             _buildDetails(context, stats, year),
-          ] else if (of == StatsOf.all) ...[
+          ] else if (of.hasBooks) ...[
             const SizedBox(height: 28),
             Text(LocaleKeys.add_books_and_come_back.tr(),
                 style: DiaryText(context).meta),

@@ -171,13 +171,12 @@ class _SortBottomSheetState extends State<SortBottomSheet> {
             const SizedBox(height: 6),
             padded(_segments<BookGrouping>(
               values: BookGrouping.values,
-              selected: display.state.grouping ?? state.grouping,
+              selected: display.state.grouping,
               text: _groupingText,
               onSelected: display.setGrouping,
             )),
             if (tab == ShelfTab.wanted &&
-                (display.state.grouping ?? state.grouping) ==
-                    BookGrouping.series) ...[
+                display.state.grouping == BookGrouping.series) ...[
               const SizedBox(height: 6),
               padded(Text(LocaleKeys.group_not_wanted.tr(), style: style.meta)),
             ],
@@ -215,15 +214,6 @@ class _SortBottomSheetState extends State<SortBottomSheet> {
                 if (isAsc != state.isAsc) bloc.add(const ToggleOrderEvent());
               },
             )),
-            // Japanese titles have none
-            if (state.sortType == SortType.byTitle &&
-                (state.ignoreArticles ||
-                    Localizations.localeOf(context).languageCode != 'ja'))
-              _switch(
-                LocaleKeys.ignore_leading_articles.tr(),
-                state.ignoreArticles,
-                (value) => bloc.add(ChangeIgnoreArticlesEvent(value)),
-              ),
             const SizedBox(height: 8),
             Semantics(
               expanded: open,
@@ -268,6 +258,10 @@ class _SortBottomSheetState extends State<SortBottomSheet> {
         ));
 
     return [
+      // here, as Japanese titles have none
+      if (state.sortType == SortType.byTitle)
+        _switch(LocaleKeys.ignore_leading_articles.tr(), state.ignoreArticles,
+            (value) => bloc.add(ChangeIgnoreArticlesEvent(value))),
       if (state.hasFilters)
         padded(Align(
           alignment: AlignmentDirectional.centerStart,

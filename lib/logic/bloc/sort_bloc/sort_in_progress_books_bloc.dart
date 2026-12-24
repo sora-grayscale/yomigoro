@@ -33,10 +33,6 @@ class SortInProgressBooksBloc extends HydratedBloc<SortEvent, SortState> {
           emit(state.copyWith(ignoreArticles: event.ignoreArticles)),
     );
 
-    on<ChangeGroupingEvent>(
-      (event, emit) => emit(state.copyWith(grouping: event.grouping)),
-    );
-
     on<ChangeBookTypeEvent>(
       (event, emit) => emit(
         state.copyWith(

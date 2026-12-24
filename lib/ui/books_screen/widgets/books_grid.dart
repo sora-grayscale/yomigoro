@@ -366,7 +366,8 @@ class _BooksGridState extends State<BooksGrid>
               multiSelectMode,
               heroTag,
             ),
-            onLongPressed: () => onLongPressed(index),
+            onLongPressed:
+                widget.enableSelection ? () => onLongPressed(index) : null,
           );
         } else {
           return BookCardGrid(
@@ -379,7 +380,8 @@ class _BooksGridState extends State<BooksGrid>
               multiSelectMode,
               heroTag,
             ),
-            onLongPressed: () => onLongPressed(index),
+            onLongPressed:
+                widget.enableSelection ? () => onLongPressed(index) : null,
           );
         }
       },

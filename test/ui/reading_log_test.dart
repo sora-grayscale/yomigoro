@@ -13,6 +13,8 @@ import 'package:openreads/model/reading_log_entry.dart';
 import 'package:openreads/ui/common/record_page.dart';
 import 'package:openreads/ui/statistics_screen/reading_log_screen.dart';
 
+import 'package:openreads/ui/statistics_screen/widgets/stats_header.dart';
+
 import 'harness.dart';
 
 const _film = 'a1b2c3d4-0000-4000-8000-000000000001';
@@ -160,9 +162,21 @@ void main() {
     await tester.pumpAndSettle();
     Diary.current.value = const DiaryFile(<DiaryRow>[], <DiaryRow>[]);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('すべて'));
-    await tester.pumpAndSettle();
     expect(find.text('読了 ★4.5'), findsOneWidget);
+  });
+
+  testWidgets('the year chosen before goes along, and all are a press away',
+      (tester) async {
+    await pumpAt(
+        tester, ReadingLogScreen(books: _books, of: StatsOf.seen, year: 2026),
+        width: 360, scale: 1, height: 3000);
+    expect(find.text('読了 ★4.5'), findsNothing);
+    expect(find.text('2026'), findsOneWidget);
+    await tester.tap(find.byTooltip('表示する年'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('全期間').last);
+    await tester.pumpAndSettle();
+    expect(find.text('全期間'), findsOneWidget);
   });
 
   testWidgets('a year has its own, and nothing is no log', (tester) async {

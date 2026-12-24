@@ -273,6 +273,7 @@ class _CoversCalendarState extends State<CoversCalendar>
               key: ValueKey(_month),
               page: this.context,
               place: '${widget.year ?? 'all'}',
+              of: widget.of,
               month: _month,
               today: today,
               diary: diary,
@@ -378,7 +379,10 @@ class _Month extends StatelessWidget {
     required this.log,
     required this.finished,
     required this.books,
+    required this.of,
   });
+
+  final StatsOf of;
 
   /// Stays when the month is another, for what is opened from a day
   final BuildContext page;
@@ -470,7 +474,7 @@ class _Month extends StatelessWidget {
             for (final work in seen) _workCover(work),
             for (final book in read) _bookCover(context, book),
           ],
-          onOpen: () => _showDay(page, date, log[date], read, books, tag),
+          onOpen: () => _showDay(page, date, log[date], read, books, tag, of),
         );
       }
 
@@ -734,7 +738,7 @@ class _Day extends StatelessWidget {
 
 /// What was felt and read on a day, and a way to log something seen on it
 Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
-    List<Book> finished, Map<int, Book> books, String tag) {
+    List<Book> finished, Map<int, Book> books, String tag, StatsOf of) {
   final done = {for (final book in finished) book.id};
   return showModalBottomSheet<void>(
     context: context,
@@ -745,8 +749,9 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
       valueListenable: Diary.current,
       builder: (sheetContext, diary, _) {
         final items = [
-          for (final item in diaryItems(sheetContext, diary))
-            if (item.entry != null && item.entry!['date'] == date) item,
+          if (of.hasSeen)
+            for (final item in diaryItems(sheetContext, diary))
+              if (item.entry != null && item.entry!['date'] == date) item,
         ];
 
         Widget book(Book? book, int? pages, bool done) => _BookRow(
@@ -794,11 +799,14 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
                   child: Text(LocaleKeys.diary_calendar_none.tr(),
                       style: DiaryText(sheetContext).meta),
                 ),
-              if (date.compareTo(Diary.today()) <= 0 && read == null)
+              if (of.hasBooks &&
+                  date.compareTo(Diary.today()) <= 0 &&
+                  read == null)
                 _ReadThisDay(books: books.values, day: DateTime.parse(date)),
               // marked by hand, which can have been a mistake
               for (final entry in ReadingLog.entries.value)
-                if (entry.isMark &&
+                if (of.hasBooks &&
+                    entry.isMark &&
                     entry.day == DateTime.parse(date) &&
                     !done.contains(entry.bookId) &&
                     books[entry.bookId] != null)
@@ -816,7 +824,7 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
                       ),
                     ),
                   ),
-              if (date.compareTo(Diary.today()) <= 0)
+              if (of.hasSeen && date.compareTo(Diary.today()) <= 0)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                   child: OutlinedButton.icon(
