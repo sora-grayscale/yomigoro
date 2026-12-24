@@ -71,12 +71,13 @@ void main() {
       _book(1, readings: [read, before]),
       _book(2, author: '夏目漱石', readings: [before]),
       _book(3, author: '村上 春樹', readings: [read]),
+      // read, by dates not known
       _book(4),
       // as it was before
       _book(9, status: BookStatus.inProgress),
     ], now, _today);
     expect(count.year, 3);
-    expect(count.byAuthor, 3);
+    expect(count.byAuthor, 4);
     expect(count.author!.name, '夏目 漱石');
     expect(FinishCount(const [], _book(1, author: ''), _today).byAuthor, 0);
   });

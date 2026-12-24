@@ -307,14 +307,12 @@ Future<void> showStreakSheet(BuildContext context, List<Book> books) =>
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => StreakSheet(books: books, page: context),
+      builder: (context) => StreakSheet(books: books),
     );
 
 class StreakSheet extends StatelessWidget {
-  const StreakSheet({super.key, required this.books, required this.page});
+  const StreakSheet({super.key, required this.books});
 
-  /// What the sheet is over, to open the log from
-  final BuildContext page;
   final List<Book> books;
 
   @override
@@ -360,8 +358,9 @@ class StreakSheet extends StatelessWidget {
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: () {
-                    Navigator.pop(context);
-                    openReadingLog(page, books);
+                    // what the sheet is over can be gone by now
+                    final navigator = Navigator.of(context)..pop();
+                    navigator.push(readingLogRoute(books));
                   },
                   child: Text(LocaleKeys.reading_log_all.tr()),
                 ),

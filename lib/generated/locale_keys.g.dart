@@ -838,13 +838,13 @@ abstract class LocaleKeys {
   static const reading_log = 'reading_log';
   static const reading_log_all = 'reading_log_all';
   static const log_started = 'log_started';
-  static const log_pages = 'log_pages';
   static const synopsis = 'synopsis';
   static const synopsis_book = 'synopsis_book';
   static const synopsis_show = 'synopsis_show';
   static const synopsis_more = 'synopsis_more';
   static const synopsis_less = 'synopsis_less';
   static const synopsis_source = 'synopsis_source';
+  static const finish_about = 'finish_about';
   static const calendar_empty = 'calendar_empty';
   static const calendar_deleted_book = 'calendar_deleted_book';
   static const diary_filter_in_records = 'diary_filter_in_records';

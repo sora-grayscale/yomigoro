@@ -18,15 +18,14 @@ import 'package:openreads/ui/statistics_screen/widgets/book_records.dart';
 import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
 
 /// All that was read and seen, by day, the newest first
-Future<void> openReadingLog(BuildContext context, List<Book> books) =>
-    Navigator.of(context).push<void>(MaterialPageRoute(
+Route<void> readingLogRoute(List<Book> books) => MaterialPageRoute(
       builder: (_) => StreamBuilder<List<Book>>(
         stream: bookCubit.allBooks,
         initialData: bookCubit.allBooksNow ?? books,
         builder: (context, shelf) =>
             ReadingLogScreen(books: shelf.data ?? books),
       ),
-    ));
+    );
 
 /// A line of the log: a heading, or a book or a work of a day
 class _Row {
@@ -75,7 +74,13 @@ List<_Row> _rowsOf(
   String? heading;
   for (final date in days == null ? dates : dates.take(days)) {
     final month = date.length > 7 ? date.substring(0, 7) : date;
-    if (month != heading && days == null) rows.add(_Row(month));
+    // of the last days, only one that isn't in this month is told
+    if (month != heading &&
+        (days == null ||
+            heading != null ||
+            month != Diary.today().substring(0, 7))) {
+      rows.add(_Row(month));
+    }
     heading = month;
     var sameDay = false;
     for (final item in itemsOf[date] ?? const <DiaryItem>[]) {
@@ -91,7 +96,21 @@ List<_Row> _rowsOf(
 }
 
 Widget _rowOf(BuildContext context, _Row row, String place,
-    {bool flush = false}) {
+        {bool flush = false}) =>
+    Padding(
+      // what is of one day stays together
+      padding: EdgeInsets.only(top: row.sameDay ? 0 : 8),
+      child: _contentOf(context, row, place, flush),
+    );
+
+Widget _contentOf(BuildContext context, _Row row, String place, bool flush) {
+  if (row.isHeading) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(diaryDateHeading(context, row.date),
+          style: DiaryText(context).meta),
+    );
+  }
   final item = row.item;
   if (item != null) {
     final tag = '$place ${DiaryEntryItem.tagOf(item.entry!)}';
@@ -119,31 +138,45 @@ class LatestLog extends StatelessWidget {
 
   static const days = 3;
 
+  /// A day can have an import of hundreds
+  static const most = 8;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([Diary.current, ReadingLog.entries]),
         builder: (context, _) {
           final rows = _rowsOf(context, books, Diary.current.value,
               year: year, days: days);
-          if (rows.isEmpty) return const SizedBox.shrink();
+          // those with no day are only in all of it
+          if (rows.isEmpty &&
+              (year != null || Diary.current.value.entries.isEmpty)) {
+            return const SizedBox.shrink();
+          }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 28),
-              Text(LocaleKeys.reading_log.tr(),
-                  style: DiaryText(context).heading),
-              const SizedBox(height: 4),
-              for (final row in rows)
-                _rowOf(context, row, 'latest ${year ?? 'all'}', flush: true),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                      padding: const EdgeInsetsDirectional.only(end: 12)),
-                  onPressed: () => openReadingLog(context, books),
-                  child: Text(LocaleKeys.reading_log_all.tr()),
+              const SizedBox(height: 20),
+              Semantics(
+                button: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () =>
+                      Navigator.of(context).push(readingLogRoute(books)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(children: [
+                      Expanded(
+                        child: Text(LocaleKeys.reading_log.tr(),
+                            style: DiaryText(context).heading),
+                      ),
+                      Icon(Icons.chevron_right_rounded,
+                          color: DiaryText(context).colors.onSurfaceVariant),
+                    ]),
+                  ),
                 ),
               ),
+              for (final row in rows.take(most))
+                _rowOf(context, row, 'latest ${year ?? 'all'}', flush: true),
             ],
           );
         },
@@ -189,57 +222,73 @@ class _ReadingLogScreenState extends State<ReadingLogScreen> {
             onSelected: (_) => setState(() => _booksOnly = booksOnly),
           ),
         );
-    return ListView.builder(
-      padding:
-          EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
-      itemCount: rows.length + 1 + (rows.isEmpty ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return diary.entries.isEmpty
-              ? const SizedBox.shrink()
-              : Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                  child: Wrap(children: [
-                    pill(null, LocaleKeys.diary_kind_all.tr()),
-                    pill(true, LocaleKeys.friend_books.tr()),
-                    pill(false, LocaleKeys.diary.tr()),
-                  ]),
-                );
-        }
-        if (rows.isEmpty) {
-          return Padding(
+    // the rows of each heading, which stays while they are scrolled
+    final months = <List<_Row>>[];
+    for (final row in rows) {
+      if (row.isHeading) months.add([]);
+      months.last.add(row);
+    }
+    return CustomScrollView(slivers: [
+      if (diary.entries.isNotEmpty || _booksOnly != null)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: Wrap(children: [
+              pill(null, LocaleKeys.diary_kind_all.tr()),
+              pill(true, LocaleKeys.friend_books.tr()),
+              pill(false, LocaleKeys.diary.tr()),
+            ]),
+          ),
+        ),
+      if (rows.isEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
             padding: const EdgeInsets.all(20),
             child: Text(LocaleKeys.calendar_empty.tr(),
                 style: DiaryText(context).meta),
-          );
-        }
-        final row = rows[index - 1];
-        if (!row.isHeading) return _rowOf(context, row, 'log');
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(diaryDateHeading(context, row.date),
-                  style: DiaryText(context).heading),
-              if (row.date.length == 7)
-                MonthTotals(
-                  month: row.date,
+          ),
+        ),
+      for (final month in months)
+        SliverMainAxisGroup(slivers: [
+          PinnedHeaderSliver(
+            child: ColoredBox(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                child: Text(diaryDateHeading(context, month.first.date),
+                    style: DiaryText(context).heading),
+              ),
+            ),
+          ),
+          if (month.first.date.length == 7)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: MonthTotals(
+                  month: month.first.date,
                   diary: _booksOnly == true
                       ? const DiaryFile(<DiaryRow>[], <DiaryRow>[])
                       : diary,
                   log: _booksOnly == false ? const {} : log,
                 ),
-            ],
+              ),
+            ),
+          SliverList.builder(
+            itemCount: month.length - 1,
+            itemBuilder: (context, index) =>
+                _rowOf(context, month[index + 1], 'log'),
           ),
-        );
-      },
-    );
+        ]),
+      SliverPadding(
+        padding:
+            EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
+      ),
+    ]);
   }
 }
 
-/// A book of a day: from which page to which, begun or finished, and what
-/// was thought of it when that was the last time
+/// A book of a day: the pages read, small, or that it was begun or
+/// finished, and what was thought of it when that was the last time
 class _BookOfDay extends StatelessWidget {
   const _BookOfDay(this.day,
       {required this.date, required this.tag, required this.flush});
@@ -269,22 +318,20 @@ class _BookOfDay extends StatelessWidget {
     ].join(' ');
     final pages = log == null || log.pages == 0
         ? null
-        : [
-            LocaleKeys.log_pages.tr(args: ['${log.fromPage}', '${log.toPage}']),
-            LocaleKeys.pages_more.tr(args: ['${log.pages}']),
-          ].join(' · ');
+        : LocaleKeys.pages_more.tr(args: ['${log.pages}']);
     final hero = '$tag ${day.bookId}';
     // the words need the room when they are large
     final room = MediaQuery.textScalerOf(context).scale(1) > 1.5 ? 40.0 : 56.0;
-    // a book finished stands out from the days it was read on
-    final width = day.finished ? room : 36.0;
+    // what is looked for stands out from the days it was only read on
+    final event = day.finished || day.started;
+    final width = event ? room : 28.0;
     return InkWell(
       onTap:
           book == null ? null : () => openShelfBook(context, day.bookId, hero),
       child: Padding(
         padding: flush
-            ? const EdgeInsets.symmetric(vertical: 10)
-            : const EdgeInsets.fromLTRB(12, 10, 20, 10),
+            ? EdgeInsets.symmetric(vertical: event ? 10 : 6)
+            : EdgeInsets.fromLTRB(12, event ? 10 : 6, 20, event ? 10 : 6),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -296,7 +343,7 @@ class _BookOfDay extends StatelessWidget {
                 children: [
                   Text(
                     book?.title ?? LocaleKeys.calendar_deleted_book.tr(),
-                    maxLines: 3,
+                    maxLines: event ? 3 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: style.title,
                   ),
@@ -305,7 +352,7 @@ class _BookOfDay extends StatelessWidget {
                     Text(accent, style: style.accent),
                   ],
                   if (pages != null) ...[
-                    const SizedBox(height: 4),
+                    SizedBox(height: event ? 4 : 0),
                     Text(pages, style: style.meta),
                   ],
                   if (review != null && review.isNotEmpty) ...[
@@ -325,7 +372,7 @@ class _BookOfDay extends StatelessWidget {
               Container(
                 width: room,
                 alignment: AlignmentDirectional.topEnd,
-                padding: const EdgeInsets.only(top: 4),
+                padding: EdgeInsets.only(top: event ? 4 : 2),
                 child: ExcludeSemantics(
                   child: SizedBox(
                     width: width,

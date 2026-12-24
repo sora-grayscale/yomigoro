@@ -101,15 +101,15 @@ void main() {
     expect(find.text('鑑賞 2本'), findsOneWidget);
     expect(find.text('読了 ★4.5'), findsOneWidget);
     expect(find.text('先生の手紙を一気に読んだ。'), findsOneWidget);
-    expect(find.text('97→120ページ · +23ページ'), findsOneWidget);
+    expect(find.text('+23ページ'), findsOneWidget);
     expect(find.text('削除した本'), findsOneWidget);
     // one day is told once, for the film and the book
     expect(find.text('21'), findsOneWidget);
     // begun in the month before
     expect(find.text('読み始め'), findsOneWidget);
     double y(String text) => tester.getTopLeft(find.text(text)).dy;
-    expect(y('木漏れ日1'), lessThan(y('97→120ページ · +23ページ')));
-    expect(y('97→120ページ · +23ページ'), lessThan(y('木漏れ日2')));
+    expect(y('木漏れ日1'), lessThan(y('+23ページ')));
+    expect(y('+23ページ'), lessThan(y('木漏れ日2')));
     expect(y('木漏れ日2'), lessThan(y('2026年11月')));
     expect(y('2026年11月'), lessThan(y('木漏れ日3')));
   });
@@ -135,11 +135,34 @@ void main() {
     // neither a month alone nor the day before the last three
     expect(find.text('木漏れ日2'), findsNothing);
     expect(find.text('読み始め'), findsNothing);
-    await tester.tap(find.text('記録をすべて見る'));
+    await tester.tap(find.text('読書ログ'));
     await tester.pumpAndSettle();
     expect(find.byType(ReadingLogScreen), findsOneWidget);
     expect(find.text('木漏れ日3'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('works of no day alone have the way to the log too',
+      (tester) async {
+    ReadingLog.entries.value = const [];
+    Diary.current.value =
+        DiaryFile(Diary.current.value.works, [_seen(2, '2026-12')]);
+    await pumpAt(tester, const LatestLog(books: []), width: 360, scale: 1);
+    expect(find.text('木漏れ日2'), findsNothing);
+    expect(find.text('読書ログ'), findsOneWidget);
+  });
+
+  testWidgets('works alone chosen, the books are found again without any',
+      (tester) async {
+    await pumpAt(tester, ReadingLogScreen(books: _books),
+        width: 360, scale: 1, height: 3000);
+    await tester.tap(find.text('鑑賞'));
+    await tester.pumpAndSettle();
+    Diary.current.value = const DiaryFile(<DiaryRow>[], <DiaryRow>[]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('すべて'));
+    await tester.pumpAndSettle();
+    expect(find.text('読了 ★4.5'), findsOneWidget);
   });
 
   testWidgets('a year has its own, and nothing is no log', (tester) async {
@@ -173,7 +196,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('+12ページ'), findsOneWidget);
       expect(find.text('$days日目'), days == 1 ? findsNothing : findsOneWidget);
-      expect(find.text('残り180ページ\nこのペースなら1月2日ごろ読み終わります'), findsOneWidget);
+      expect(find.text('残り180ページ\nこのペースなら1月2日ごろ読了'), findsOneWidget);
     }
   });
 }
