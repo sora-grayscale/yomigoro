@@ -183,4 +183,16 @@ void main() {
     expect(isbns, isEmpty);
     expect(classifier.progress.value!.running, isFalse);
   });
+
+  test('one that breaks off is not left as if it went on', () async {
+    final classifier = ShelfClassifier(
+      now: (_) async => throw StateError('no shelf'),
+      byTitle: (_) async => const [],
+      byISBN: (_) async => const BookLookupResult.notFound(),
+      save: (_, {required last}) async {},
+    );
+    await classifier.run([_book(1, 'こころ')]);
+    expect(classifier.progress.value!.running, isFalse);
+    expect(classifier.progress.value!.stopped, isTrue);
+  });
 }

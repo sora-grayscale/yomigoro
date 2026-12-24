@@ -21,6 +21,7 @@ import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/book_screen/widgets/widgets.dart';
 import 'package:openreads/ui/common/record_page.dart';
+import 'package:openreads/ui/common/synopsis.dart';
 import 'package:openreads/ui/similiar_books_screen/similiar_books_screen.dart';
 
 class BookScreen extends StatelessWidget {
@@ -339,6 +340,10 @@ class BookScreen extends StatelessWidget {
         if (state.id != null &&
             (!state.deleted || BookMemos.of(state.id).isNotEmpty))
           _buildCard(context, BookMemosCard(book: state)),
+        // what the reader wrote, then what others say of it
+        _buildMyReviewDetail(state, context),
+        _buildNotesDetail(state, context),
+        _buildDescriptionDetail(state, context),
         FriendsWithBook(
           book: state,
           card: (child) => _buildCard(context, child),
@@ -359,9 +364,6 @@ class BookScreen extends StatelessWidget {
             ],
           ),
         ),
-        _buildDescriptionDetail(state, context),
-        _buildMyReviewDetail(state, context),
-        _buildNotesDetail(state, context),
         const SizedBox(height: 10),
         _buildEditDates(state),
         const SizedBox(height: 100),
@@ -415,9 +417,14 @@ class BookScreen extends StatelessWidget {
     return (state.description != null && state.description!.isNotEmpty)
         ? _buildCard(
             context,
-            BookDetailLong(
-              title: LocaleKeys.description.tr(),
+            Synopsis(
+              key: ValueKey('synopsis ${state.id}'),
+              title: LocaleKeys.synopsis_book.tr(),
               text: state.description!,
+              // it may tell what is still to be read, or was in the
+              // volumes before
+              folded: state.status == BookStatus.inProgress ||
+                  (state.seriesInfo.volume ?? 1) > 1,
             ),
           )
         : const SizedBox();

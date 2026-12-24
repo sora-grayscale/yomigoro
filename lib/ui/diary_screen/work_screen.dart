@@ -4,9 +4,12 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
+import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/logic/diary/diary_next.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_share.dart';
+import 'package:openreads/resources/cover_finder.dart';
+import 'package:openreads/ui/common/synopsis.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_cover_choice.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
@@ -15,6 +18,7 @@ import 'package:openreads/ui/diary_screen/diary_motion.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:openreads/ui/diary_screen/work_edit_sheet.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// A work of the diary with its entries
 class WorkScreen extends StatelessWidget {
@@ -265,6 +269,7 @@ class WorkScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 24),
                       ...journal,
+                      _About(work),
                     ],
                   ),
                 ),
@@ -273,6 +278,66 @@ class WorkScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// What the work is about, under what was felt of it; nothing until it is
+/// found, nor when it isn't
+class _About extends StatefulWidget {
+  const _About(this.work);
+
+  final DiaryRow work;
+
+  @override
+  State<_About> createState() => _AboutState();
+}
+
+class _AboutState extends State<_About> {
+  FoundOverview? _found;
+  int _asked = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _settings.addListener(_find);
+    _find();
+  }
+
+  @override
+  void didUpdateWidget(_About old) {
+    super.didUpdateWidget(old);
+    if (old.work != widget.work) _find();
+  }
+
+  @override
+  void dispose() {
+    _settings.removeListener(_find);
+    super.dispose();
+  }
+
+  final _settings = Listenable.merge([DiaryCovers.enabled, DiaryCovers.round]);
+
+  Future<void> _find() async {
+    final asked = ++_asked;
+    final found = await DiaryCovers.overviewOf(widget.work);
+    // another was asked for meanwhile, of other settings
+    if (mounted && asked == _asked) setState(() => _found = found);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final found = _found;
+    if (found == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Synopsis(
+        title: LocaleKeys.synopsis.tr(),
+        text: found.text,
+        source: diaryCoverSourceName(coverTmdb),
+        onSource: () => launchUrl(Uri.parse(found.page),
+            mode: LaunchMode.externalApplication),
+      ),
     );
   }
 }

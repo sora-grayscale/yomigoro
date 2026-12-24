@@ -46,7 +46,7 @@ class _Sites {
     if (answer == null) return http.Response('', 404);
     return answer is String
         ? http.Response(answer, 200)
-        : http.Response(jsonEncode(answer), 200);
+        : http.Response.bytes(utf8.encode(jsonEncode(answer)), 200);
   });
 
   List<String> get hosts => [for (final r in requests) r.url.host];
@@ -90,6 +90,30 @@ void main() {
     expect('${asked.url}', isNot(contains(token)));
     // nor to the images
     expect(sites.requests.last.headers, isNot(contains('Authorization')));
+  });
+
+  test('what a work is about, by its number and in Japanese', () async {
+    final sites = _Sites({
+      'api.themoviedb.org/3/tv/9': {'overview': ''},
+      'api.themoviedb.org/3/movie/129': {'overview': ' 千尋は十歳の少女。\n'},
+    });
+    final finder = CoverFinder(client: sites.client);
+    final paths =
+        CoverFinder.tmdbPaths('anime', {'tmdb_movie': '129', 'tmdb_tv': '9'});
+    expect(paths, ['tv/9', 'movie/129']);
+    final found = await finder.overview(paths, tmdbKey: 'k');
+    expect(found!.text, '千尋は十歳の少女。');
+    expect(found.page, 'https://www.themoviedb.org/movie/129');
+    expect(sites.requests.map((e) => e.url.queryParameters['language']),
+        ['ja-JP', 'ja-JP']);
+    expect(await finder.overview(['tv/9'], tmdbKey: 'k'), isNull);
+    // a key refused isn't that there is none, and isn't sent again
+    sites.refusing = {'api.themoviedb.org'};
+    for (var i = 0; i < 2; i++) {
+      await expectLater(
+          finder.overview(['tv/9'], tmdbKey: 'k'), throwsStateError);
+    }
+    expect(sites.requests, hasLength(4));
   });
 
   test('without a key TMDB is not asked', () async {

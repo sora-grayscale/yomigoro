@@ -97,7 +97,13 @@ class ShelfClassifier {
       // the others of the group have the codes of the first book found
       while (group.isNotEmpty) {
         final book = group.removeAt(0);
-        final answer = await _codesOf(book);
+        final _Answer? answer;
+        try {
+          answer = await _codesOf(book);
+        } catch (_) {
+          // it can be started again, and isn't left as if it went on
+          break outer;
+        }
         if (answer == null) {
           // no connection, or asked too much
           if (++failures == 2) break outer;
@@ -123,7 +129,11 @@ class ShelfClassifier {
       }
     }
     // those kept so far are shown
-    if (done > 0) await save(const [], last: true);
+    try {
+      if (done > 0) await save(const [], last: true);
+    } catch (_) {
+      // kept all the same
+    }
     progress.value = ClassifyProgress(done, total, stopped: done < total);
   }
 

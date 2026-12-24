@@ -81,6 +81,7 @@ class DiaryCovers {
     _known.clear();
     _finding.clear();
     _failed.clear();
+    _overviewFailed.clear();
   }
 
   /// Where the user's own covers are kept: set by main to the documents
@@ -161,6 +162,7 @@ class DiaryCovers {
     _finding.clear();
     _known.clear();
     _failed.clear();
+    _overviewFailed.clear();
     round.value++;
   }
 
@@ -268,6 +270,65 @@ class DiaryCovers {
       return _known[item] = DiaryCover(image, found.source, found.page, now);
     } catch (_) {
       if (generation == _generation) _failed[item] = clock();
+      return kept;
+    }
+  }
+
+  // overviews that couldn't be found out, to try again after a while
+  static final _overviewFailed = <String, DateTime>{};
+
+  /// What [work] is about, from TMDb, kept beside its cover and as long:
+  /// asked again after five months, gone by six. Null when there is none,
+  /// covers are off, or it couldn't be found out now. As with covers,
+  /// nothing is asked for a work with a cover of the user's own.
+  static Future<FoundOverview?> overviewOf(DiaryRow work) async {
+    final item = _item(work);
+    if (item == null || !_allowed(work)) return null;
+    final paths =
+        CoverFinder.tmdbPaths(diaryKind(work), work['external_ids'] as Map);
+    if (paths.isEmpty) return null;
+    // of these numbers: they can be given later, or the kind changed
+    final name = '$item.${paths.join('.').replaceAll('/', '-')}';
+    final generation = _generation;
+    bool stale() => !_allowed(work) || generation != _generation;
+    FoundOverview? kept;
+    try {
+      // swept with the covers, by its source and when it was found
+      final file = File(path.join((await _folder()).path, '$name.about.json'));
+      final read = await _read(file);
+      final now = clock();
+      if (read != null) {
+        final age = now.difference(read.found);
+        if (read.source == _none) {
+          if (age < _noneFor) return null;
+        } else if (age < _longest) {
+          final text = (jsonDecode(await file.readAsString()) as Map)['text'];
+          if (text is String) kept = FoundOverview(text, read.page);
+          if (kept != null && age < _again) return stale() ? null : kept;
+        }
+      }
+      final key = _tmdbKey;
+      final own = await _ownOf(work['id']);
+      if (stale()) return null;
+      if (key.isEmpty || own != null) return kept;
+      final failed = _overviewFailed[name];
+      if (failed != null &&
+          now.difference(failed) < const Duration(minutes: 1)) {
+        return kept;
+      }
+      final found = await finder.overview(paths, tmdbKey: key);
+      // turned off, or another key given, meanwhile
+      if (stale()) return null;
+      await file.writeAsString(jsonEncode({
+        'source': found == null ? _none : coverTmdb,
+        'page': found?.page ?? _keyed,
+        'found': now.toUtc().toIso8601String(),
+        if (found != null) 'text': found.text,
+      }));
+      return found;
+    } catch (_) {
+      if (stale()) return null;
+      _overviewFailed[name] = clock();
       return kept;
     }
   }
