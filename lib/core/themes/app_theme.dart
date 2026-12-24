@@ -185,9 +185,8 @@ class AppTheme {
       chipTheme: ChipThemeData(
         shape: const StadiumBorder(),
         side: BorderSide.none,
-        backgroundColor: scheme.onSurface.withValues(
-            alpha: scheme.brightness == Brightness.light ? 0.07 : 0.12),
-        selectedColor: scheme.primary.withValues(alpha: 0.14),
+        backgroundColor: chipColor(scheme, false),
+        selectedColor: chipColor(scheme, true),
       ),
       tabBarTheme: TabBarThemeData(
         dividerColor: Colors.transparent,
@@ -232,6 +231,18 @@ class AppTheme {
             : scheme.surfaceContainerHigh,
         shadowColor: const Color(0x66000000),
       ),
+    );
+  }
+
+  /// Opaque, as a chip has the colour of the page under its own, which in
+  /// the dark is that of a card
+  static Color chipColor(ColorScheme scheme, bool selected) {
+    final light = scheme.brightness == Brightness.light;
+    return Color.alphaBlend(
+      selected
+          ? scheme.primary.withValues(alpha: 0.14)
+          : scheme.onSurface.withValues(alpha: light ? 0.07 : 0.12),
+      light ? scheme.surfaceContainerLowest : scheme.surfaceContainerHigh,
     );
   }
 
