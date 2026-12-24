@@ -14,6 +14,7 @@ import 'package:openreads/core/constants/locale.dart';
 import 'package:openreads/core/helpers/backup/backup.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
+import 'package:openreads/logic/backup/auto_backup.dart';
 import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
 import 'package:openreads/logic/cubit/developer_mode_cubit.dart';
@@ -677,6 +678,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         style: const TextStyle(fontSize: 16),
       ),
       leading: const Icon(Icons.settings_backup_restore_rounded),
+      description: ValueListenableBuilder<AutoBackupState>(
+        valueListenable: AutoBackup.state,
+        builder: (context, auto, _) => auto.failed
+            ? Text(
+                LocaleKeys.auto_backup_failed.tr(args: [auto.folderName]),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              )
+            : Text(lastBackupText()),
+      ),
       onPressed: (context) {
         Navigator.push(
           context,

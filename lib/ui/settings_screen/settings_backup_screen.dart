@@ -9,12 +9,22 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:openreads/core/helpers/backup/backup.dart';
 import 'package:openreads/core/helpers/cross_platform/alert_dialog.dart';
+import 'package:openreads/logic/backup/auto_backup.dart';
+import 'package:openreads/main.dart' show dateFormat;
 import 'package:openreads/logic/bloc/migration_v1_to_v2_bloc/migration_v1_to_v2_bloc.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
 import 'package:openreads/logic/cubit/backup_progress_cubit.dart';
 import 'package:openreads/ui/welcome_screen/widgets/widgets.dart';
 import 'package:settings_ui/settings_ui.dart';
+
+/// When the newest backup was made, by itself or not
+String lastBackupText() {
+  final newest = AutoBackup.state.value.newest;
+  return newest == null
+      ? LocaleKeys.last_backup_none.tr()
+      : LocaleKeys.last_backup.tr(args: [dateFormat.format(newest)]);
+}
 
 class SettingsBackupScreen extends StatefulWidget {
   const SettingsBackupScreen({
@@ -42,6 +52,12 @@ enum _Task {
 class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
   _Task? _active;
   late final _androidInfo = DeviceInfoPlugin().androidInfo;
+
+  @override
+  void initState() {
+    super.initState();
+    AutoBackup.load();
+  }
 
   // Don't race a restore against an export. A dismissed picker and a
   // failed file preparation must both release the busy state.
@@ -183,40 +199,43 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
                       amoledDark = false;
                     }
 
-                    return SettingsList(
-                      contentPadding: const EdgeInsets.only(top: 10),
-                      darkTheme: SettingsThemeData(
-                        settingsListBackground: amoledDark
-                            ? Colors.black
-                            : Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerLowest,
-                      ),
-                      lightTheme: SettingsThemeData(
-                        settingsListBackground: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerLowest,
-                      ),
-                      sections: [
-                        _buildBackupSection(context),
-                        SettingsSection(
-                          title: Text(
-                            LocaleKeys.csv.tr(),
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                          ),
-                          tiles: <SettingsTile>[
-                            _buildExportAsCSV(),
-                            _buildImportCSV(),
-                            _buildImportGoodreadsCSV(),
-                            _buildImportBookwyrmCSV(),
-                            _buildImportStoryGraphCSV(),
-                          ],
+                    return ValueListenableBuilder<AutoBackupState>(
+                      valueListenable: AutoBackup.state,
+                      builder: (context, auto, _) => SettingsList(
+                        contentPadding: const EdgeInsets.only(top: 10),
+                        darkTheme: SettingsThemeData(
+                          settingsListBackground: amoledDark
+                              ? Colors.black
+                              : Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerLowest,
                         ),
-                      ],
+                        lightTheme: SettingsThemeData(
+                          settingsListBackground: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerLowest,
+                        ),
+                        sections: [
+                          _buildBackupSection(context, auto),
+                          SettingsSection(
+                            title: Text(
+                              LocaleKeys.csv.tr(),
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                            tiles: <SettingsTile>[
+                              _buildExportAsCSV(),
+                              _buildImportCSV(),
+                              _buildImportGoodreadsCSV(),
+                              _buildImportBookwyrmCSV(),
+                              _buildImportStoryGraphCSV(),
+                            ],
+                          ),
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -391,7 +410,10 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
       description: Opacity(
         opacity: (Platform.isAndroid || Platform.isIOS) ? 1.0 : 0.5,
         child: Text(
-          LocaleKeys.create_cloud_backup_description.tr(),
+          [
+            LocaleKeys.create_cloud_backup_description.tr(),
+            lastBackupText(),
+          ].join('\n'),
         ),
       ),
       onPressed: (context) => _run(context, _Task.share),
@@ -565,8 +587,49 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
     );
   }
 
-  SettingsSection _buildBackupSection(BuildContext context) {
-    final listOfTiles = <SettingsTile>[
+  Future<void> _chooseFolder(BuildContext context) async {
+    try {
+      if (!await AutoBackup.choose() || !context.mounted) return;
+      await AutoBackup.run(() => BackupExport.encodeAll(context));
+    } catch (_) {
+      BackupGeneral.showInfoSnackbar(LocaleKeys.internal_error.tr());
+    }
+  }
+
+  // in a folder of the user's; there is no such a thing on iOS, where the
+  // files of an app are gone with it
+  List<AbstractSettingsTile> _buildAutoBackup(AutoBackupState auto) => [
+        SettingsTile.switchTile(
+          initialValue: auto.on,
+          onToggle: (on) =>
+              on ? _chooseFolder(this.context) : AutoBackup.turnOff(),
+          leading: const Icon(Icons.history_rounded),
+          title: Text(LocaleKeys.auto_backup.tr(),
+              style: const TextStyle(fontSize: 16)),
+          description: Text(
+            auto.failed
+                ? LocaleKeys.auto_backup_failed.tr(args: [auto.folderName])
+                : auto.on
+                    ? LocaleKeys.auto_backup_on.tr(args: [auto.folderName])
+                    : LocaleKeys.auto_backup_off.tr(),
+            style: auto.failed
+                ? TextStyle(color: Theme.of(this.context).colorScheme.error)
+                : null,
+          ),
+        ),
+        if (auto.on)
+          SettingsTile(
+            leading: const Icon(Icons.folder_open_rounded),
+            title: Text(LocaleKeys.auto_backup_folder.tr(),
+                style: const TextStyle(fontSize: 16)),
+            onPressed: _chooseFolder,
+          ),
+      ];
+
+  AbstractSettingsSection _buildBackupSection(
+      BuildContext context, AutoBackupState auto) {
+    final listOfTiles = <AbstractSettingsTile>[
+      if (Platform.isAndroid) ..._buildAutoBackup(auto),
       if (!Platform.isIOS) _buildCreateLocalBackup(),
       _buildShareBackup(),
       _buildRestoreBackup(context),
