@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show KeepAliveParentDataMixin;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
+import 'package:openreads/ui/common/surfaces.dart';
 import 'package:openreads/core/themes/app_motion.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/helpers.dart';
@@ -403,6 +404,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
               },
               child: Scaffold(
+                backgroundColor: currentPageIndex == _statisticsPage
+                    ? AppSurfaces(context).grouped
+                    : null,
                 extendBodyBehindAppBar: true,
                 resizeToAvoidBottomInset: true,
                 // a long press still held on the shelf when the page was
@@ -514,6 +518,7 @@ class _HomeScreenState extends State<HomeScreen> {
         valueListenable: DiaryScreen.queue,
         builder: (context, queue, _) => FloatingActionButton.extended(
           heroTag: 'diary_record',
+          shape: const StadiumBorder(),
           onPressed: () =>
               queue ? showWantSheet(context) : showEntrySheet(context),
           icon: Icon(queue ? Icons.bookmark_add_outlined : Icons.edit_rounded),
@@ -561,7 +566,17 @@ class _HomeScreenState extends State<HomeScreen> {
       elevation: 0,
       scrolledUnderElevation: 0,
       // the page, the name of the app is on the phone already
-      title: Text(_pageTitle),
+      // the cards of the statistics are on a page of their own colour
+      backgroundColor: currentPageIndex == _statisticsPage
+          ? AppSurfaces(context).grouped
+          : null,
+      title: Text(
+        _pageTitle,
+        style: Theme.of(context)
+            .appBarTheme
+            .titleTextStyle
+            ?.copyWith(fontSize: 30, height: 1.2, fontWeight: FontWeight.w700),
+      ),
       actions: [
         currentPageIndex == _booksPage
             ? IconButton(

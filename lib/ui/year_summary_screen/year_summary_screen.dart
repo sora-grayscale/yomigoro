@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:openreads/ui/common/segments.dart';
 import 'package:openreads/core/themes/app_motion.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/constants/locale.dart';
@@ -559,29 +560,14 @@ class _YearSummaryScreenState extends State<YearSummaryScreen> {
   }
 
   Widget _buildBrightnessSwitch() {
-    return SegmentedButton<Brightness>(
-      showSelectedIcon: false,
-      style: SegmentedButton.styleFrom(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(cornerRadius),
-        ),
-      ),
-      selected: {_brightness},
-      onSelectionChanged: (selection) {
-        setState(() => _brightness = selection.first);
-      },
-      segments: [
-        ButtonSegment(
-          value: Brightness.light,
-          icon: const Icon(Icons.light_mode_rounded),
-          tooltip: LocaleKeys.theme_mode_light.tr(),
-        ),
-        ButtonSegment(
-          value: Brightness.dark,
-          icon: const Icon(Icons.dark_mode_rounded),
-          tooltip: LocaleKeys.theme_mode_dark.tr(),
-        ),
-      ],
+    return Segments<Brightness>(
+      values: const [Brightness.light, Brightness.dark],
+      selected: _brightness,
+      text: (value) => (value == Brightness.light
+              ? LocaleKeys.theme_mode_light
+              : LocaleKeys.theme_mode_dark)
+          .tr(),
+      onSelected: (value) => setState(() => _brightness = value),
     );
   }
 

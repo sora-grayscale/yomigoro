@@ -137,7 +137,7 @@ class _Pick extends StatelessWidget {
           book: pick.book, heroTag: 'next_${pick.book.id}', cacheWidth: 156),
     );
     return Material(
-      color: theme.colorScheme.secondaryContainer.withAlpha(150),
+      color: theme.colorScheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),

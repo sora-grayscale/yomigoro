@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/common/surfaces.dart';
 import 'package:openreads/core/helpers/reading_calendar.dart';
 import 'package:openreads/core/helpers/reading_timeline.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
@@ -158,37 +159,40 @@ class LatestLog extends StatelessWidget {
                   Diary.current.value.entries.isEmpty)) {
             return const SizedBox.shrink();
           }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 20),
-              Semantics(
-                button: true,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => Navigator.of(context)
-                      .push(readingLogRoute(books, of: of, year: year)),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Row(children: [
-                      Expanded(
-                        child: Text(
-                            (of == StatsOf.seen
-                                    ? LocaleKeys.seen_log
-                                    : LocaleKeys.reading_log)
-                                .tr(),
-                            style: DiaryText(context).heading),
+          return GroupCard(
+              padding: const EdgeInsets.fromLTRB(16, 6, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    button: true,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => Navigator.of(context)
+                          .push(readingLogRoute(books, of: of, year: year)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Row(children: [
+                          Expanded(
+                            child: Text(
+                                (of == StatsOf.seen
+                                        ? LocaleKeys.seen_log
+                                        : LocaleKeys.reading_log)
+                                    .tr(),
+                                style: DiaryText(context).heading),
+                          ),
+                          Icon(Icons.chevron_right_rounded,
+                              color:
+                                  DiaryText(context).colors.onSurfaceVariant),
+                        ]),
                       ),
-                      Icon(Icons.chevron_right_rounded,
-                          color: DiaryText(context).colors.onSurfaceVariant),
-                    ]),
+                    ),
                   ),
-                ),
-              ),
-              for (final row in rows.take(most))
-                _rowOf(context, row, 'latest ${year ?? 'all'}', flush: true),
-            ],
-          );
+                  for (final row in rows.take(most))
+                    _rowOf(context, row, 'latest ${year ?? 'all'}',
+                        flush: true),
+                ],
+              ));
         },
       );
 }

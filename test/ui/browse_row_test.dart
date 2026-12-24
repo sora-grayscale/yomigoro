@@ -177,19 +177,25 @@ void main() {
     await press('表紙');
     expect(display.state.isGrid, isTrue);
     await press('著者');
-    // the first of the two is of the grouping
-    expect(sort.state.sortType, SortType.byAuthor);
-    await tester.ensureVisible(find.text('著者').first);
-    await tester.tap(find.text('著者').first);
-    await tester.pumpAndSettle();
     expect(display.state.grouping, BookGrouping.author);
+    Future<void> by(String text) async {
+      await tester.ensureVisible(find.byTooltip('並び替え'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('並び替え'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text).last);
+      await tester.pumpAndSettle();
+    }
+
+    await by('著者');
+    expect(sort.state.sortType, SortType.byAuthor);
     await press('ん→あ');
     expect(sort.state.isAsc, isFalse);
-    await press('ページ');
+    await by('ページ');
     expect(find.text('多い順'), findsOneWidget);
 
     expect(find.text('お気に入りのみ'), findsNothing);
-    await press('「読了」を絞り込む');
+    await press('絞り込み');
     await press('お気に入りのみ');
     await press('2025');
     await press('小説');

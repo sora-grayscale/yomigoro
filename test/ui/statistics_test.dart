@@ -10,6 +10,7 @@ import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading.dart';
 import 'package:openreads/model/reading_log_entry.dart';
+import 'package:openreads/ui/common/segments.dart';
 import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
 import 'package:openreads/ui/statistics_screen/widgets/seen_year.dart';
 import 'package:openreads/ui/statistics_screen/widgets/statistics.dart';
@@ -316,7 +317,7 @@ void main() {
     forEachSize('has its years without a book finished',
         (tester, width, scale) async {
       await pump(tester, null, width: width, scale: scale);
-      expect(find.byType(SegmentedButton<StatsOf>), findsNothing);
+      expect(find.byType(Segments<StatsOf>), findsNothing);
       expect(find.text('ハウルの動く城'), findsWidgets);
       await open(tester, year);
       expect(find.textContaining('12件', findRichText: true), findsWidgets);
@@ -334,8 +335,7 @@ void main() {
       final state = await _load(tester, _books);
       Future<void> choose(String of) async {
         await tester.tap(find.descendant(
-            of: find.byType(SegmentedButton<StatsOf>),
-            matching: find.text(of)));
+            of: find.byType(Segments<StatsOf>), matching: find.text(of)));
         await tester.pumpAndSettle();
       }
 

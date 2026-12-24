@@ -11,6 +11,8 @@ import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/ui/books_screen/widgets/filters.dart';
 import 'package:openreads/ui/common/choice_pill.dart';
+import 'package:openreads/ui/common/segments.dart';
+import 'package:openreads/ui/common/surfaces.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/display_screen/display_screen.dart';
 
@@ -139,102 +141,138 @@ class _SortBottomSheetState extends State<SortBottomSheet> {
     final style = DiaryText(context);
     final open = _filtersOpen ??= state.hasFilters;
 
-    Widget heading(String text) => Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-          child: Semantics(header: true, child: Text(text, style: style.title)),
-        );
     Widget padded(Widget child) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20), child: child);
+        padding: const EdgeInsets.symmetric(horizontal: 16), child: child);
+    Widget heading(String text) => Padding(
+          padding: const EdgeInsets.fromLTRB(32, 0, 16, 6),
+          child: Semantics(header: true, child: Text(text, style: style.meta)),
+        );
+    Widget card(List<Widget> children) => GroupCard(
+          color: AppSurfaces(context).sheetCard,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children),
+        );
+    const line = Divider(indent: 16);
 
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            padded(
-                Text(LocaleKeys.display_all_shelves.tr(), style: style.title)),
-            const SizedBox(height: 12),
-            padded(_segments<bool>(
-              values: const [false, true],
-              selected: display.state.isGrid,
-              text: (grid) =>
-                  (grid ? LocaleKeys.display_covers : LocaleKeys.list).tr(),
-              icon: (grid) =>
-                  grid ? Icons.grid_view_rounded : Icons.view_agenda_outlined,
-              onSelected: display.setGrid,
-            )),
-            const SizedBox(height: 16),
-            padded(Text(LocaleKeys.group_books_by.tr(), style: style.meta)),
-            const SizedBox(height: 6),
-            padded(_segments<BookGrouping>(
-              values: BookGrouping.values,
-              selected: display.state.grouping,
-              text: _groupingText,
-              onSelected: display.setGrouping,
-            )),
-            if (tab == ShelfTab.wanted &&
-                display.state.grouping == BookGrouping.series) ...[
-              const SizedBox(height: 6),
-              padded(Text(LocaleKeys.group_not_wanted.tr(), style: style.meta)),
-            ],
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              title: Text(LocaleKeys.display_more.tr()),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) =>
-                    DisplayScreen(library: bookCubit.allBooksNow ?? const []),
+            heading(LocaleKeys.display_all_shelves.tr()),
+            card([
+              padded(Segments<bool>(
+                values: const [false, true],
+                selected: display.state.isGrid,
+                text: (grid) =>
+                    (grid ? LocaleKeys.display_covers : LocaleKeys.list).tr(),
+                icon: (grid) =>
+                    grid ? Icons.grid_view_rounded : Icons.view_agenda_outlined,
+                onSelected: display.setGrid,
               )),
-            ),
-            const Divider(height: 1, indent: 20, endIndent: 20),
-            heading(LocaleKeys.sort_of_tab.tr(args: [tab.title])),
-            padded(Wrap(
-              spacing: 8,
-              children: [
-                for (final type in _typesOf(tab))
-                  ChoicePill(
-                    label: _typeText(type),
-                    selected: state.sortType == type,
-                    onSelected: (_) => bloc.add(ChangeSortTypeEvent(type)),
-                  ),
-              ],
-            )),
-            const SizedBox(height: 8),
-            padded(_segments<bool>(
-              // what is looked for the most is first
-              values: _textual(state.sortType)
-                  ? const [true, false]
-                  : const [false, true],
-              selected: state.isAsc,
-              text: (isAsc) => _orderText(state.sortType, isAsc),
-              onSelected: (isAsc) {
-                if (isAsc != state.isAsc) bloc.add(const ToggleOrderEvent());
-              },
-            )),
-            const SizedBox(height: 8),
-            Semantics(
-              expanded: open,
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-                title: Text(LocaleKeys.filter_of_tab.tr(args: [tab.title])),
-                subtitle: state.hasFilters
-                    ? Text(LocaleKeys.filters_on.tr(), style: style.accent)
-                    : null,
-                trailing: Icon(open
-                    ? Icons.expand_less_rounded
-                    : Icons.expand_more_rounded),
-                onTap: () => setState(() => _filtersOpen = !open),
+              const SizedBox(height: 6),
+              padded(Text(LocaleKeys.group_books_by.tr(), style: style.meta)),
+              padded(Segments<BookGrouping>(
+                values: BookGrouping.values,
+                selected: display.state.grouping,
+                text: _groupingText,
+                onSelected: display.setGrouping,
+              )),
+              if (tab == ShelfTab.wanted &&
+                  display.state.grouping == BookGrouping.series)
+                padded(
+                    Text(LocaleKeys.group_not_wanted.tr(), style: style.meta)),
+              const SizedBox(height: 6),
+              line,
+              ListTile(
+                title: Text(LocaleKeys.display_more.tr()),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) =>
+                      DisplayScreen(library: bookCubit.allBooksNow ?? const []),
+                )),
               ),
-            ),
-            if (open) ..._filters(tab, bloc, state, padded, style),
+            ]),
+            heading(LocaleKeys.of_tab.tr(args: [tab.title])),
+            card([
+              _sortRow(context, tab, bloc, state, style),
+              padded(Segments<bool>(
+                // what is looked for the most is first
+                values: _textual(state.sortType)
+                    ? const [true, false]
+                    : const [false, true],
+                selected: state.isAsc,
+                text: (isAsc) => _orderText(state.sortType, isAsc),
+                onSelected: (_) => bloc.add(const ToggleOrderEvent()),
+              )),
+              const SizedBox(height: 6),
+              line,
+              Semantics(
+                expanded: open,
+                child: ListTile(
+                  title: Text(LocaleKeys.filter.tr()),
+                  subtitle: state.hasFilters
+                      ? Text(LocaleKeys.filters_on.tr(), style: style.accent)
+                      : null,
+                  trailing: Icon(open
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded),
+                  onTap: () => setState(() => _filtersOpen = !open),
+                ),
+              ),
+              if (open) ..._filters(tab, bloc, state, padded, style),
+            ]),
           ],
         ),
       ),
     );
   }
+
+  /// What the books are sorted by, and a menu to have them by another
+  Widget _sortRow(BuildContext context, ShelfTab tab,
+          Bloc<SortEvent, SortState> bloc, SortState state, DiaryText style) =>
+      PopupMenuButton<SortType>(
+        tooltip: LocaleKeys.sort_by.tr(),
+        position: PopupMenuPosition.under,
+        initialValue: state.sortType,
+        onSelected: (type) => bloc.add(ChangeSortTypeEvent(type)),
+        itemBuilder: (_) => [
+          for (final type in _typesOf(tab))
+            CheckedPopupMenuItem(
+              value: type,
+              checked: type == state.sortType,
+              child: Text(_typeText(type)),
+            ),
+        ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(children: [
+              Expanded(
+                child: Text(LocaleKeys.sort_by.tr(),
+                    style: Theme.of(context).textTheme.bodyLarge),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(_typeText(state.sortType),
+                    textAlign: TextAlign.end,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyLarge
+                        ?.copyWith(color: style.colors.primary)),
+              ),
+              Icon(Icons.unfold_more_rounded,
+                  size: 20, color: style.colors.primary),
+            ]),
+          ),
+        ),
+      );
 
   static bool _textual(SortType type) =>
       type == SortType.byTitle ||
@@ -355,31 +393,9 @@ class _SortBottomSheetState extends State<SortBottomSheet> {
 
   Widget _switch(String text, bool value, ValueChanged<bool> onChanged) =>
       SwitchListTile.adaptive(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
         title: Text(text),
         value: value,
         onChanged: onChanged,
-      );
-
-  Widget _segments<T>({
-    required List<T> values,
-    required T selected,
-    required String Function(T value) text,
-    IconData Function(T value)? icon,
-    required ValueChanged<T> onSelected,
-  }) =>
-      SegmentedButton<T>(
-        showSelectedIcon: false,
-        segments: [
-          for (final value in values)
-            ButtonSegment(
-              value: value,
-              icon: icon == null ? null : Icon(icon(value), size: 18),
-              label: Text(text(value),
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-        ],
-        selected: {selected},
-        onSelectionChanged: (chosen) => onSelected(chosen.first),
       );
 }

@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/common/segments.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
@@ -157,24 +158,16 @@ class _DiaryScreenState extends State<DiaryScreen> {
           child: Row(
             children: [
               Expanded(
-                child: SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                      value: false,
-                      label: _segment(LocaleKeys.diary_entries.tr()),
-                    ),
-                    ButtonSegment(
-                      value: true,
-                      label: _segment([
-                        LocaleKeys.diary_want.tr(),
-                        if (wanted.isNotEmpty) '${wanted.length}',
-                      ].join(' ')),
-                    ),
-                  ],
-                  selected: {queue},
-                  onSelectionChanged: (selected) =>
-                      DiaryScreen.queue.value = selected.first,
+                child: Segments<bool>(
+                  values: const [false, true],
+                  selected: queue,
+                  text: (queue) => queue
+                      ? [
+                          LocaleKeys.diary_want.tr(),
+                          if (wanted.isNotEmpty) '${wanted.length}',
+                        ].join(' ')
+                      : LocaleKeys.diary_entries.tr(),
+                  onSelected: (queue) => DiaryScreen.queue.value = queue,
                 ),
               ),
               if (diary.works.isNotEmpty) ...[
@@ -284,18 +277,6 @@ class _DiaryScreenState extends State<DiaryScreen> {
               ),
             ),
         ],
-      );
-
-  // on one line, the two of one size, where large text has no room
-  Widget _segment(String label) => FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          label,
-          maxLines: 1,
-          softWrap: false,
-          textScaler:
-              MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
-        ),
       );
 
   Widget _buildMessage(String text, {IconData? icon, List<Widget>? actions}) =>

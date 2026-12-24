@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/common/surfaces.dart';
 import 'package:openreads/core/helpers/current_read.dart';
 import 'package:openreads/core/helpers/reading_calendar.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
@@ -144,33 +145,21 @@ class StreakCard extends StatelessWidget {
         builder: (context, streak) {
           // nothing to tell of yet, or not for long
           if (streak.lately == 0) return const SizedBox.shrink();
-          final colors = Theme.of(context).colorScheme;
-          return Padding(
-            padding: const EdgeInsets.only(top: 16),
+          return SelectionContainer.disabled(
             // the page can be selected as text, but not a button
-            child: SelectionContainer.disabled(
-              child: Material(
-                color: colors.secondaryContainer.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(12),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => showStreakSheet(context, books),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(children: [
-                          Expanded(child: _Headline(streak)),
-                          Icon(Icons.chevron_right_rounded,
-                              color: colors.onSurfaceVariant),
-                        ]),
-                        const SizedBox(height: 12),
-                        _Days(streak, weeks: 1),
-                      ],
-                    ),
-                  ),
-                ),
+            child: GroupCard(
+              onTap: () => showStreakSheet(context, books),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Expanded(child: _Headline(streak)),
+                    Icon(Icons.chevron_right_rounded,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ]),
+                  const SizedBox(height: 12),
+                  _Days(streak, weeks: 1),
+                ],
               ),
             ),
           );

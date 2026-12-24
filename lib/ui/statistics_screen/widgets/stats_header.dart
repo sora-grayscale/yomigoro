@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/common/segments.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 
@@ -55,17 +56,11 @@ class StatsHeader extends StatelessWidget {
         : Semantics(
             container: true,
             label: LocaleKeys.stats_of.tr(),
-            child: SegmentedButton<StatsOf>(
-              showSelectedIcon: false,
-              segments: [
-                for (final value in StatsOf.values)
-                  ButtonSegment(
-                    value: value,
-                    label: Text(value.label, maxLines: 1),
-                  ),
-              ],
-              selected: {of!},
-              onSelectionChanged: (chosen) => onOf(chosen.first),
+            child: Segments<StatsOf>(
+              values: StatsOf.values,
+              selected: of!,
+              text: (value) => value.label,
+              onSelected: onOf,
             ),
           );
     final yearMenu = years.isEmpty ? null : _yearMenu(context);

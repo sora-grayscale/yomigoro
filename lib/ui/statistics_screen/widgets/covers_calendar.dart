@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/common/surfaces.dart';
 import 'package:openreads/core/helpers/reading_calendar.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
@@ -208,8 +209,8 @@ class _CoversCalendarState extends State<CoversCalendar>
     final still = MediaQuery.disableAnimationsOf(context);
     final style = DiaryText(context);
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
+    return GroupCard(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -670,8 +671,6 @@ class _Day extends StatelessWidget {
     if (covers.isEmpty) {
       face = Container(
         decoration: BoxDecoration(
-          color:
-              ahead ? null : colors.surfaceContainerHigh.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(diaryCoverRadius),
           border:
               isToday ? Border.all(color: colors.primary, width: 1.5) : null,

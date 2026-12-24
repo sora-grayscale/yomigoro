@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openreads/ui/common/surfaces.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
@@ -146,29 +147,31 @@ class _StatisticsState extends State<Statistics> {
     final both = (stats != null || log.isNotEmpty) &&
         diary.entries.any((e) => e['type'] == diaryViewing);
     final of = both ? Statistics.of.value : StatsOf.all;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        StatsHeader(
-          of: both ? of : null,
-          onOf: (value) => Statistics.of.value = value,
-          years: years,
-          year: year,
-          onYear: (value) => setState(() => _year = value),
-        ),
-        Expanded(
-          child: _buildPage(
-            context,
-            diary,
-            year,
-            of,
-            seen: year == null
-                ? diary.entries.any((e) => e['type'] == diaryViewing)
-                : seenYears.contains(year),
-          ),
-        ),
-      ],
-    );
+    return ColoredBox(
+        color: AppSurfaces(context).grouped,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            StatsHeader(
+              of: both ? of : null,
+              onOf: (value) => Statistics.of.value = value,
+              years: years,
+              year: year,
+              onYear: (value) => setState(() => _year = value),
+            ),
+            Expanded(
+              child: _buildPage(
+                context,
+                diary,
+                year,
+                of,
+                seen: year == null
+                    ? diary.entries.any((e) => e['type'] == diaryViewing)
+                    : seenYears.contains(year),
+              ),
+            ),
+          ],
+        ));
   }
 
   Widget _buildPage(
@@ -195,7 +198,6 @@ class _StatisticsState extends State<Statistics> {
           if (year == null && of == StatsOf.all) StreakCard(books: books),
           if (read && goalFirst && goalSet)
             _buildReadingGoal(context, stats, year),
-          if (year == null || (read && goalFirst)) const SizedBox(height: 12),
           // the one place to see all that was read and seen
           CoversCalendar(books: books, year: year, of: of),
           LatestLog(books: books, year: year, of: of),
@@ -204,14 +206,13 @@ class _StatisticsState extends State<Statistics> {
           // side by side they are only the first numbers of each, and the
           // rest is where only the one is shown
           if (read && works) ...[
-            _heading(context, StatsOf.books),
-            _buildFigures(stats, year),
-            _heading(context, StatsOf.seen),
-            SeenYear(diary: diary, year: year, figuresOnly: true),
+            _summary(context, StatsOf.books, _buildFigures(stats, year)),
+            _summary(context, StatsOf.seen,
+                SeenYear(diary: diary, year: year, figuresOnly: true)),
           ] else if (works)
             SeenYear(diary: diary, year: year)
           else if (read) ...[
-            _buildFigures(stats, year),
+            GroupCard(child: _buildFigures(stats, year)),
             if (!goalFirst) _buildReadingGoal(context, stats, year),
             _buildDetails(context, stats, year),
           ] else if (of.hasBooks) ...[
@@ -224,23 +225,24 @@ class _StatisticsState extends State<Statistics> {
     );
   }
 
-  Widget _heading(BuildContext context, StatsOf of) => Padding(
-        padding: const EdgeInsets.only(top: 20),
-        child: Semantics(
-          button: true,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => Statistics.of.value = of,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(children: [
+  /// The first numbers of one kind, and the way to the others
+  Widget _summary(BuildContext context, StatsOf of, Widget figures) =>
+      SelectionContainer.disabled(
+        child: GroupCard(
+          onTap: () => Statistics.of.value = of,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
                 Expanded(
                   child: Text(of.label, style: DiaryText(context).heading),
                 ),
                 Icon(Icons.chevron_right_rounded,
                     color: DiaryText(context).colors.onSurfaceVariant),
               ]),
-            ),
+              const SizedBox(height: 12),
+              figures,
+            ],
           ),
         ),
       );
@@ -251,14 +253,27 @@ class _StatisticsState extends State<Statistics> {
         builder: (context, open, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 20),
-            FilledButton.tonalIcon(
-              onPressed: () => Statistics.details.value = !open,
-              iconAlignment: IconAlignment.end,
-              icon: Icon(
-                  open ? Icons.expand_less_rounded : Icons.expand_more_rounded),
-              label: Text(
-                  (open ? LocaleKeys.stats_less : LocaleKeys.stats_more).tr()),
+            SelectionContainer.disabled(
+              child: Semantics(
+                button: true,
+                expanded: open,
+                child: GroupCard(
+                  onTap: () => Statistics.details.value = !open,
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(
+                          (open ? LocaleKeys.stats_less : LocaleKeys.stats_more)
+                              .tr(),
+                          style: DiaryText(context).title),
+                    ),
+                    Icon(
+                        open
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        color: DiaryText(context).colors.onSurfaceVariant),
+                  ]),
+                ),
+              ),
             ),
             if (open) ...[
               _buildAverages(state, year),
@@ -667,8 +682,7 @@ class _StatisticsState extends State<Statistics> {
     final pages = _average(state.averagePages, year);
     final time = _average(state.averageReadingTime, year);
     if (pages == null && time == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 28),
+    return GroupCard(
       child: StatFigures([
         if (pages != null)
           StatFigure(
@@ -695,15 +709,12 @@ class _StatisticsState extends State<Statistics> {
         : sum(state.finishedPagesByMonthAllTypes);
     final rating = _average(state.averageRating, year);
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 28),
-      child: StatFigures([
-        StatFigure(LocaleKeys.finished_books.tr(), _number(books)),
-        StatFigure(LocaleKeys.finished_pages.tr(), _number(pages)),
-        if (rating != null)
-          StatFigure(LocaleKeys.average_rating.tr(), '★$rating'),
-      ]),
-    );
+    return StatFigures([
+      StatFigure(LocaleKeys.finished_books.tr(), _number(books)),
+      StatFigure(LocaleKeys.finished_pages.tr(), _number(pages)),
+      if (rating != null)
+        StatFigure(LocaleKeys.average_rating.tr(), '★$rating'),
+    ]);
   }
 
   static BookYearlyStat? _of(List<BookYearlyStat> stats, int? year) {

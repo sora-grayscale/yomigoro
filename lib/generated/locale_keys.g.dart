@@ -856,8 +856,6 @@ abstract class LocaleKeys {
   static const display_all_shelves = 'display_all_shelves';
   static const display_covers = 'display_covers';
   static const display_more = 'display_more';
-  static const sort_of_tab = 'sort_of_tab';
-  static const filter_of_tab = 'filter_of_tab';
   static const order_a_z = 'order_a_z';
   static const order_z_a = 'order_z_a';
   static const order_low = 'order_low';
@@ -871,6 +869,8 @@ abstract class LocaleKeys {
   static const stats_year = 'stats_year';
   static const seen_log = 'seen_log';
   static const group_not_wanted = 'group_not_wanted';
+  static const of_tab = 'of_tab';
+  static const filter = 'filter';
   static const calendar_empty = 'calendar_empty';
   static const calendar_deleted_book = 'calendar_deleted_book';
   static const diary_filter_in_records = 'diary_filter_in_records';

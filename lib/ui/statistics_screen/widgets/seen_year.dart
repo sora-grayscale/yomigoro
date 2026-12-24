@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/common/surfaces.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_year.dart';
@@ -42,8 +43,9 @@ class SeenYear extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.only(top: figuresOnly ? 8 : 28),
+        GroupCard(
+          margin: EdgeInsets.only(top: figuresOnly ? 0 : 12),
+          padding: EdgeInsets.all(figuresOnly ? 0 : 16),
           child: StatFigures([
             for (final kind in seen.kinds)
               StatFigure(
