@@ -8,6 +8,7 @@ import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
+import 'package:openreads/ui/common/on_resume.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/ui/friends_screen/friend_books.dart';
@@ -81,7 +82,8 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
           ),
           body: card == null
               ? const SizedBox.shrink()
-              : _buildBody(context, state, card),
+              : OnResume(
+                  builder: (context) => _buildBody(context, state, card)),
         );
       },
     );

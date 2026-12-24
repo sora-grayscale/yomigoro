@@ -41,21 +41,22 @@ Future<void> shareMyCard(BuildContext context, {Rect? origin}) async {
   final cubit = context.read<FriendsCubit>();
   final books = await bookCubit.allBooks.first;
   // the counts of what is shared are of the diary read
-  var read = true;
-  await Diary.loaded
-      .timeout(const Duration(seconds: 5), onTimeout: () => read = false);
+  await Future.wait([Diary.loaded, ReadingLog.loaded])
+      .timeout(const Duration(seconds: 5), onTimeout: () => const []);
   if (!context.mounted) return;
-  if (cubit.state.scope.streak) {
-    await ReadingLog.loaded
-        .timeout(const Duration(seconds: 5), onTimeout: () => read = false);
-    if (!context.mounted) return;
-  }
-  if (!read && cubit.state.scope.ofDiary) {
+  bool unread() {
+    final scope = cubit.state.scope;
+    if ((Diary.isLoaded || !scope.ofDiary) &&
+        (ReadingLog.isLoaded || !scope.streak)) {
+      return false;
+    }
     // a card without them would take them back from friends
     ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(LocaleKeys.share_works_unread.tr())));
-    return;
+    return true;
   }
+
+  if (unread()) return;
 
   // whether to seal it for the friends with a key
   final choice = await showDialog<CardToShare>(
@@ -65,7 +66,9 @@ Future<void> shareMyCard(BuildContext context, {Rect? origin}) async {
       books: books,
     ),
   );
-  if (choice == null) return;
+  if (choice == null || !context.mounted) return;
+  // it can have been chosen only now
+  if (unread()) return;
 
   final state = cubit.state;
   final now = DateTime.now();

@@ -178,7 +178,7 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
         return _changes != changes ||
             now.myName != friendsState.myName ||
             now.scope != friendsState.scope ||
-            (now.scope.ofDiary && !identical(Diary.current.value, diary)) ||
+            (now.scope.works && !identical(Diary.current.value, diary)) ||
             !now.friendKeys.toSet().containsAll(friendsState.friendKeys);
       }
 

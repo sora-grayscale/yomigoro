@@ -384,11 +384,12 @@ List<FriendEvent> friendEvents(
   DateTime now, {
   int days = 30,
 }) {
-  final today = DateTime(now.year, now.month, now.day);
+  // a friend can be a day ahead, across the date line
+  final tomorrow = DateTime(now.year, now.month, now.day + 1);
   // with today
   final since = DateTime(now.year, now.month, now.day - days + 1);
   bool recent(DateTime? date) =>
-      date != null && !date.isBefore(since) && !date.isAfter(today);
+      date != null && !date.isBefore(since) && !date.isAfter(tomorrow);
 
   final events = <FriendEvent>[];
   for (final friend in friends) {

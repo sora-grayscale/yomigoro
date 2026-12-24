@@ -852,6 +852,7 @@ abstract class LocaleKeys {
   static const share_streak_none = 'share_streak_none';
   static const share_streak_note = 'share_streak_note';
   static const auto_exchange_streak = 'auto_exchange_streak';
+  static const pinned_mark = 'pinned_mark';
   static const calendar_empty = 'calendar_empty';
   static const calendar_deleted_book = 'calendar_deleted_book';
   static const diary_filter_in_records = 'diary_filter_in_records';

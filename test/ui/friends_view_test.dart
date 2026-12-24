@@ -310,8 +310,14 @@ void main() {
             streak:
                 SharedStreak(128, DateTime(now.year, now.month, now.day - 5))),
         width: 360,
-        scale: 1);
+        scale: 1,
+        height: 1600);
     expect(find.textContaining('128', findRichText: true), findsNothing);
+    // nor that there was nothing
+    // the other waits for a key, which is told instead
+    expect(find.textContaining('5日前'), findsOneWidget);
+    expect(find.textContaining('この30日間の記録はありません', findRichText: true),
+        findsNothing);
     expect(find.text('この7日間に、2人が読んだり観たりしました'), findsOneWidget);
   });
 }

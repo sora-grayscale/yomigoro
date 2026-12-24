@@ -60,20 +60,20 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<DiaryFile>(
-        valueListenable: Diary.current,
-        builder: (context, diary, _) => _build(
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([Diary.current, ReadingLog.entries]),
+        builder: (context, _) => _build(
           context,
           buildCard(
             widget.books,
-            diary: diary,
+            diary: Diary.current.value,
             log: ReadingLog.entries.value,
             scope: widget.cubit.state.scope,
             id: widget.cubit.state.myId,
             name: _name.text.trim(),
             now: DateTime.now(),
           ),
-          diary,
+          Diary.current.value,
         ),
       );
 

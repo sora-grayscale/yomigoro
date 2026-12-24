@@ -72,8 +72,9 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
       if (mounted) context.read<CardSyncCubit>().cardChanged();
     });
     Diary.current.addListener(_onDiary);
-    ReadingLog.entries.addListener(_onLog);
-    ReadingLog.loaded.then((_) => _streak = _streakNow());
+    ReadingLog.entries.addListener(_onStreak);
+    Future.wait([ReadingLog.loaded, Diary.loaded])
+        .then((_) => _streak = _streakNow());
   }
 
   // the streak as friends would be told of it
@@ -83,9 +84,9 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
       ReadingLog.entries.value, Diary.current.value, DateTime.now());
 
   /// A day more is news, the pages of it aren't
-  void _onLog() {
+  void _onStreak() {
     // read for the first time, not changed
-    if (!ReadingLog.isLoaded) return;
+    if (!ReadingLog.isLoaded || !Diary.isLoaded) return;
     final before = _streak;
     final streak = _streak = _streakNow();
     if (streak?.days == before?.days && streak?.last == before?.last) return;
@@ -97,10 +98,10 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
   void _onDiary() {
     // read for the first time, not changed
     if (!Diary.isLoaded) return;
-    _streak = _streakNow();
-    if (context.read<FriendsCubit>().state.scope.ofDiary) {
+    if (context.read<FriendsCubit>().state.scope.works) {
       context.read<CardSyncCubit>().cardChanged();
     }
+    _onStreak();
   }
 
   /// Waits for the time the changed card is sent
@@ -120,7 +121,7 @@ class _CardSyncTriggerState extends State<CardSyncTrigger>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     Diary.current.removeListener(_onDiary);
-    ReadingLog.entries.removeListener(_onLog);
+    ReadingLog.entries.removeListener(_onStreak);
     _books?.cancel();
     _due?.cancel();
     super.dispose();

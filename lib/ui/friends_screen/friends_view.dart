@@ -9,6 +9,7 @@ import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
+import 'package:openreads/ui/common/on_resume.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/friends_screen/friend_actions.dart';
 import 'package:openreads/ui/friends_screen/friend_book_jacket.dart';
@@ -99,7 +100,9 @@ class _FriendsViewState extends State<FriendsView> {
   var _all = false;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => OnResume(builder: _build);
+
+  Widget _build(BuildContext context) {
     final digests = friendDigests(widget.events, widget.news);
     final byFriend = {for (final each in digests) each.friendId: each};
     final friends = {for (final each in widget.friends) each.friendId: each};
@@ -354,7 +357,6 @@ class _FriendBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final digest = this.digest;
     final style = DiaryText(context);
-    final when = digest == null ? null : _since(digest.latest);
     final line = digest == null
         ? status ?? LocaleKeys.friend_quiet.tr()
         : _counts(digest);
@@ -362,7 +364,13 @@ class _FriendBlock extends StatelessWidget {
     final streak = this.streak;
     final going = streak != null && streak.goesOn(DateTime.now());
     // not that there is nothing of them, as there is this
-    final alone = going && digest == null && status == null;
+    final recent = streak != null && streak.inLastWeek(DateTime.now());
+    final alone = recent && digest == null && status == null;
+    final when = digest != null
+        ? _since(digest.latest)
+        : alone
+            ? _since(streak.last)
+            : null;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -420,11 +428,12 @@ class _FriendBlock extends StatelessWidget {
                                 ),
                               ),
                           ]),
-                          Text.rich(TextSpan(style: style.meta, children: [
-                            if (going)
-                              ...friendStreak(context, streak, alone: alone),
-                            if (!alone) TextSpan(text: line),
-                          ])),
+                          if (going || !alone)
+                            Text.rich(TextSpan(style: style.meta, children: [
+                              if (going)
+                                ...friendStreak(context, streak, alone: alone),
+                              if (!alone) TextSpan(text: line),
+                            ])),
                         ],
                       ),
                     ),
