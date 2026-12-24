@@ -4,12 +4,13 @@ import 'dart:math';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openreads/ui/common/surfaces.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
 import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
 import 'package:openreads/ui/statistics_screen/widgets/seen_year.dart';
-import 'package:openreads/ui/statistics_screen/widgets/year_tabs.dart';
+import 'package:openreads/ui/statistics_screen/widgets/stats_header.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/helpers/reading_stats.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
@@ -18,6 +19,7 @@ import 'package:openreads/logic/bloc/stats_bloc/stats_bloc.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_year.dart';
+import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/main.dart';
 
 import 'package:openreads/model/book_read_stat.dart';
@@ -30,7 +32,7 @@ import 'package:openreads/ui/statistics_screen/reading_log_screen.dart';
 import 'package:openreads/ui/statistics_screen/widgets/widgets.dart';
 import 'package:openreads/ui/year_summary_screen/year_summary_screen.dart';
 
-class Statistics extends StatelessWidget {
+class Statistics extends StatefulWidget {
   /// Of the books, null when none was finished
   final StatsLoaded? state;
 
@@ -48,6 +50,22 @@ class Statistics extends StatelessWidget {
     required this.books,
     required this.setChallenge,
   });
+
+  /// What was chosen, kept while the app runs
+  static final of = ValueNotifier(StatsOf.all);
+
+  /// Whether all of the numbers of the books are shown, not only the first
+  static final details = ValueNotifier(false);
+
+  @override
+  State<Statistics> createState() => _StatisticsState();
+}
+
+class _StatisticsState extends State<Statistics> {
+  /// Null for all
+  int? _year;
+
+  List<Book> get books => widget.books;
 
   List<YearlyChallenge> _parseYearlyChallenges(String yearlyChallenges) {
     final challenges = List<YearlyChallenge>.empty(
@@ -104,123 +122,170 @@ class Statistics extends StatelessWidget {
     );
   }
 
-  /// Whether what was seen is shown, not the books, where there are both
-  static final seen = ValueNotifier(false);
-
-  /// Whether all of the numbers of the books are shown, not only the first
-  static final details = ValueNotifier(false);
-
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<DiaryFile>(
-        valueListenable: Diary.current,
-        builder: (context, diary, _) =>
-            WhenShown(builder: (context) => _build(context, diary)),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge(
+            [Diary.current, ReadingLog.entries, Statistics.of]),
+        builder: (context, _) => WhenShown(
+            builder: (context) => _build(context, Diary.current.value)),
       );
 
   Widget _build(BuildContext context, DiaryFile diary) {
+    final stats = widget.state;
     final seenYears = diaryYears(diary.entries).map(int.parse).toSet();
-    final years = {...?state?.years, ...seenYears}.toList()
+    final log = ReadingLog.entries.value;
+    final years = {
+      ...?stats?.years,
+      ...seenYears,
+      // read on, though nothing was finished
+      for (final entry in log) entry.day.year,
+    }.toList()
       ..sort((a, b) => b.compareTo(a));
-    return YearTabs(
-      years: years,
-      pageOf: (year) => _buildYear(
-        context,
-        diary,
-        year,
-        seen: year == null
-            ? diary.entries.any((e) => e['type'] == diaryViewing)
-            : seenYears.contains(year),
-      ),
-    );
+    // all of them when the year is gone with its last book
+    final year = years.contains(_year) ? _year : null;
+    // the choice is there in every year, or it would come and go
+    final both = (stats != null || log.isNotEmpty) &&
+        diary.entries.any((e) => e['type'] == diaryViewing);
+    final of = both ? Statistics.of.value : StatsOf.all;
+    return ColoredBox(
+        color: AppSurfaces(context).grouped,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            StatsHeader(
+              of: both ? of : null,
+              onOf: (value) => Statistics.of.value = value,
+              years: years,
+              year: year,
+              onYear: (value) => setState(() => _year = value),
+            ),
+            Expanded(
+              child: _buildPage(
+                context,
+                diary,
+                year,
+                of,
+                seen: year == null
+                    ? diary.entries.any((e) => e['type'] == diaryViewing)
+                    : seenYears.contains(year),
+              ),
+            ),
+          ],
+        ));
   }
 
-  Widget _buildYear(BuildContext context, DiaryFile diary, int? year,
+  Widget _buildPage(
+      BuildContext context, DiaryFile diary, int? year, StatsOf of,
       {required bool seen}) {
-    final state = this.state;
-    final read = state != null && (year == null || state.years.contains(year));
+    final stats = widget.state;
+    final read = of.hasBooks &&
+        stats != null &&
+        (year == null || stats.years.contains(year));
+    final works = of.hasSeen && seen;
     // the goal of a year gone by isn't what is looked for first
     final goalFirst = year == null || year == DateTime.now().year;
     // one not set yet has nothing to show, and is only offered
     final goalSet = _hasGoal(context.watch<ChallengeBloc>().state);
     return SingleChildScrollView(
+      // another page starts at its top
+      key: ValueKey('$year ${of.name}'),
       // the last clear of the button to add
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-      child: ValueListenableBuilder<bool>(
-        valueListenable: Statistics.seen,
-        builder: (context, chosen, _) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (year == null) StreakCard(books: books),
-            if (read && goalFirst && goalSet)
-              _buildReadingGoal(context, state, year),
-            if (year == null || (read && goalFirst)) const SizedBox(height: 12),
-            // the one place to see all that was read and seen
-            CoversCalendar(books: books, year: year),
-            LatestLog(books: books, year: year),
-            if (read && goalFirst && !goalSet)
-              _buildReadingGoal(context, state, year),
-            if (read && seen)
-              Padding(
-                padding: const EdgeInsets.only(top: 28),
-                child: SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                      value: false,
-                      label: Text(LocaleKeys.friend_books.tr()),
-                    ),
-                    ButtonSegment(
-                      value: true,
-                      label: Text(LocaleKeys.diary.tr()),
-                    ),
-                  ],
-                  selected: {chosen},
-                  onSelectionChanged: (selected) =>
-                      Statistics.seen.value = selected.first,
-                ),
-              ),
-            if (seen && (chosen || !read))
-              SeenYear(diary: diary, year: year)
-            else if (read) ...[
-              _buildFigures(state, year),
-              if (!goalFirst) _buildReadingGoal(context, state, year),
-              ValueListenableBuilder<bool>(
-                valueListenable: Statistics.details,
-                builder: (context, open, _) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 20),
-                    FilledButton.tonalIcon(
-                      onPressed: () => Statistics.details.value = !open,
-                      iconAlignment: IconAlignment.end,
-                      icon: Icon(open
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded),
-                      label: Text(
-                          (open ? LocaleKeys.stats_less : LocaleKeys.stats_more)
-                              .tr()),
-                    ),
-                    if (open) ...[
-                      _buildAverages(state, year),
-                      _buildRecords(state, year),
-                      _buildFinishedBooksByMonth(context, state, year),
-                      _buildFinishedPagesByMonth(context, state, year),
-                      if (year == null) ..._buildShelf(context, state),
-                      ..._buildTopCounts(context, state, year),
-                    ],
-                  ],
-                ),
-              ),
-            ] else ...[
-              const SizedBox(height: 28),
-              Text(LocaleKeys.add_books_and_come_back.tr(),
-                  style: DiaryText(context).meta),
-            ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // the days are of both
+          if (year == null && of == StatsOf.all) StreakCard(books: books),
+          if (read && goalFirst && goalSet)
+            _buildReadingGoal(context, stats, year),
+          // the one place to see all that was read and seen
+          CoversCalendar(books: books, year: year, of: of),
+          LatestLog(books: books, year: year, of: of),
+          if (read && goalFirst && !goalSet)
+            _buildReadingGoal(context, stats, year),
+          // side by side they are only the first numbers of each, and the
+          // rest is where only the one is shown
+          if (read && works) ...[
+            _summary(context, StatsOf.books, _buildFigures(stats, year)),
+            _summary(context, StatsOf.seen,
+                SeenYear(diary: diary, year: year, figuresOnly: true)),
+          ] else if (works)
+            SeenYear(diary: diary, year: year)
+          else if (read) ...[
+            GroupCard(child: _buildFigures(stats, year)),
+            if (!goalFirst) _buildReadingGoal(context, stats, year),
+            _buildDetails(context, stats, year),
+          ] else if (of.hasBooks) ...[
+            const SizedBox(height: 28),
+            Text(LocaleKeys.add_books_and_come_back.tr(),
+                style: DiaryText(context).meta),
           ],
-        ),
+        ],
       ),
     );
   }
+
+  /// The first numbers of one kind, and the way to the others
+  Widget _summary(BuildContext context, StatsOf of, Widget figures) =>
+      SelectionContainer.disabled(
+        child: GroupCard(
+          onTap: () => Statistics.of.value = of,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                Expanded(
+                  child: Text(of.label, style: DiaryText(context).heading),
+                ),
+                Icon(Icons.chevron_right_rounded,
+                    color: DiaryText(context).colors.onSurfaceVariant),
+              ]),
+              const SizedBox(height: 12),
+              figures,
+            ],
+          ),
+        ),
+      );
+
+  Widget _buildDetails(BuildContext context, StatsLoaded state, int? year) =>
+      ValueListenableBuilder<bool>(
+        valueListenable: Statistics.details,
+        builder: (context, open, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SelectionContainer.disabled(
+              child: Semantics(
+                button: true,
+                expanded: open,
+                child: GroupCard(
+                  onTap: () => Statistics.details.value = !open,
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(
+                          (open ? LocaleKeys.stats_less : LocaleKeys.stats_more)
+                              .tr(),
+                          style: DiaryText(context).title),
+                    ),
+                    Icon(
+                        open
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        color: DiaryText(context).colors.onSurfaceVariant),
+                  ]),
+                ),
+              ),
+            ),
+            if (open) ...[
+              _buildAverages(state, year),
+              _buildRecords(state, year),
+              _buildFinishedBooksByMonth(context, state, year),
+              _buildFinishedPagesByMonth(context, state, year),
+              if (year == null) ..._buildShelf(context, state),
+              ..._buildTopCounts(context, state, year),
+            ],
+          ],
+        ),
+      );
 
   void _openMonth(BuildContext context, int? year, int month) {
     // checked in main.dart to have date symbols
@@ -367,7 +432,7 @@ class Statistics extends StatelessWidget {
           pagesValue: sumForYear(state.finishedPagesByMonthAllTypes),
           booksTarget: booksTarget,
           pagesTarget: pagesTarget,
-          setChallenge: setChallenge,
+          setChallenge: widget.setChallenge,
           onSharePressed: onSharePressed,
           isCompact: !hasGoal && goalYear < currentYear,
         );
@@ -617,8 +682,7 @@ class Statistics extends StatelessWidget {
     final pages = _average(state.averagePages, year);
     final time = _average(state.averageReadingTime, year);
     if (pages == null && time == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 28),
+    return GroupCard(
       child: StatFigures([
         if (pages != null)
           StatFigure(
@@ -645,15 +709,12 @@ class Statistics extends StatelessWidget {
         : sum(state.finishedPagesByMonthAllTypes);
     final rating = _average(state.averageRating, year);
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 28),
-      child: StatFigures([
-        StatFigure(LocaleKeys.finished_books.tr(), _number(books)),
-        StatFigure(LocaleKeys.finished_pages.tr(), _number(pages)),
-        if (rating != null)
-          StatFigure(LocaleKeys.average_rating.tr(), '★$rating'),
-      ]),
-    );
+    return StatFigures([
+      StatFigure(LocaleKeys.finished_books.tr(), _number(books)),
+      StatFigure(LocaleKeys.finished_pages.tr(), _number(pages)),
+      if (rating != null)
+        StatFigure(LocaleKeys.average_rating.tr(), '★$rating'),
+    ]);
   }
 
   static BookYearlyStat? _of(List<BookYearlyStat> stats, int? year) {

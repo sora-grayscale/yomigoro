@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/common/surfaces.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_year.dart';
@@ -14,10 +15,14 @@ import 'package:openreads/ui/statistics_screen/widgets/stat_section.dart';
 /// What was seen in [year], in all years when null: how many of each kind,
 /// in which months, and the works liked the most
 class SeenYear extends StatelessWidget {
-  const SeenYear({super.key, required this.diary, this.year});
+  const SeenYear(
+      {super.key, required this.diary, this.year, this.figuresOnly = false});
 
   final DiaryFile diary;
   final int? year;
+
+  /// Without the months and the works
+  final bool figuresOnly;
 
   /// Rated this or more, a work is one liked
   static const _liked = 40;
@@ -38,8 +43,9 @@ class SeenYear extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 28),
+        GroupCard(
+          margin: EdgeInsets.only(top: figuresOnly ? 0 : 12),
+          padding: EdgeInsets.all(figuresOnly ? 0 : 16),
           child: StatFigures([
             for (final kind in seen.kinds)
               StatFigure(
@@ -60,7 +66,7 @@ class SeenYear extends StatelessWidget {
               ),
           ]),
         ),
-        if (seen.months.any((e) => e > 0))
+        if (!figuresOnly && seen.months.any((e) => e > 0))
           StatSection(
             title: LocaleKeys.stats_seen_by_month.tr(),
             child: MonthChart(
@@ -72,7 +78,7 @@ class SeenYear extends StatelessWidget {
                       .tr(args: [number]),
             ),
           ),
-        if (liked.isNotEmpty)
+        if (!figuresOnly && liked.isNotEmpty)
           StatSection(
             title: LocaleKeys.stats_liked.tr(),
             child: _Liked(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:openreads/ui/common/rating_stars.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/rating_type_bloc/rating_type_bloc.dart';
@@ -208,21 +209,18 @@ class _BookStatusDetailState extends State<BookStatusDetail> {
     return BlocBuilder<RatingTypeBloc, RatingTypeState>(
       builder: (context, state) {
         if (state is RatingTypeBar) {
-          return RatingBar.builder(
+          return RatingBar(
             initialRating:
                 (widget.book.rating != null) ? widget.book.rating! / 10 : 0,
             allowHalfRating: true,
-            unratedColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+
             glow: false,
             itemSize: 34,
             ignoreGestures: widget.onRatingChanged == null,
             // not on a finger resting on the stars before scrolling
             tapOnlyMode: true,
             itemPadding: const EdgeInsets.only(right: 3),
-            itemBuilder: (context, _) => FaIcon(
-              FontAwesomeIcons.solidStar,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+            ratingWidget: ratingStars(context),
             // no stars is no rating, not one of 0 in the average
             onRatingUpdate: (rating) {
               final value = (rating * 10).round();

@@ -24,6 +24,8 @@ class AuthorShelves extends StatefulWidget {
     required this.status,
     this.top,
     this.header,
+    this.footer,
+    this.enableSelection = true,
   });
 
   final List<AuthorShelf> shelves;
@@ -37,6 +39,12 @@ class AuthorShelves extends StatefulWidget {
 
   /// A sliver under [top]
   final Widget? header;
+
+  /// A sliver under the shelves
+  final Widget? footer;
+
+  /// Whether a long press chooses a book
+  final bool enableSelection;
 
   @override
   State<AuthorShelves> createState() => _AuthorShelvesState();
@@ -76,7 +84,8 @@ class _AuthorShelvesState extends State<AuthorShelves>
     context.read<SelectedBooksCubit>().onBookPressed(book.id!);
   }
 
-  String _heroTag(Book book) => 'author_${widget.status.name}_${book.id}';
+  String _heroTag(Book book) =>
+      'author_${widget.enableSelection ? widget.status.name : 'wanted'}_${book.id}';
 
   @override
   Widget build(BuildContext context) {
@@ -86,12 +95,13 @@ class _AuthorShelvesState extends State<AuthorShelves>
       if (widget.top != null) SliverToBoxAdapter(child: widget.top),
       if (widget.header != null) widget.header!,
       SliverPadding(
-        padding: const EdgeInsets.only(bottom: 90),
+        padding: EdgeInsets.only(bottom: widget.footer == null ? 90 : 0),
         sliver: SliverList.builder(
           itemCount: widget.shelves.length,
           itemBuilder: (context, i) => _shelf(widget.shelves[i], selected),
         ),
       ),
+      if (widget.footer != null) widget.footer!,
     ]);
   }
 
@@ -187,7 +197,7 @@ class _AuthorShelvesState extends State<AuthorShelves>
             InkWell(
               borderRadius: BorderRadius.circular(8),
               onTap: () => _open(book),
-              onLongPress: () => _select(book),
+              onLongPress: widget.enableSelection ? () => _select(book) : null,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
                 child: Text(
@@ -258,10 +268,10 @@ class _AuthorShelvesState extends State<AuthorShelves>
         label: BookCover.label(book),
         excludeSemantics: true,
         onTap: () => _open(book),
-        onLongPress: () => _select(book),
+        onLongPress: widget.enableSelection ? () => _select(book) : null,
         child: GestureDetector(
           onTap: () => _open(book),
-          onLongPress: () => _select(book),
+          onLongPress: widget.enableSelection ? () => _select(book) : null,
           child: cover,
         ),
       ),

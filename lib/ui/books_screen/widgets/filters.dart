@@ -9,6 +9,8 @@ import 'package:openreads/logic/bloc/sort_bloc/sort_for_later_books_bloc.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_in_progress_books_bloc.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_state.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_unfinished_books_bloc.dart';
+import 'package:openreads/logic/bloc/sort_bloc/sort_wanted_books_bloc.dart';
+import 'package:openreads/logic/cubit/display_cubit.dart';
 
 extension SortStateFilters on SortState {
   /// Whether some books of the list may be hidden
@@ -16,33 +18,28 @@ extension SortStateFilters on SortState {
       onlyFavourite ||
       (years?.isNotEmpty ?? false) ||
       (tags?.isNotEmpty ?? false) ||
-      bookType != null ||
-      category != null;
+      bookType != null;
 }
 
-/// The sorting and filters of the list of books of [status]
+/// The sorting and filters of the books of [tab]
 Bloc<SortEvent, SortState> sortBlocOf(
   BuildContext context,
-  BookStatus status, {
+  ShelfTab tab, {
   bool listen = false,
 }) {
-  switch (status) {
-    case BookStatus.read:
-      return listen
-          ? context.watch<SortFinishedBooksBloc>()
-          : context.read<SortFinishedBooksBloc>();
-    case BookStatus.inProgress:
-      return listen
-          ? context.watch<SortInProgressBooksBloc>()
-          : context.read<SortInProgressBooksBloc>();
-    case BookStatus.forLater:
-      return listen
-          ? context.watch<SortForLaterBooksBloc>()
-          : context.read<SortForLaterBooksBloc>();
-    default:
-      return listen
-          ? context.watch<SortUnfinishedBooksBloc>()
-          : context.read<SortUnfinishedBooksBloc>();
+  T of<T extends Bloc<SortEvent, SortState>>() =>
+      listen ? context.watch<T>() : context.read<T>();
+  switch (tab) {
+    case ShelfTab.read:
+      return of<SortFinishedBooksBloc>();
+    case ShelfTab.inProgress:
+      return of<SortInProgressBooksBloc>();
+    case ShelfTab.forLater:
+      return of<SortForLaterBooksBloc>();
+    case ShelfTab.wanted:
+      return of<SortWantedBooksBloc>();
+    case ShelfTab.unfinished:
+      return of<SortUnfinishedBooksBloc>();
   }
 }
 
@@ -52,15 +49,14 @@ void clearFilters(Bloc<SortEvent, SortState> bloc) {
     ..add(const ChangeOnlyFavouriteEvent(false))
     ..add(const ChangeYearsEvent(null))
     ..add(const ChangeTagsEvent(null))
-    ..add(const ChangeBookTypeEvent(null))
-    ..add(const ChangeCategoryEvent(null));
+    ..add(const ChangeBookTypeEvent(null));
 }
 
 /// A list whose books are all hidden by its filters
 class NoBooksMatchFilters extends StatelessWidget {
-  const NoBooksMatchFilters({super.key, required this.status});
+  const NoBooksMatchFilters({super.key, required this.tab});
 
-  final BookStatus status;
+  final ShelfTab tab;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +73,10 @@ class NoBooksMatchFilters extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             FilledButton.tonalIcon(
-              onPressed: () => clearFilters(sortBlocOf(context, status)),
+              onPressed: () {
+                clearFilters(sortBlocOf(context, tab));
+                context.read<DisplayCubit>().setCategory(null);
+              },
               icon: const Icon(Icons.filter_alt_off_outlined),
               label: Text(LocaleKeys.clear_filters.tr()),
             ),

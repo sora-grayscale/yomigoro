@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/common/surfaces.dart';
 import 'package:openreads/core/helpers/reading_calendar.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
@@ -19,18 +20,23 @@ import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/diary_screen/entry_sheet.dart';
 import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
 import 'package:openreads/ui/statistics_screen/widgets/book_records.dart';
+import 'package:openreads/ui/statistics_screen/widgets/stats_header.dart';
 
 /// A month of all that was read and seen: the covers of the works seen and
 /// the books finished on its days, and a line under the days read on. A
 /// cover is an event, so a book read for ten days isn't there ten times.
 class CoversCalendar extends StatefulWidget {
-  const CoversCalendar({super.key, required this.books, this.year});
+  const CoversCalendar(
+      {super.key, required this.books, this.year, this.of = StatsOf.all});
 
   /// The books of the shelf, not the copies of the statistics
   final List<Book> books;
 
   /// The year whose months are shown, null for all
   final int? year;
+
+  /// Whether books, works seen or both are on it
+  final StatsOf of;
 
   @override
   State<CoversCalendar> createState() => _CoversCalendarState();
@@ -86,6 +92,13 @@ class _CoversCalendarState extends State<CoversCalendar>
         _newDay);
   }
 
+  // what the calendar is of, the rest as if it weren't there
+  DiaryFile get _diary =>
+      widget.of.hasSeen ? Diary.current.value : const DiaryFile([], []);
+  List<ReadingLogEntry> get _log =>
+      widget.of.hasBooks ? ReadingLog.entries.value : const [];
+  List<Book> get _books => widget.of.hasBooks ? widget.books : const [];
+
   static String _step(String month, int by) {
     final date = DateTime(
         int.parse(month.substring(0, 4)), int.parse(month.substring(5)) + by);
@@ -94,10 +107,9 @@ class _CoversCalendarState extends State<CoversCalendar>
 
   /// The month of all that was read and seen, the newest first
   List<String> _months() => {
-        ...diaryMonths(Diary.current.value.entries),
-        for (final day in booksFinishedByDay(widget.books).keys)
-          day.substring(0, 7),
-        for (final entry in ReadingLog.entries.value)
+        ...diaryMonths(_diary.entries),
+        for (final day in booksFinishedByDay(_books).keys) day.substring(0, 7),
+        for (final entry in _log)
           ReadingLogEntry.dayKey(entry.day).substring(0, 7),
       }.where((month) => widget.year == null || _in(month)).toList()
         ..sort((a, b) => b.compareTo(a));
@@ -179,9 +191,9 @@ class _CoversCalendarState extends State<CoversCalendar>
   }
 
   Widget _build(BuildContext context) {
-    final diary = Diary.current.value;
-    final log = readingDays(ReadingLog.entries.value);
-    final finished = booksFinishedByDay(widget.books);
+    final diary = _diary;
+    final log = readingDays(_log);
+    final finished = booksFinishedByDay(_books);
     final months = _months();
     final today = Diary.today();
     final now = today.substring(0, 7);
@@ -197,8 +209,8 @@ class _CoversCalendarState extends State<CoversCalendar>
     final still = MediaQuery.disableAnimationsOf(context);
     final style = DiaryText(context);
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
+    return GroupCard(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -262,6 +274,7 @@ class _CoversCalendarState extends State<CoversCalendar>
               key: ValueKey(_month),
               page: this.context,
               place: '${widget.year ?? 'all'}',
+              of: widget.of,
               month: _month,
               today: today,
               diary: diary,
@@ -272,7 +285,7 @@ class _CoversCalendarState extends State<CoversCalendar>
               },
               finished: finished,
               books: {
-                for (final book in widget.books)
+                for (final book in _books)
                   if (book.id != null) book.id!: book,
               },
             ),
@@ -367,7 +380,10 @@ class _Month extends StatelessWidget {
     required this.log,
     required this.finished,
     required this.books,
+    required this.of,
   });
+
+  final StatsOf of;
 
   /// Stays when the month is another, for what is opened from a day
   final BuildContext page;
@@ -459,7 +475,7 @@ class _Month extends StatelessWidget {
             for (final work in seen) _workCover(work),
             for (final book in read) _bookCover(context, book),
           ],
-          onOpen: () => _showDay(page, date, log[date], read, books, tag),
+          onOpen: () => _showDay(page, date, log[date], read, books, tag, of),
         );
       }
 
@@ -655,8 +671,6 @@ class _Day extends StatelessWidget {
     if (covers.isEmpty) {
       face = Container(
         decoration: BoxDecoration(
-          color:
-              ahead ? null : colors.surfaceContainerHigh.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(diaryCoverRadius),
           border:
               isToday ? Border.all(color: colors.primary, width: 1.5) : null,
@@ -723,7 +737,7 @@ class _Day extends StatelessWidget {
 
 /// What was felt and read on a day, and a way to log something seen on it
 Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
-    List<Book> finished, Map<int, Book> books, String tag) {
+    List<Book> finished, Map<int, Book> books, String tag, StatsOf of) {
   final done = {for (final book in finished) book.id};
   return showModalBottomSheet<void>(
     context: context,
@@ -734,8 +748,9 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
       valueListenable: Diary.current,
       builder: (sheetContext, diary, _) {
         final items = [
-          for (final item in diaryItems(sheetContext, diary))
-            if (item.entry != null && item.entry!['date'] == date) item,
+          if (of.hasSeen)
+            for (final item in diaryItems(sheetContext, diary))
+              if (item.entry != null && item.entry!['date'] == date) item,
         ];
 
         Widget book(Book? book, int? pages, bool done) => _BookRow(
@@ -783,11 +798,14 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
                   child: Text(LocaleKeys.diary_calendar_none.tr(),
                       style: DiaryText(sheetContext).meta),
                 ),
-              if (date.compareTo(Diary.today()) <= 0 && read == null)
+              if (of.hasBooks &&
+                  date.compareTo(Diary.today()) <= 0 &&
+                  read == null)
                 _ReadThisDay(books: books.values, day: DateTime.parse(date)),
               // marked by hand, which can have been a mistake
               for (final entry in ReadingLog.entries.value)
-                if (entry.isMark &&
+                if (of.hasBooks &&
+                    entry.isMark &&
                     entry.day == DateTime.parse(date) &&
                     !done.contains(entry.bookId) &&
                     books[entry.bookId] != null)
@@ -805,7 +823,7 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
                       ),
                     ),
                   ),
-              if (date.compareTo(Diary.today()) <= 0)
+              if (of.hasSeen && date.compareTo(Diary.today()) <= 0)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                   child: OutlinedButton.icon(

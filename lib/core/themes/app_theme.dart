@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
 
@@ -20,18 +22,74 @@ class AppTheme {
       surface: amoled ? Colors.black : null,
       surfaceContainer: amoled ? Colors.black : null,
     );
+    final light = brightness == Brightness.light;
+    final accent = _accent(seed, scheme, light);
     // what is chosen has a breath of the accent, not a block of it
     final soft = Color.alphaBlend(
-      scheme.primary
-          .withValues(alpha: brightness == Brightness.light ? 0.10 : 0.22),
+      accent.withValues(alpha: brightness == Brightness.light ? 0.10 : 0.22),
       scheme.surfaceContainerLowest,
     );
+    // neutral, whatever the seed: only what can be pressed has its colour
+    final page = light
+        ? Colors.white
+        : amoled
+            ? Colors.black
+            : const Color(0xff0E0E10);
+    final raised = light ? const Color(0xffF4F4F6) : const Color(0xff1C1C1E);
     return scheme.copyWith(
+      primary: accent,
+      onPrimary: _contrast(scheme.onPrimary, accent) >= 4.5
+          ? scheme.onPrimary
+          : _contrast(Colors.white, accent) >= 4.5
+              ? Colors.white
+              : Colors.black,
+      surface: page,
+      surfaceTint: Colors.transparent,
+      surfaceContainerLowest: page,
+      surfaceContainerLow: raised,
+      surfaceContainer: raised,
+      surfaceContainerHigh:
+          light ? const Color(0xffEDEDF0) : const Color(0xff2A2A2D),
+      surfaceContainerHighest:
+          light ? const Color(0xffE5E5EA) : const Color(0xff39393D),
+      onSurface: light ? const Color(0xff111114) : const Color(0xffF4F4F6),
+      onSurfaceVariant:
+          light ? const Color(0xff5F6068) : const Color(0xffADAEB8),
+      outline: light ? const Color(0xff85868F) : const Color(0xff8A8B94),
+      outlineVariant: light ? const Color(0xffDADADF) : const Color(0xff38383C),
       primaryContainer: soft,
-      onPrimaryContainer: scheme.onSurface,
+      onPrimaryContainer:
+          light ? const Color(0xff111114) : const Color(0xffF4F4F6),
       secondaryContainer: soft,
-      onSecondaryContainer: scheme.onSurface,
+      onSecondaryContainer:
+          light ? const Color(0xff111114) : const Color(0xffF4F4F6),
     );
+  }
+
+  static double _contrast(Color a, Color b) {
+    final x = a.computeLuminance(), y = b.computeLuminance();
+    return (max(x, y) + 0.05) / (min(x, y) + 0.05);
+  }
+
+  /// The seed itself by day, a lighter one by night; as much darker or
+  /// lighter as it takes to be read on every layer, and on what is chosen,
+  /// which has a breath of the same colour
+  static Color _accent(Color seed, ColorScheme scheme, bool light) {
+    final layers = light
+        ? const [Colors.white, Color(0xffF4F4F6), Color(0xffEDEDF0)]
+        : const [Color(0xff1C1C1E), Color(0xff2A2A2D)];
+    bool readable(Color color) => layers.every((layer) =>
+        _contrast(color, layer) >= 4.5 &&
+        _contrast(color,
+                Color.alphaBlend(color.withValues(alpha: 0.14), layer)) >=
+            4.5);
+    final from = light ? seed : Color.lerp(scheme.primary, seed, 0.25)!;
+    for (var step = 0; step < 20; step++) {
+      final color =
+          Color.lerp(from, light ? Colors.black : Colors.white, step / 20)!;
+      if (readable(color)) return color;
+    }
+    return light ? Colors.black : Colors.white;
   }
 
   /// The light theme from the seed (the Material You colour or mine)
@@ -70,7 +128,8 @@ class AppTheme {
     final geometry =
         japanese ? Typography.dense2021 : Typography.englishLike2021;
 
-    final background = amoled ? Colors.black : scheme.surfaceContainerLowest;
+    final background = scheme.surfaceContainerLowest;
+    final raised = scheme.surfaceContainerLow;
     final rounded = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
     );
@@ -83,20 +142,36 @@ class AppTheme {
         scrolledUnderElevation: 0,
         titleTextStyle:
             geometry.titleLarge!.merge(textTheme.titleLarge).copyWith(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
+                  // a page of the bar has a larger one of its own
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
                   color: scheme.onSurface,
                 ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: background,
         elevation: 0,
-        height: 68,
+        height: 60,
+        // the colour tells the page, not a shape around it
+        indicatorColor: Colors.transparent,
+        overlayColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.focused)
+                ? scheme.primary.withValues(alpha: 0.2)
+                : states.contains(WidgetState.hovered)
+                    ? scheme.onSurface.withValues(alpha: 0.06)
+                    : Colors.transparent),
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+              size: 25,
+              color: states.contains(WidgetState.selected)
+                  ? scheme.primary
+                  : scheme.onSurfaceVariant,
+            )),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return geometry.labelMedium!.merge(textTheme.labelMedium).copyWith(
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? scheme.primary : scheme.onSurfaceVariant,
               );
         }),
       ),
@@ -107,26 +182,77 @@ class AppTheme {
         elevation: 2,
         highlightElevation: 2,
       ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: ButtonStyle(
+      chipTheme: ChipThemeData(
+        shape: const StadiumBorder(),
+        side: BorderSide.none,
+        backgroundColor: chipColor(scheme, false),
+        selectedColor: chipColor(scheme, true),
+      ),
+      tabBarTheme: TabBarThemeData(
+        dividerColor: Colors.transparent,
+        labelColor: scheme.onSurface,
+        labelStyle: geometry.titleSmall!
+            .merge(textTheme.titleSmall)
+            .copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+        unselectedLabelColor: scheme.onSurfaceVariant,
+        unselectedLabelStyle: geometry.titleSmall!
+            .merge(textTheme.titleSmall)
+            .copyWith(fontSize: 15, fontWeight: FontWeight.w500),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: raised,
+        modalBackgroundColor: raised,
+        dragHandleColor: scheme.onSurfaceVariant.withValues(alpha: 0.4),
+        dragHandleSize: const Size(36, 5),
+        shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      ),
+      dividerTheme: DividerThemeData(
+          color: scheme.outlineVariant, thickness: 0.5, space: 0.5),
+      filledButtonTheme: FilledButtonThemeData(style: _button(null)),
+      // no line around a button: a quiet fill, and the accent on it
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: _button(scheme).copyWith(
+          side: const WidgetStatePropertyAll(BorderSide.none),
           foregroundColor: WidgetStateProperty.resolveWith((states) =>
-              states.contains(WidgetState.selected)
-                  ? scheme.onSurface
-                  : scheme.onSurfaceVariant),
-          // the fill tells what is chosen, a dark line all around doesn't
-          side:
-              WidgetStatePropertyAll(BorderSide(color: scheme.outlineVariant)),
+              states.contains(WidgetState.disabled)
+                  ? scheme.onSurface.withValues(alpha: 0.38)
+                  : scheme.primary),
         ),
       ),
-      chipTheme: const ChipThemeData(shape: StadiumBorder()),
-      tabBarTheme: const TabBarThemeData(dividerColor: Colors.transparent),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         shape: rounded,
       ),
-      popupMenuTheme: PopupMenuThemeData(shape: rounded),
+      popupMenuTheme: PopupMenuThemeData(
+        shape: rounded,
+        color: scheme.brightness == Brightness.light
+            ? Colors.white
+            : scheme.surfaceContainerHigh,
+        shadowColor: const Color(0x66000000),
+      ),
     );
   }
+
+  /// Opaque, as a chip has the colour of the page under its own, which in
+  /// the dark is that of a card
+  static Color chipColor(ColorScheme scheme, bool selected) {
+    final light = scheme.brightness == Brightness.light;
+    return Color.alphaBlend(
+      selected
+          ? scheme.primary.withValues(alpha: 0.14)
+          : scheme.onSurface.withValues(alpha: light ? 0.07 : 0.12),
+      light ? scheme.surfaceContainerLowest : scheme.surfaceContainerHigh,
+    );
+  }
+
+  static ButtonStyle _button(ColorScheme? quiet) => ButtonStyle(
+        shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+        backgroundColor: quiet == null
+            ? null
+            : WidgetStatePropertyAll(quiet.onSurface.withValues(alpha: 0.06)),
+      );
 
   /// Japanese reads better with no tracking and more leading. Labels keep
   /// their height, buttons and chips are sized by them.

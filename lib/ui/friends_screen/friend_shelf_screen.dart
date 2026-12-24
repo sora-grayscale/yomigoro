@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openreads/ui/common/segments.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
@@ -116,30 +117,13 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
           if (card.works.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final works in [false, true])
-                      ButtonSegment(
-                        value: works,
-                        label: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            works
-                                ? LocaleKeys.friend_works.tr()
-                                : LocaleKeys.friend_books.tr(),
-                            maxLines: 1,
-                            softWrap: false,
-                          ),
-                        ),
-                      ),
-                  ],
-                  selected: {works},
-                  onSelectionChanged: (chosen) =>
-                      setState(() => _works = chosen.first),
-                ),
+              child: Segments<bool>(
+                values: const [false, true],
+                selected: works,
+                text: (works) =>
+                    (works ? LocaleKeys.friend_works : LocaleKeys.friend_books)
+                        .tr(),
+                onSelected: (works) => setState(() => _works = works),
               ),
             ),
           Expanded(

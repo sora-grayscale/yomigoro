@@ -10,9 +10,11 @@ import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading.dart';
 import 'package:openreads/model/reading_log_entry.dart';
+import 'package:openreads/ui/common/segments.dart';
 import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
 import 'package:openreads/ui/statistics_screen/widgets/seen_year.dart';
 import 'package:openreads/ui/statistics_screen/widgets/statistics.dart';
+import 'package:openreads/ui/statistics_screen/widgets/stats_header.dart';
 import 'package:openreads/ui/statistics_screen/widgets/widgets.dart';
 
 import 'harness.dart';
@@ -102,6 +104,13 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
+Future<void> _openYear(WidgetTester tester, String year) async {
+  await tester.tap(find.byTooltip('表示する年'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(year).last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(setUpUi);
 
@@ -130,11 +139,7 @@ void main() {
   forEachSize('a year', (tester, width, scale) async {
     final state = await _load(tester, _books);
     await _pump(tester, state, width: width, scale: scale);
-    final tab = find.text('${_now.year - 1}');
-    await tester.ensureVisible(tab);
-    await tester.pumpAndSettle();
-    await tester.tap(tab);
-    await tester.pumpAndSettle();
+    await _openYear(tester, '${_now.year - 1}');
     expect(tester.widget<CoversCalendar>(find.byType(CoversCalendar)).year,
         _now.year - 1);
     expect(tester.takeException(), isNull);
@@ -263,7 +268,7 @@ void main() {
 
     setUp(() {
       ReadingLog.entries.value = const [];
-      Statistics.seen.value = false;
+      Statistics.of.value = StatsOf.all;
       Diary.current.value = DiaryFile([
         for (final work in const [
           [1, 'movie', 'ハウルの動く城'],
@@ -306,19 +311,13 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> open(WidgetTester tester, int year) async {
-      final tab = find.widgetWithText(Tab, '$year');
-      await tester.ensureVisible(tab);
-      await tester.pumpAndSettle();
-      await tester.tap(tab);
-      await tester.pumpAndSettle();
-    }
+    Future<void> open(WidgetTester tester, int year) =>
+        _openYear(tester, '$year');
 
     forEachSize('has its years without a book finished',
         (tester, width, scale) async {
       await pump(tester, null, width: width, scale: scale);
-      expect(find.byType(SegmentedButton<bool>), findsNothing);
-      expect(find.byType(Tab), findsNWidgets(3));
+      expect(find.byType(Segments<StatsOf>), findsNothing);
       expect(find.text('ハウルの動く城'), findsWidgets);
       await open(tester, year);
       expect(find.textContaining('12件', findRichText: true), findsWidgets);
@@ -331,24 +330,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('is chosen beside the books, where there are both',
-        (tester) async {
+    forEachSize('all of the page is of what is chosen above it',
+        (tester, width, scale) async {
       final state = await _load(tester, _books);
-      await pump(tester, state);
-      expect(find.byType(SeenYear), findsNothing);
-      await tester.tap(find.descendant(
-          of: find.byType(SegmentedButton<bool>), matching: find.text('鑑賞')));
-      await tester.pumpAndSettle();
-      expect(find.byType(SeenYear), findsOneWidget);
+      Future<void> choose(String of) async {
+        await tester.tap(find.descendant(
+            of: find.byType(Segments<StatsOf>), matching: find.text(of)));
+        await tester.pumpAndSettle();
+      }
+
+      StatsOf calendar() =>
+          tester.widget<CoversCalendar>(find.byType(CoversCalendar)).of;
+      await pump(tester, state, width: width, scale: scale);
+      // the first numbers of both
+      expect(tester.widget<SeenYear>(find.byType(SeenYear)).figuresOnly, true);
+      expect(find.text('読了した本'), findsOneWidget);
       expect(find.byType(BookRecords), findsNothing);
-      // only books last year, only works the year before
-      await open(tester, year - 1);
-      expect(find.byType(SegmentedButton<bool>), findsNothing);
+      await choose('鑑賞');
+      expect(calendar(), StatsOf.seen);
+      expect(tester.widget<SeenYear>(find.byType(SeenYear)).figuresOnly, false);
+      expect(find.text('読了した本'), findsNothing);
+      await choose('本');
+      expect(calendar(), StatsOf.books);
+      expect(find.byType(SeenYear), findsNothing);
       expect(find.byType(BookRecords), findsOneWidget);
-      await open(tester, year - 2);
-      expect(find.byType(SeenYear), findsOneWidget);
-      await open(tester, year);
-      expect(find.byType(SeenYear), findsOneWidget);
+      expect(find.text('ハウルの動く城'), findsNothing);
+      // it stays in another year
+      await open(tester, year - 1);
+      expect(calendar(), StatsOf.books);
+      expect(find.byType(BookRecords), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('the year chosen stays when others come', (tester) async {
@@ -365,7 +376,6 @@ void main() {
         entry(1, ''),
       ]);
       await tester.pumpAndSettle();
-      expect(find.byType(Tab), findsNWidgets(5));
       expect(tester.widget<SeenYear>(find.byType(SeenYear)).year, year - 2);
       await open(tester, 99);
       expect(tester.widget<SeenYear>(find.byType(SeenYear)).year, 99);
@@ -380,7 +390,7 @@ void main() {
     testWidgets('nothing read or seen says what comes here', (tester) async {
       Diary.current.value = const DiaryFile([], []);
       await pump(tester, null);
-      expect(find.byType(Tab), findsNothing);
+      expect(find.byType(PopupMenuButton<VoidCallback>), findsNothing);
       expect(find.textContaining('ここに統計が表示されます'), findsOneWidget);
     });
   });

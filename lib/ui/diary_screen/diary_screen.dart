@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/common/segments.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
@@ -150,82 +151,90 @@ class _DiaryScreenState extends State<DiaryScreen> {
     // looked for on the wrong side
     final elsewhere = matching.length - shown.length;
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                      value: false,
-                      label: _segment(LocaleKeys.diary_entries.tr()),
-                    ),
-                    ButtonSegment(
-                      value: true,
-                      label: _segment([
-                        LocaleKeys.diary_want.tr(),
-                        if (wanted.isNotEmpty) '${wanted.length}',
-                      ].join(' ')),
-                    ),
-                  ],
-                  selected: {queue},
-                  onSelectionChanged: (selected) =>
-                      DiaryScreen.queue.value = selected.first,
-                ),
-              ),
-              if (diary.works.isNotEmpty) ...[
-                const SizedBox(width: 4),
-                // the queue is a wall only, the buttons stay where they are
-                Visibility(
-                  visible: !queue,
-                  maintainSize: true,
-                  maintainAnimation: true,
-                  maintainState: true,
-                  child: IconButton(
-                    tooltip: wall
-                        ? LocaleKeys.diary_view_timeline.tr()
-                        : LocaleKeys.diary_view_works.tr(),
-                    icon: Icon(wall
-                        ? Icons.view_agenda_outlined
-                        : Icons.grid_view_rounded),
-                    onPressed: () => DiaryScreen._setWall(!wall),
-                  ),
-                ),
-                IconButton(
-                  tooltip: _filtering
-                      ? LocaleKeys.diary_filter_close.tr()
-                      : LocaleKeys.diary_filter.tr(),
-                  icon: Icon(_filtering
-                      ? Icons.search_off_rounded
-                      : Icons.search_rounded),
-                  onPressed: _toggleFilter,
-                ),
-              ],
-              IconButton(
-                tooltip: LocaleKeys.diary_import.tr(),
-                icon: const Icon(Icons.file_open_outlined),
-                onPressed: () => importDiaryWorks(context),
-              ),
-            ],
+    final side = Segments<bool>(
+      values: const [false, true],
+      selected: queue,
+      text: (queue) => queue
+          ? [
+              LocaleKeys.diary_want.tr(),
+              if (wanted.isNotEmpty) '${wanted.length}',
+            ].join(' ')
+          : LocaleKeys.diary_entries.tr(),
+      onSelected: (queue) => DiaryScreen.queue.value = queue,
+    );
+    final actions = [
+      if (diary.works.isNotEmpty) ...[
+        // the queue is a wall only, the buttons stay where they are
+        Visibility(
+          visible: !queue,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: IconButton(
+            tooltip: wall
+                ? LocaleKeys.diary_view_timeline.tr()
+                : LocaleKeys.diary_view_works.tr(),
+            icon: Icon(
+                wall ? Icons.view_agenda_outlined : Icons.grid_view_rounded),
+            onPressed: () => DiaryScreen._setWall(!wall),
           ),
         ),
-        // half at most, with large text and the keyboard up what is found
-        // is still seen
-        if (_filtering && diary.works.isNotEmpty)
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: height / 2),
-            child: SingleChildScrollView(child: _buildFilter(kinds)),
-          )
-        else
-          ConstrainedBox(
-            // its answers are seen with the largest text
-            constraints: BoxConstraints(maxHeight: height * 0.85),
-            child: const SingleChildScrollView(child: DiaryCoverQuestion()),
+        IconButton(
+          tooltip: _filtering
+              ? LocaleKeys.diary_filter_close.tr()
+              : LocaleKeys.diary_filter.tr(),
+          icon: Icon(
+              _filtering ? Icons.search_off_rounded : Icons.search_rounded),
+          onPressed: _toggleFilter,
+        ),
+      ],
+      IconButton(
+        tooltip: LocaleKeys.diary_import.tr(),
+        icon: const Icon(Icons.file_open_outlined),
+        onPressed: () => importDiaryWorks(context),
+      ),
+    ];
+
+    return Column(
+      children: [
+        ConstrainedBox(
+          // with large text and the keyboard up what is found is still
+          // seen, and so are the answers of the question
+          constraints:
+              BoxConstraints(maxHeight: height * (_filtering ? 0.65 : 0.85)),
+          child: SingleChildScrollView(
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+                child: LayoutBuilder(builder: (context, size) {
+                  // with large words the buttons have a row of their own
+                  final beside = size.maxWidth >=
+                      180 + MediaQuery.textScalerOf(context).scale(130);
+                  return beside
+                      ? Row(children: [
+                          Expanded(child: side),
+                          const SizedBox(width: 4),
+                          ...actions,
+                        ])
+                      : Column(children: [
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: side,
+                          ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: actions,
+                          ),
+                        ]);
+                }),
+              ),
+              if (_filtering && diary.works.isNotEmpty)
+                _buildFilter(kinds)
+              else
+                const DiaryCoverQuestion(),
+            ]),
           ),
+        ),
         Expanded(
           child: AnimatedSwitcher(
             duration: still ? Duration.zero : const Duration(milliseconds: 200),
@@ -284,18 +293,6 @@ class _DiaryScreenState extends State<DiaryScreen> {
               ),
             ),
         ],
-      );
-
-  // on one line, the two of one size, where large text has no room
-  Widget _segment(String label) => FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          label,
-          maxLines: 1,
-          softWrap: false,
-          textScaler:
-              MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
-        ),
       );
 
   Widget _buildMessage(String text, {IconData? icon, List<Widget>? actions}) =>

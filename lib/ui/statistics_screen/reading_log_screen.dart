@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/common/surfaces.dart';
 import 'package:openreads/core/helpers/reading_calendar.dart';
 import 'package:openreads/core/helpers/reading_timeline.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
@@ -9,21 +10,23 @@ import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
-import 'package:openreads/ui/common/choice_pill.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_items.dart';
 import 'package:openreads/ui/diary_screen/diary_motion.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/statistics_screen/widgets/book_records.dart';
 import 'package:openreads/ui/statistics_screen/widgets/covers_calendar.dart';
+import 'package:openreads/ui/statistics_screen/widgets/stats_header.dart';
 
 /// All that was read and seen, by day, the newest first
-Route<void> readingLogRoute(List<Book> books) => MaterialPageRoute(
+Route<void> readingLogRoute(List<Book> books,
+        {StatsOf of = StatsOf.all, int? year}) =>
+    MaterialPageRoute(
       builder: (_) => StreamBuilder<List<Book>>(
         stream: bookCubit.allBooks,
         initialData: bookCubit.allBooksNow ?? books,
         builder: (context, shelf) =>
-            ReadingLogScreen(books: shelf.data ?? books),
+            ReadingLogScreen(books: shelf.data ?? books, of: of, year: year),
       ),
     );
 
@@ -131,10 +134,12 @@ Widget _contentOf(BuildContext context, _Row row, String place, bool flush) {
 
 /// The last days of the log, under the calendar, and the way to all of it
 class LatestLog extends StatelessWidget {
-  const LatestLog({super.key, required this.books, this.year});
+  const LatestLog(
+      {super.key, required this.books, this.year, this.of = StatsOf.all});
 
   final List<Book> books;
   final int? year;
+  final StatsOf of;
 
   static const days = 3;
 
@@ -146,55 +151,69 @@ class LatestLog extends StatelessWidget {
         listenable: Listenable.merge([Diary.current, ReadingLog.entries]),
         builder: (context, _) {
           final rows = _rowsOf(context, books, Diary.current.value,
-              year: year, days: days);
+              read: of.hasBooks, seen: of.hasSeen, year: year, days: days);
           // those with no day are only in all of it
           if (rows.isEmpty &&
-              (year != null || Diary.current.value.entries.isEmpty)) {
+              (year != null ||
+                  !of.hasSeen ||
+                  Diary.current.value.entries.isEmpty)) {
             return const SizedBox.shrink();
           }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 20),
-              Semantics(
-                button: true,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () =>
-                      Navigator.of(context).push(readingLogRoute(books)),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Row(children: [
-                      Expanded(
-                        child: Text(LocaleKeys.reading_log.tr(),
-                            style: DiaryText(context).heading),
+          return GroupCard(
+              padding: const EdgeInsets.fromLTRB(16, 6, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    button: true,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => Navigator.of(context)
+                          .push(readingLogRoute(books, of: of, year: year)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Row(children: [
+                          Expanded(
+                            child: Text(
+                                (of == StatsOf.seen
+                                        ? LocaleKeys.seen_log
+                                        : LocaleKeys.reading_log)
+                                    .tr(),
+                                style: DiaryText(context).heading),
+                          ),
+                          Icon(Icons.chevron_right_rounded,
+                              color:
+                                  DiaryText(context).colors.onSurfaceVariant),
+                        ]),
                       ),
-                      Icon(Icons.chevron_right_rounded,
-                          color: DiaryText(context).colors.onSurfaceVariant),
-                    ]),
+                    ),
                   ),
-                ),
-              ),
-              for (final row in rows.take(most))
-                _rowOf(context, row, 'latest ${year ?? 'all'}', flush: true),
-            ],
-          );
+                  for (final row in rows.take(most))
+                    _rowOf(context, row, 'latest ${year ?? 'all'}',
+                        flush: true),
+                ],
+              ));
         },
       );
 }
 
 class ReadingLogScreen extends StatefulWidget {
-  const ReadingLogScreen({super.key, required this.books});
+  const ReadingLogScreen(
+      {super.key, required this.books, this.of = StatsOf.all, this.year});
 
   final List<Book> books;
+
+  /// What is shown at first, and of which year
+  final StatsOf of;
+  final int? year;
 
   @override
   State<ReadingLogScreen> createState() => _ReadingLogScreenState();
 }
 
 class _ReadingLogScreenState extends State<ReadingLogScreen> {
-  // null for books and works together
-  bool? _booksOnly;
+  late StatsOf _of = widget.of;
+  late int? _year = widget.year;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -212,16 +231,18 @@ class _ReadingLogScreenState extends State<ReadingLogScreen> {
   Widget _build(BuildContext context) {
     final diary = Diary.current.value;
     final log = readingDays(ReadingLog.entries.value);
+    final hasSeen = diary.entries.isNotEmpty;
+    final of = hasSeen ? _of : StatsOf.all;
+    final years = {
+      for (final date in booksOnDays(widget.books, ReadingLog.entries.value)
+          .keys
+          .followedBy(diary.entries.map((e) => '${e['date'] ?? ''}')))
+        if (date.length >= 4) int.parse(date.substring(0, 4)),
+    }.toList()
+      ..sort((a, b) => b.compareTo(a));
+    final year = years.contains(_year) ? _year : null;
     final rows = _rowsOf(context, widget.books, diary,
-        read: _booksOnly != false, seen: _booksOnly != true);
-    Widget pill(bool? booksOnly, String label) => Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: ChoicePill(
-            label: label,
-            selected: _booksOnly == booksOnly,
-            onSelected: (_) => setState(() => _booksOnly = booksOnly),
-          ),
-        );
+        read: of.hasBooks, seen: of.hasSeen, year: year);
     // the rows of each heading, which stays while they are scrolled
     final months = <List<_Row>>[];
     for (final row in rows) {
@@ -229,17 +250,15 @@ class _ReadingLogScreenState extends State<ReadingLogScreen> {
       months.last.add(row);
     }
     return CustomScrollView(slivers: [
-      if (diary.entries.isNotEmpty || _booksOnly != null)
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-            child: Wrap(children: [
-              pill(null, LocaleKeys.diary_kind_all.tr()),
-              pill(true, LocaleKeys.friend_books.tr()),
-              pill(false, LocaleKeys.diary.tr()),
-            ]),
-          ),
+      SliverToBoxAdapter(
+        child: StatsHeader(
+          of: hasSeen ? of : null,
+          onOf: (value) => setState(() => _of = value),
+          years: years,
+          year: year,
+          onYear: (value) => setState(() => _year = value),
         ),
+      ),
       if (rows.isEmpty)
         SliverToBoxAdapter(
           child: Padding(
@@ -266,10 +285,10 @@ class _ReadingLogScreenState extends State<ReadingLogScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: MonthTotals(
                   month: month.first.date,
-                  diary: _booksOnly == true
+                  diary: !of.hasSeen
                       ? const DiaryFile(<DiaryRow>[], <DiaryRow>[])
                       : diary,
-                  log: _booksOnly == false ? const {} : log,
+                  log: of.hasBooks ? log : const {},
                 ),
               ),
             ),

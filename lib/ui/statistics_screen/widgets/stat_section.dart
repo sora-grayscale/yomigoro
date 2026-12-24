@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:openreads/ui/common/surfaces.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 
-/// A part of the statistics: its heading and what is under it, set apart
-/// by space alone
+/// A part of the statistics: its heading and what is under it, on a card
 class StatSection extends StatelessWidget {
   const StatSection({
     super.key,
@@ -17,8 +17,7 @@ class StatSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 28),
+    return GroupCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

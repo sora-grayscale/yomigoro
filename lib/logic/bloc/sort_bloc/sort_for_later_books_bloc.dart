@@ -5,18 +5,19 @@ import 'package:openreads/logic/bloc/sort_bloc/sort_event.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_state.dart';
 
 class SortForLaterBooksBloc extends HydratedBloc<SortEvent, SortState> {
-  SortForLaterBooksBloc()
+  SortForLaterBooksBloc([SortState? initial])
       : super(
-          const SortState(
-            sortType: SortType.byDateAdded,
-            isAsc: false,
-            onlyFavourite: false,
-            years: null,
-            tags: null,
-            filterTagsAsAnd: false,
-            bookType: null,
-            grouping: BookGrouping.series,
-          ),
+          initial ??
+              const SortState(
+                sortType: SortType.byDateAdded,
+                isAsc: false,
+                onlyFavourite: false,
+                years: null,
+                tags: null,
+                filterTagsAsAnd: false,
+                bookType: null,
+                grouping: BookGrouping.series,
+              ),
         ) {
     on<ChangeSortTypeEvent>(
       (event, emit) => emit(state.copyWith(sortType: event.sortType)),
@@ -33,17 +34,6 @@ class SortForLaterBooksBloc extends HydratedBloc<SortEvent, SortState> {
     on<ChangeIgnoreArticlesEvent>(
       (event, emit) =>
           emit(state.copyWith(ignoreArticles: event.ignoreArticles)),
-    );
-
-    on<ChangeGroupingEvent>(
-      (event, emit) => emit(state.copyWith(grouping: event.grouping)),
-    );
-
-    on<ChangeCategoryEvent>(
-      (event, emit) => emit(state.copyWith(
-        category: event.category,
-        resetCategory: event.category == null,
-      )),
     );
 
     on<ChangeBookTypeEvent>(

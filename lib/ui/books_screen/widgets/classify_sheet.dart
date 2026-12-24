@@ -6,84 +6,19 @@ import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/ja/shelf_classifier.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-const _hiddenKey = 'ja_classify_hidden';
-
-/// Offers to classify the books that were there before, in the row above a
-/// list: only while there are some to do, and until it is told not to
-class ClassifyChip extends StatefulWidget {
-  const ClassifyChip({super.key});
-
-  /// Fewer aren't worth asking about
-  static const least = 5;
-
-  @override
-  State<ClassifyChip> createState() => _ClassifyChipState();
-}
-
-class _ClassifyChipState extends State<ClassifyChip> {
-  // until it's known
-  bool _hidden = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (mounted) setState(() => _hidden = prefs.getBool(_hiddenKey) ?? false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_hidden) return const SizedBox();
-    return ValueListenableBuilder<ClassifyProgress?>(
-      valueListenable: ShelfClassifier.shelf.progress,
-      builder: (context, progress, _) {
-        final running = progress?.running ?? false;
-        if (!running &&
-            ShelfClassifier.pending(bookCubit.allBooksNow ?? const []).length <
-                ClassifyChip.least) {
-          return const SizedBox();
-        }
-        return Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: ActionChip(
-            side: BorderSide.none,
-            backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-            avatar: const Icon(Icons.auto_awesome_mosaic_outlined, size: 18),
-            label: Text(running
-                ? LocaleKeys.classify_running
-                    .tr(args: ['${progress!.done}', '${progress.total}'])
-                : LocaleKeys.classify.tr()),
-            onPressed: () async {
-              await showClassifySheet(context, canHide: true);
-              await _load();
-            },
-          ),
-        );
-      },
-    );
-  }
-}
 
 /// Tells what classifying does and sends, starts it and shows how far it is
-Future<void> showClassifySheet(BuildContext context, {bool canHide = false}) =>
+Future<void> showClassifySheet(BuildContext context) =>
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       useSafeArea: true,
       isScrollControlled: true,
-      builder: (_) => _ClassifySheet(canHide: canHide),
+      builder: (_) => const _ClassifySheet(),
     );
 
 class _ClassifySheet extends StatefulWidget {
-  const _ClassifySheet({required this.canHide});
-
-  final bool canHide;
+  const _ClassifySheet();
 
   @override
   State<_ClassifySheet> createState() => _ClassifySheetState();
@@ -96,12 +31,6 @@ class _ClassifySheetState extends State<_ClassifySheet> {
   void _start() {
     setState(() => _started = true);
     unawaited(ShelfClassifier.shelf.run(bookCubit.allBooksNow ?? const []));
-  }
-
-  Future<void> _hide() async {
-    final navigator = Navigator.of(context);
-    await (await SharedPreferences.getInstance()).setBool(_hiddenKey, true);
-    navigator.pop();
   }
 
   @override
@@ -143,9 +72,6 @@ class _ClassifySheetState extends State<_ClassifySheet> {
         const SizedBox(height: 24),
         FilledButton(
             onPressed: _start, child: Text(LocaleKeys.classify_start.tr())),
-        if (widget.canHide)
-          TextButton(
-              onPressed: _hide, child: Text(LocaleKeys.classify_hide.tr())),
       ],
     ];
   }

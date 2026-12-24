@@ -55,6 +55,10 @@ class _Shelf extends Fake implements BookCubit {
           .toList()));
 
   @override
+  Stream<List<int>> get finishedYears => Stream.value(const [2026]);
+  @override
+  Stream<List<String>> get tags => Stream.value(const ['小説', 'SF']);
+  @override
   Stream<List<Book>> get allBooks => _of(null);
   @override
   Stream<List<Book>> get finishedBooks => _of(BookStatus.read);
@@ -106,13 +110,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(Tab, '中断'), findsOneWidget);
 
-    // the wanted books have nothing to sort
+    // the wanted books are shown the same way as the others
     expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
     await tester.ensureVisible(find.widgetWithText(Tab, 'ほしい'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(Tab, 'ほしい'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.tune_rounded), findsNothing);
+    expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
     expect(find.byTooltip('ほしい本を追加'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

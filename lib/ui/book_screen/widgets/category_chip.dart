@@ -93,7 +93,6 @@ class _CategorySheetState extends State<_CategorySheet> {
             ChoiceChip(
               label: Text(category.label.tr()),
               selected: category == now,
-              showCheckmark: false,
               onSelected: (_) => _choose(category),
             ),
         ]),

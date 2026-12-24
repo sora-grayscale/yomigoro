@@ -32,6 +32,7 @@ import 'package:openreads/logic/bloc/sort_bloc/sort_finished_books_bloc.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_for_later_books_bloc.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_in_progress_books_bloc.dart';
 import 'package:openreads/logic/bloc/sort_bloc/sort_unfinished_books_bloc.dart';
+import 'package:openreads/logic/bloc/sort_bloc/sort_wanted_books_bloc.dart';
 import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
 import 'package:openreads/logic/bloc/welcome_bloc/welcome_bloc.dart';
 import 'package:openreads/logic/cubit/book_cubit.dart';
@@ -145,6 +146,7 @@ class App extends StatelessWidget {
       BlocProvider(create: (_) => SortInProgressBooksBloc()),
       BlocProvider(create: (_) => SortForLaterBooksBloc()),
       BlocProvider(create: (_) => SortUnfinishedBooksBloc()),
+      BlocProvider(create: (_) => SortWantedBooksBloc()),
     ];
 
     final openLibraryProviders = [

@@ -30,7 +30,11 @@ class BooksGrid extends StatefulWidget {
     this.enableSelection = true,
     this.top,
     this.header,
+    this.footer,
   });
+
+  /// A sliver under the books
+  final Widget? footer;
 
   /// A sliver above the books, e.g. what to read next
   final Widget? header;
@@ -129,6 +133,7 @@ class _BooksGridState extends State<BooksGrid>
         BlocBuilder<SelectedBooksCubit, List<int>>(builder: (context, list) {
           return _buildGrid(list: list);
         }),
+        if (widget.footer != null) widget.footer!,
       ],
     );
   }
@@ -142,7 +147,7 @@ class _BooksGridState extends State<BooksGrid>
     bool multiSelectMode = list.isNotEmpty;
 
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 90),
+      padding: EdgeInsets.fromLTRB(8, 8, 8, widget.footer == null ? 90 : 8),
       sliver: SliverLayoutBuilder(builder: (context, box) {
         final across = BooksGrid.across(context, widget.gridSize,
             titlesUnder: widget.gridType == DisplayType.detailedGrid &&
@@ -361,7 +366,8 @@ class _BooksGridState extends State<BooksGrid>
               multiSelectMode,
               heroTag,
             ),
-            onLongPressed: () => onLongPressed(index),
+            onLongPressed:
+                widget.enableSelection ? () => onLongPressed(index) : null,
           );
         } else {
           return BookCardGrid(
@@ -374,7 +380,8 @@ class _BooksGridState extends State<BooksGrid>
               multiSelectMode,
               heroTag,
             ),
-            onLongPressed: () => onLongPressed(index),
+            onLongPressed:
+                widget.enableSelection ? () => onLongPressed(index) : null,
           );
         }
       },

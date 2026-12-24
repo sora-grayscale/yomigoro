@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
+import 'package:openreads/ui/common/rating_stars.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 
 class QuickRating extends StatefulWidget {
@@ -25,7 +26,7 @@ class _QuickRatingState extends State<QuickRating> {
         borderRadius: BorderRadius.circular(cornerRadius),
       ),
       child: Center(
-        child: RatingBar.builder(
+        child: RatingBar(
           initialRating: 0.0,
           allowHalfRating: true,
           glow: true,
@@ -33,10 +34,7 @@ class _QuickRatingState extends State<QuickRating> {
           itemSize: 40,
           itemPadding: const EdgeInsets.all(0),
           wrapAlignment: WrapAlignment.center,
-          itemBuilder: (_, __) => Icon(
-            Icons.star_rounded,
-            color: Theme.of(context).colorScheme.primary,
-          ),
+          ratingWidget: ratingStars(context),
           onRatingUpdate: widget.onRatingUpdate,
         ),
       ),

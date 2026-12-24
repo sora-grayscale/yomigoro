@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:openreads/core/themes/app_theme.dart';
 
-/// Quiet until it is on, then the strongest of the row
+/// Quiet until it is on, then in the accent
 class ChoicePill extends StatelessWidget {
   const ChoicePill({
     required this.label,
@@ -20,10 +21,10 @@ class ChoicePill extends StatelessWidget {
       selected: selected,
       showCheckmark: false,
       side: BorderSide.none,
-      backgroundColor: colors.surfaceContainerHigh,
-      selectedColor: colors.inverseSurface,
+      backgroundColor: AppTheme.chipColor(colors, false),
+      selectedColor: AppTheme.chipColor(colors, true),
       labelStyle: TextStyle(
-        color: selected ? colors.onInverseSurface : colors.onSurface,
+        color: selected ? colors.primary : colors.onSurface,
         fontWeight: selected ? FontWeight.w600 : null,
       ),
       onSelected: onSelected,
