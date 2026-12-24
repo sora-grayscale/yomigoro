@@ -41,6 +41,47 @@ void main() {
     expect(file('1.jpg').readAsStringSync(), 'old one');
   });
 
+  test('closed in the middle, the covers are put in place at the next start',
+      () async {
+    Uint8List cover(String text) => Uint8List.fromList(text.codeUnits);
+    await StagedCovers.write(directory, [cover('a'), null, cover('b')]);
+    final folder = path.join(directory.path, 'restored_covers');
+    File(path.join(folder, 'books.json')).writeAsStringSync('{"0": 1, "2": 3}');
+    // the first was put in place already
+    File(path.join(folder, '0.jpg')).renameSync(file('1.jpg').path);
+
+    await StagedCovers.finish(directory);
+    expect(names(), ['1.jpg', '3.jpg', 'Books.db']);
+    expect(file('1.jpg').readAsStringSync(), 'a');
+    expect(file('3.jpg').readAsStringSync(), 'b');
+  });
+
+  test('closed before the books were replaced, nothing changes', () async {
+    await StagedCovers.write(directory, [
+      Uint8List.fromList([1])
+    ]);
+    await StagedCovers.finish(directory);
+    expect(names(), ['1.jpg', '2.jpg', 'Books.db']);
+    expect(file('1.jpg').readAsStringSync(), 'old one');
+  });
+
+  test('the goals of version 3 without the years that are none', () async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    expect(await BackupImport.readChallengesVersion3(directory), isNull);
+    final db = await openDatabase(path.join(directory.path, 'years.sql'));
+    await db.execute('CREATE TABLE Year (id INTEGER PRIMARY KEY, '
+        'item_year TEXT, item_challenge_books INTEGER, '
+        'item_challenge_pages INTEGER)');
+    await db.insert('Year', {'item_year': '2021', 'item_challenge_books': 12});
+    await db.insert('Year', {'item_year': 'x'});
+    await db.insert('Year', {'item_challenge_books': 3});
+    await db.close();
+    final goals = await BackupImport.readChallengesVersion3(directory);
+    expect(goals, isNot(contains('|||||')));
+    expect(goals, contains('2021'));
+  });
+
   test('a backup of version 3 is read to its end or not at all', () async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;

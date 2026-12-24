@@ -105,11 +105,18 @@ class BookScreen extends StatelessWidget {
         _changeStatusAction(context, BookStatus.inProgress, current);
       },
     );
-    // the page shown is one that was saved
+    if (saved) return;
+    // the page shown is one that was saved, which this one can be when only
+    // reading it again failed
+    Book? stored;
+    try {
+      stored =
+          book.id == null ? null : await bookCubit.repository.getBook(book.id!);
+    } catch (_) {}
     final now = currentBook.state;
-    if (!saved && now.id == book.id && now.currentPage == page) {
+    if (now.id == book.id && now.currentPage == page) {
       final back = now.copyWith();
-      back.currentPage = before;
+      back.currentPage = stored == null ? before : stored.currentPage;
       currentBook.setBook(back);
     }
   }
@@ -181,11 +188,13 @@ class BookScreen extends StatelessWidget {
     try {
       await bookCubit.updateBook(changed);
     } catch (_) {
-      if (loggedFinish != null) await ReadingLog.undoFinished(loggedFinish);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(LocaleKeys.internal_error.tr())));
       }
+      try {
+        if (loggedFinish != null) await ReadingLog.undoFinished(loggedFinish);
+      } catch (_) {}
       return;
     }
     if (!context.mounted) return;

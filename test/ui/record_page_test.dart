@@ -1,9 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/logic/cubit/book_cubit.dart';
+import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/main.dart' show bookCubit;
 import 'package:openreads/model/book.dart';
@@ -153,8 +155,18 @@ void main() {
     expect(find.byType(ReadingMoment), findsNothing);
   });
 
+  late CurrentBookCubit opened;
+
   Future<void> finish(WidgetTester tester) async {
-    final context = await pump(tester);
+    // the book is open too, over the shelf
+    opened = CurrentBookCubit()..setBook(repo.book);
+    addTearDown(opened.close);
+    await tester.pumpWidget(BlocProvider.value(
+      value: opened,
+      child: testApp(const Text('ページ')),
+    ));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.text('ページ'));
     expect(await recordPage(context, _at(360), 378), isTrue);
     await tester.pumpAndSettle();
     await tester.tap(find.text('読み終えた'));
@@ -169,10 +181,12 @@ void main() {
       (tester) async {
     await finish(tester);
     expect(repo.book.status, BookStatus.read);
+    expect(opened.state.status, BookStatus.read);
     await tester.tap(find.text('元に戻す'));
     await tester.pumpAndSettle();
     expect(repo.book.status, BookStatus.inProgress);
     expect(repo.undoneLogs, 1);
+    expect(opened.state.status, BookStatus.inProgress);
     expect(tester.takeException(), isNull);
   });
 

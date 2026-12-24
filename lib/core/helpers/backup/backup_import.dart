@@ -84,8 +84,26 @@ class BackupImport {
             .tr(args: ['${books.length}', '$skipped']);
   }
 
-  static Future<void> restoreLocalBackupLegacyStorage(
-      BuildContext context) async {
+  static bool _restoring = false;
+
+  /// One at a time: they would take each other's files
+  static Future<void> _alone(Future<void> Function() restore) async {
+    if (_restoring) return;
+    _restoring = true;
+    try {
+      await restore();
+    } finally {
+      _restoring = false;
+    }
+  }
+
+  static Future<void> restoreLocalBackupLegacyStorage(BuildContext context) =>
+      _alone(() => _restoreLegacyStorage(context));
+
+  static Future<void> restoreLocalBackup(BuildContext context) =>
+      _alone(() => _restore(context));
+
+  static Future<void> _restoreLegacyStorage(BuildContext context) async {
     final tmpDir = _freshTmpDir();
 
     try {
@@ -134,7 +152,7 @@ class BackupImport {
         (_) => false,
       );
 
-  static Future restoreLocalBackup(BuildContext context) async {
+  static Future<void> _restore(BuildContext context) async {
     final tmpDir = _freshTmpDir();
 
     try {
@@ -225,12 +243,14 @@ class BackupImport {
     if (!context.mounted || !await plan.confirm(context) || !context.mounted) {
       return false;
     }
+    final challenges = _readChallenges(tmpPath);
+    final challengeBloc = BlocProvider.of<ChallengeBloc>(context);
     await _replaceLibrary(plan.books, plan.covers, 0,
         log: plan.log,
         memos: plan.memos,
         diary: plan.diary,
         diaryCovers: plan.diaryCovers);
-    if (context.mounted) await _restoreChallengeTargetsV4(context, tmpPath);
+    _replaceChallenges(challengeBloc, challenges);
     return true;
   }
 
@@ -256,6 +276,8 @@ class BackupImport {
     final books = splitBookRecords(
         await File('${tmpPath.path}/books.backup').readAsString());
     if (!context.mounted) return;
+    final challenges = _readChallenges(tmpPath);
+    final challengeBloc = BlocProvider.of<ChallengeBloc>(context);
 
     final booksCount = books.length;
     int restoredBooks = 0;
@@ -293,9 +315,7 @@ class BackupImport {
     }
 
     await _replaceLibrary(newBooks, covers, skipped);
-
-    // ignore: use_build_context_synchronously
-    await _restoreChallengeTargetsV4(context, tmpPath);
+    _replaceChallenges(challengeBloc, challenges);
   }
 
   static Future<void> _restoreBackupVersion3(
@@ -318,6 +338,8 @@ class BackupImport {
 
     if (!context.mounted) return;
     final progress = context.read<BackupProgressCubit>();
+    final challengeBloc = BlocProvider.of<ChallengeBloc>(context);
+    final challenges = await readChallengesVersion3(tmpPath);
     final covers = <Uint8List?>[];
     final books = await readVersion3(
       tmpPath,
@@ -327,9 +349,8 @@ class BackupImport {
     );
 
     await _replaceLibrary(books, covers, 0);
-
-    // ignore: use_build_context_synchronously
-    await _restoreChallengeTargetsFromBackup3(context, tmpPath);
+    // a backup without its years keeps the goals there are
+    if (challenges != null) _replaceChallenges(challengeBloc, challenges);
   }
 
   /// Every book of an extracted backup of version 3, its cover put in
@@ -366,89 +387,41 @@ class BackupImport {
     return books;
   }
 
-  static Future<void> _restoreChallengeTargetsFromBackup3(
-      BuildContext context, Directory tmpPath) async {
-    if (!context.mounted) return;
-    if (!File(path.join(tmpPath.path, 'years.sql')).existsSync()) return;
+  /// The yearly goals of an extracted backup of version 3, empty without
+  /// any and null when they aren't in it
+  @visibleForTesting
+  static Future<String?> readChallengesVersion3(Directory directory) async {
+    final file = File(path.join(directory.path, 'years.sql'));
+    if (!file.existsSync()) return null;
 
-    final booksDB = await openDatabase(path.join(tmpPath.path, 'years.sql'));
-    final result = await booksDB.query("Year");
-
-    final List<YearFromBackupV3>? years = result.isNotEmpty
-        ? result.map((item) => YearFromBackupV3.fromJson(item)).toList()
-        : null;
-
-    if (!context.mounted) return;
-    BlocProvider.of<ChallengeBloc>(context).add(
-      const RemoveAllChallengesEvent(),
-    );
-
-    String newChallenges = '';
-
-    if (years == null) return;
-
-    for (var year in years) {
-      if (newChallenges.isEmpty) {
-        if (year.year != null) {
-          final newJson = json
-              .encode(YearlyChallenge(
-                year: int.parse(year.year!),
-                books: year.yearChallengeBooks,
-                pages: year.yearChallengePages,
-              ).toJSON())
-              .toString();
-
-          newChallenges = [
-            newJson,
-          ].join('|||||');
-        }
-      } else {
-        final splittedNewChallenges = newChallenges.split('|||||');
-
-        final newJson = json
-            .encode(YearlyChallenge(
-              year: int.parse(year.year!),
-              books: year.yearChallengeBooks,
-              pages: year.yearChallengePages,
-            ).toJSON())
-            .toString();
-
-        splittedNewChallenges.add(newJson);
-
-        newChallenges = splittedNewChallenges.join('|||||');
+    final db = await openDatabase(file.path);
+    try {
+      final challenges = <String>[];
+      for (final item in await db.query("Year")) {
+        final old = YearFromBackupV3.fromJson(item);
+        final year = int.tryParse(old.year ?? '');
+        if (year == null) continue;
+        challenges.add(json.encode(YearlyChallenge(
+          year: year,
+          books: old.yearChallengeBooks,
+          pages: old.yearChallengePages,
+        ).toJSON()));
       }
+      return challenges.join('|||||');
+    } finally {
+      await db.close();
     }
-
-    BlocProvider.of<ChallengeBloc>(context).add(
-      RestoreChallengesEvent(
-        challenges: newChallenges,
-      ),
-    );
   }
 
-  static Future<void> _restoreChallengeTargetsV4(
-    BuildContext context,
-    Directory tmpPath,
-  ) async {
-    if (!context.mounted) return;
+  static String _readChallenges(Directory directory) {
+    final file = File('${directory.path}/challenges.backup');
+    return file.existsSync() ? file.readAsStringSync() : '';
+  }
 
-    if (File('${tmpPath.path}/challenges.backup').existsSync()) {
-      final challengesData =
-          File('${tmpPath.path}/challenges.backup').readAsStringSync();
-
-      BlocProvider.of<ChallengeBloc>(context).add(
-        const RemoveAllChallengesEvent(),
-      );
-
-      BlocProvider.of<ChallengeBloc>(context).add(
-        RestoreChallengesEvent(
-          challenges: challengesData,
-        ),
-      );
-    } else {
-      BlocProvider.of<ChallengeBloc>(context).add(
-        const RemoveAllChallengesEvent(),
-      );
+  static void _replaceChallenges(ChallengeBloc bloc, String challenges) {
+    bloc.add(const RemoveAllChallengesEvent());
+    if (challenges.isNotEmpty) {
+      bloc.add(RestoreChallengesEvent(challenges: challenges));
     }
   }
 

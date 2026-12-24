@@ -52,6 +52,12 @@ Future<void> finishFromShelf(BuildContext context, int id) async {
         : book;
   }
 
+  // the book can be opened while it's told of
+  final opened = context.read<CurrentBookCubit>();
+  void show(Book book) {
+    if (opened.state.id == id) opened.setBook(book);
+  }
+
   final asked = await reading();
   if (asked == null || !context.mounted) return;
   final next = nextAfterFinish(asked, bookCubit.allBooksNow ?? const [],
@@ -84,28 +90,34 @@ Future<void> finishFromShelf(BuildContext context, int id) async {
   try {
     await bookCubit.updateBook(changed);
   } catch (_) {
-    if (logged != null) await ReadingLog.undoFinished(logged);
     tell(LocaleKeys.internal_error.tr());
+    try {
+      if (logged != null) await ReadingLog.undoFinished(logged);
+    } catch (_) {}
     return;
   }
+  show(changed);
   tell(
     done,
     SnackBarAction(
       label: LocaleKeys.undo.tr(),
-      onPressed: () => undoStatus(book, logged),
+      onPressed: () async {
+        final undone = await undoStatus(book, logged);
+        if (undone != null) show(undone);
+      },
     ),
   );
 
   if (!choice.openNext || next?.id == null) return;
-  final opened = await bookCubit.repository.getBook(next!.id!);
-  if (opened == null ||
-      opened.deleted ||
-      !isToRead(opened) ||
+  final toOpen = await bookCubit.repository.getBook(next!.id!);
+  if (toOpen == null ||
+      toOpen.deleted ||
+      !isToRead(toOpen) ||
       !context.mounted) {
     return;
   }
-  context.read<CurrentBookCubit>().setBook(opened);
+  opened.setBook(toOpen);
   Navigator.of(context).push(MaterialPageRoute(
-    builder: (_) => BookScreen(heroTag: 'after_finish_${opened.id}'),
+    builder: (_) => BookScreen(heroTag: 'after_finish_${toOpen.id}'),
   ));
 }

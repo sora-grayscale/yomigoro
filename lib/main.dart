@@ -20,6 +20,7 @@ import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/logic/ja/scan_inbox.dart';
 import 'package:openreads/core/constants/constants.dart';
 import 'package:openreads/core/constants/locale.dart';
+import 'package:openreads/core/helpers/backup/staged_covers.dart';
 import 'package:openreads/core/helpers/locale_delegates/locale_delegates.dart';
 import 'package:openreads/core/helpers/old_android_http_overrides.dart';
 import 'package:openreads/core/themes/app_theme.dart';
@@ -93,6 +94,10 @@ void main() async {
 
   snackbarKey = GlobalKey<ScaffoldMessengerState>();
 
+  try {
+    // of a restore the app was closed in the middle of
+    await StagedCovers.finish(appDocumentsDirectory);
+  } catch (_) {}
   bookCubit = BookCubit(); // TODO: move to app's context
   // the reading calendar's log and the books to add later, not waited for
   ReadingLog.load();
