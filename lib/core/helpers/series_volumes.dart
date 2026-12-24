@@ -2,12 +2,15 @@ import 'package:openreads/core/constants/enums/book_status.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/helpers/series_parser.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/model/ndl_search_result.dart';
 
 /// The most volumes added at once
 const maxVolumesAdded = 200;
 
-/// Numbered volumes of the series, made from the nearest volume
-/// with only the volume changed (no ISBN, cover or description).
+/// Numbered volumes of the series, made from the nearest volume with
+/// only the volume changed. A volume in [found] (what NDL Search has of
+/// the series, by volume number) brings its ISBN, publisher, pages and
+/// date, so its cover can be got; the others have no ISBN or cover.
 /// Volumes in the library are left out.
 List<Book> volumesToAdd(
   List<Book> seriesBooks, {
@@ -16,6 +19,7 @@ List<Book> volumesToAdd(
   required BookStatus status,
   required bool wanted,
   required DateTime now,
+  Map<double, NDLSearchResult> found = const {},
 }) {
   final numbered = seriesBooks
       .where((e) =>
@@ -51,16 +55,21 @@ List<Book> volumesToAdd(
       if (wanted) wantTag,
     ]);
 
+    final record = found[volume.toDouble()];
     books.add(Book(
       title: title,
       author: template.author,
       status: status,
-      publisher: template.publisher,
+      publisher: record?.publisher ?? template.publisher,
       tags: tags,
       bookFormat: template.bookFormat,
       readings: [],
       dateAdded: now,
       dateModified: now,
+      isbn: record?.isbn,
+      pages: record?.pages,
+      publicationYear: record?.publicationYear,
+      publicationDate: record?.publicationDate,
       titleReading: template.titleReading,
       authorReading: template.authorReading,
       label: template.label,

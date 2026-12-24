@@ -379,6 +379,12 @@ abstract class LocaleKeys {
   static const add_volumes_from = 'add_volumes_from';
   static const add_volumes_to = 'add_volumes_to';
   static const add_volumes_hint = 'add_volumes_hint';
+  static const add_volumes_searching = 'add_volumes_searching';
+  static const add_volumes_found = 'add_volumes_found';
+  static const add_volumes_not_found = 'add_volumes_not_found';
+  static const add_volumes_failed = 'add_volumes_failed';
+  static const add_volumes_no_isbn = 'add_volumes_no_isbn';
+  static const volume_number = 'volume_number';
   static const volumes_added = 'volumes_added';
   static const wanted_books = 'wanted_books';
   static const mark_bought = 'mark_bought';

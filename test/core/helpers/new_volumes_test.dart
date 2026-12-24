@@ -102,6 +102,36 @@ void main() {
     );
   });
 
+  test('seriesToLookUp: a complete series too, none without a volume', () {
+    final complete = [
+      _book('鬼滅の刃 1'),
+      _book('鬼滅の刃 2', tags: '完結'),
+    ];
+    expect(seriesToCheck(complete), isEmpty);
+    expect(seriesToLookUp(complete)?.title, '鬼滅の刃');
+    expect(seriesToLookUp(complete)?.latestVolume, 2);
+    expect(seriesToLookUp([_book('鬼滅の刃 1', tags: 'ほしい')]), null);
+  });
+
+  test('findVolumesNumbered: every volume of the series, with ISBNs', () {
+    final series = seriesToCheck([_book('鬼滅の刃 1'), _book('鬼滅の刃 2')]).single;
+
+    final volumes = findVolumesNumbered(series, [
+      _found('鬼滅の刃', '巻3', isbn: '9784088807232'),
+      _found('鬼滅の刃', '巻2'),
+      _found('鬼滅の刃', '巻2', isbn: '9784088807225'),
+      _found('鬼滅の刃塗絵帳', null, isbn: '9784088820000'),
+      _found('鬼滅の刃', '巻1', isbn: '9784088807218'),
+      // a second record of a volume, e.g. a new edition, isn't taken
+      _found('鬼滅の刃', '巻3', isbn: '9784088800000'),
+    ]);
+
+    expect(volumes.keys.toList()..sort(), [1.0, 2.0, 3.0]);
+    expect(volumes[1]?.isbn, '9784088807218');
+    expect(volumes[2]?.isbn, '9784088807225');
+    expect(volumes[3]?.isbn, '9784088807232');
+  });
+
   test('findNextVolume prefers a volume with an ISBN', () {
     final series = seriesToCheck([_book('鬼滅の刃 1'), _book('鬼滅の刃 2')]).single;
     final next = findNextVolume(series, [
