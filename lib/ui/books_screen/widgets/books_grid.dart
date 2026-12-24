@@ -123,19 +123,22 @@ class _BooksGridState extends State<BooksGrid>
   Widget build(BuildContext context) {
     super.build(context);
 
-    return CustomScrollView(
-      slivers: [
-        if (widget.top != null)
-          SliverToBoxAdapter(child: widget.top)
-        else if (widget.allBooksCount != null)
-          NumberOfBooks(count: widget.allBooksCount!),
-        if (widget.header != null) widget.header!,
-        BlocBuilder<SelectedBooksCubit, List<int>>(builder: (context, list) {
-          return _buildGrid(list: list);
-        }),
-        if (widget.footer != null) widget.footer!,
-      ],
-    );
+    // not in the slivers: they are laid out at every step of a scroll
+    return LayoutBuilder(
+        builder: (context, box) => CustomScrollView(
+              slivers: [
+                if (widget.top != null)
+                  SliverToBoxAdapter(child: widget.top)
+                else if (widget.allBooksCount != null)
+                  NumberOfBooks(count: widget.allBooksCount!),
+                if (widget.header != null) widget.header!,
+                BlocBuilder<SelectedBooksCubit, List<int>>(
+                    builder: (context, list) {
+                  return _buildGrid(list: list, extent: box.maxWidth - 16);
+                }),
+                if (widget.footer != null) widget.footer!,
+              ],
+            ));
   }
 
   @override
@@ -143,81 +146,83 @@ class _BooksGridState extends State<BooksGrid>
 
   Widget _buildGrid({
     required List<int> list,
+    required double extent,
   }) {
     bool multiSelectMode = list.isNotEmpty;
 
+    final across = BooksGrid.across(context, widget.gridSize,
+        titlesUnder: widget.gridType == DisplayType.detailedGrid &&
+            !widget.titleOverCover);
+    final width = (extent - 4 * (across - 1)) / across;
+    // half as much again, for covers wider than ours
+    final cacheWidth =
+        (width * 1.5 * MediaQuery.devicePixelRatioOf(context)).ceil();
+
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(8, 8, 8, widget.footer == null ? 90 : 8),
-      sliver: SliverLayoutBuilder(builder: (context, box) {
-        final across = BooksGrid.across(context, widget.gridSize,
-            titlesUnder: widget.gridType == DisplayType.detailedGrid &&
-                !widget.titleOverCover);
-        final width = (box.crossAxisExtent - 4 * (across - 1)) / across;
-        return SliverGrid.builder(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: across,
-            mainAxisExtent: widget.gridType == DisplayType.detailedGrid
-                ? BookCardGridDetailed.extent(context, width,
-                    titleOverCover: widget.titleOverCover)
-                : width * 1.5,
-            mainAxisSpacing: 4,
-            crossAxisSpacing: 4,
-          ),
-          itemCount: widget.books.length,
-          itemBuilder: (context, index) {
-            final heroTag =
-                'tag_${widget.listNumber}_${widget.books[index].id}';
-            Color borderColor =
-                multiSelectMode && list.contains(widget.books[index].id)
-                    ? Theme.of(context).colorScheme.secondary
-                    : Colors.transparent;
-            final double borderWidth =
-                multiSelectMode && list.contains(widget.books[index].id)
-                    ? 3.0
-                    : 0.0;
+      sliver: SliverGrid.builder(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: across,
+          mainAxisExtent: widget.gridType == DisplayType.detailedGrid
+              ? BookCardGridDetailed.extent(context, width,
+                  titleOverCover: widget.titleOverCover)
+              : width * 1.5,
+          mainAxisSpacing: 4,
+          crossAxisSpacing: 4,
+        ),
+        itemCount: widget.books.length,
+        itemBuilder: (context, index) {
+          final heroTag = 'tag_${widget.listNumber}_${widget.books[index].id}';
+          Color borderColor =
+              multiSelectMode && list.contains(widget.books[index].id)
+                  ? Theme.of(context).colorScheme.secondary
+                  : Colors.transparent;
+          final double borderWidth =
+              multiSelectMode && list.contains(widget.books[index].id)
+                  ? 3.0
+                  : 0.0;
 
-            return Container(
-                decoration: multiSelectMode
-                    ? BoxDecoration(
-                        border: Border.all(
-                          color: borderColor,
-                          width: borderWidth,
-                        ),
-                        borderRadius: BorderRadius.circular(6),
-                      )
-                    : null,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _buildCard(index, heroTag, multiSelectMode),
-                    _buildBadge(index),
-                    _buildFormatBadge(index),
-                    if (widget.books[index].pinned)
-                      Positioned(
-                        top: 6,
-                        left: 6,
-                        child: IgnorePointer(
-                          child: Icon(
-                            Icons.push_pin,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary,
-                            shadows: const [
-                              Shadow(blurRadius: 4, color: Colors.black54),
-                            ],
-                          ),
+          return Container(
+              decoration: multiSelectMode
+                  ? BoxDecoration(
+                      border: Border.all(
+                        color: borderColor,
+                        width: borderWidth,
+                      ),
+                      borderRadius: BorderRadius.circular(6),
+                    )
+                  : null,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _buildCard(index, heroTag, multiSelectMode, cacheWidth),
+                  _buildBadge(index),
+                  _buildFormatBadge(index),
+                  if (widget.books[index].pinned)
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: IgnorePointer(
+                        child: Icon(
+                          Icons.push_pin,
+                          size: 18,
+                          color: Theme.of(context).colorScheme.primary,
+                          shadows: const [
+                            Shadow(blurRadius: 4, color: Colors.black54),
+                          ],
                         ),
                       ),
-                    _buildMultiSelectOverlay(
-                      multiSelectMode,
-                      list,
-                      index,
-                      heroTag,
                     ),
-                  ],
-                ));
-          },
-        );
-      }),
+                  _buildMultiSelectOverlay(
+                    multiSelectMode,
+                    list,
+                    index,
+                    heroTag,
+                  ),
+                ],
+              ));
+        },
+      ),
     );
   }
 
@@ -336,7 +341,8 @@ class _BooksGridState extends State<BooksGrid>
     );
   }
 
-  Widget _buildCard(int index, String heroTag, bool multiSelectMode) {
+  Widget _buildCard(
+      int index, String heroTag, bool multiSelectMode, int cacheWidth) {
     return BlocBuilder<DisplayCubit, DisplayState>(
       builder: (context, state) {
         final book = widget.books[index];
@@ -358,6 +364,7 @@ class _BooksGridState extends State<BooksGrid>
         if (state.type == DisplayType.detailedGrid) {
           return BookCardGridDetailed(
             marks: marks,
+            cacheWidth: cacheWidth,
             book: widget.books[index],
             heroTag: heroTag,
             addBottomPadding: (widget.books.length == index + 1),
@@ -372,6 +379,7 @@ class _BooksGridState extends State<BooksGrid>
         } else {
           return BookCardGrid(
             marks: marks,
+            cacheWidth: cacheWidth,
             book: widget.books[index],
             heroTag: heroTag,
             addBottomPadding: (widget.books.length == index + 1),

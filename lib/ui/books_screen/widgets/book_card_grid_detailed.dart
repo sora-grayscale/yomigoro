@@ -16,6 +16,7 @@ class BookCardGridDetailed extends StatelessWidget {
     required this.addBottomPadding,
     this.onLongPressed,
     this.marks = 0,
+    this.cacheWidth,
   });
 
   final Book book;
@@ -26,6 +27,9 @@ class BookCardGridDetailed extends StatelessWidget {
 
   /// Rows of marks over the top of the cover
   final int marks;
+
+  /// See [BookCover.cacheWidth]
+  final int? cacheWidth;
 
   /// How high a cell [width] wide is: a cover of 2 by 3, and under it the
   /// title and author, whatever the size of the text
@@ -59,6 +63,7 @@ class BookCardGridDetailed extends StatelessWidget {
             book: book,
             heroTag: heroTag,
             marks: marks,
+            cacheWidth: cacheWidth,
             withAuthor: overlay || !made),
         if (overlay && !made)
           Padding(

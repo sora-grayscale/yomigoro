@@ -53,7 +53,12 @@ class BookCardListCompact extends StatelessWidget {
                   width: 60,
                   height: 60 * 1.5,
                   child: ExcludeSemantics(
-                    child: BookCover(book: book, heroTag: heroTag),
+                    child: BookCover(
+                      book: book,
+                      heroTag: heroTag,
+                      cacheWidth:
+                          (90 * MediaQuery.devicePixelRatioOf(context)).ceil(),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 15),

@@ -1,20 +1,25 @@
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/helpers/reading_calendar.dart';
 import 'package:openreads/core/helpers/reading_moment.dart';
 import 'package:openreads/core/themes/app_motion.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/model/book.dart';
+import 'package:openreads/ui/common/finish_book.dart';
 import 'package:openreads/ui/statistics_screen/widgets/streak.dart';
 
 /// Saves the page [book] is at and tells what it came to: the first record
 /// of a day more than the later ones. Never throws, a page that couldn't be
-/// saved is told of.
-Future<void> recordPage(BuildContext context, Book book, int page) async {
+/// saved is told of, and false returned. On the last page finishing the
+/// book is offered, by [onFinish] or from where it isn't open.
+Future<bool> recordPage(BuildContext context, Book book, int page,
+    {VoidCallback? onFinish}) async {
   // the row or the sheet recorded from can be gone by then
   final messenger = ScaffoldMessenger.of(context);
+  final navigator = Navigator.of(context);
   final locale = Localizations.localeOf(context).toString();
   final now = DateTime.now();
   final before = streakNow(now);
@@ -25,12 +30,33 @@ Future<void> recordPage(BuildContext context, Book book, int page) async {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(LocaleKeys.internal_error.tr())));
-    return;
+    return false;
   }
   messenger.hideCurrentSnackBar();
+  final total = book.pages ?? 0;
+  final id = book.id;
+  if (total > 0 &&
+      page >= total &&
+      book.status == BookStatus.inProgress &&
+      (onFinish != null || id != null)) {
+    messenger.showSnackBar(SnackBar(
+      // the action is offered for a while, not until it's swiped away
+      persist: false,
+      duration: const Duration(seconds: 6),
+      content: Text(LocaleKeys.at_last_page.tr()),
+      action: SnackBarAction(
+        label: LocaleKeys.finish_reading.tr(),
+        onPressed: onFinish ??
+            () {
+              if (navigator.mounted) finishFromShelf(navigator.context, id!);
+            },
+      ),
+    ));
+    return true;
+  }
   final pages = page - (book.currentPage ?? 0);
   // moved back, to correct it or to read it again
-  if (pages <= 0) return;
+  if (pages <= 0) return true;
 
   final streak = streakNow(now);
   final first = !before.readToday && streak.readToday;
@@ -52,6 +78,7 @@ Future<void> recordPage(BuildContext context, Book book, int page) async {
                 .tr(args: ['${pagesReadOn(ReadingLog.entries.value, now)}']),
           ].join(' · ')),
   ));
+  return true;
 }
 
 /// The first record of a day: which day of the streak it is, the last

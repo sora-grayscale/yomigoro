@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:openreads/core/helpers/backup/staged_covers.dart';
 import 'package:openreads/core/helpers/book_category.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/core/helpers/cover_fetcher.dart';
@@ -427,13 +428,24 @@ class BookCubit extends Cubit {
     List<BookMemo> memos = const [],
     DiaryFile? diary,
   }) async {
-    final ids = await repository.replaceAllBooks(books,
-        log: log, memos: memos, diary: diary);
-    for (var i = 0; i < ids.length; i++) {
-      final cover = covers[i];
-      if (cover != null) await _saveCoverToStorage(ids[i], cover);
+    final staged = await StagedCovers.write(appDocumentsDirectory, covers);
+    final List<int> ids;
+    try {
+      ids = await repository.replaceAllBooks(books,
+          log: log, memos: memos, diary: diary);
+    } catch (_) {
+      await staged.discard();
+      rethrow;
     }
-    await refreshAllBooks();
+    try {
+      await staged.putInPlace(ids);
+    } finally {
+      // the pictures shown until now were of other books
+      imageCache
+        ..clear()
+        ..clearLiveImages();
+      await refreshAllBooks();
+    }
   }
 
   /// Deletes the books, or restores deleted ones, and nothing else

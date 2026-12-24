@@ -122,14 +122,17 @@ class BackupImport {
 
       BackupGeneral.showInfoSnackbar(_takeRestoreMessage());
 
-      if (context.mounted) {
-        Navigator.of(context).pop();
-        Navigator.of(context).pop();
-      }
+      if (context.mounted) _showHome(context);
     } catch (e) {
       BackupGeneral.showInfoSnackbar(e.toString());
     }
   }
+
+  static void _showHome(BuildContext context) =>
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        (_) => false,
+      );
 
   static Future restoreLocalBackup(BuildContext context) async {
     final tmpDir = _freshTmpDir();
@@ -198,12 +201,7 @@ class BackupImport {
 
       BackupGeneral.showInfoSnackbar(_takeRestoreMessage());
 
-      if (context.mounted) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-          (Route<dynamic> route) => false,
-        );
-      }
+      if (context.mounted) _showHome(context);
     } catch (e) {
       BackupGeneral.showInfoSnackbar(e.toString());
     }
@@ -306,61 +304,66 @@ class BackupImport {
     Uint8List? archiveFile,
     required Directory tmpPath,
   }) async {
-    late Uint8List archiveBytes;
-    try {
-      if (archivePath != null) {
-        archiveBytes = File(archivePath).readAsBytesSync();
-      } else if (archiveFile != null) {
-        archiveBytes = archiveFile;
-      } else {
-        return;
-      }
-
-      final archive =
-          ZipDecoder().decodeBytes(archiveBytes, throwOnError: true);
-
-      extractArchiveToDiskSync(archive, tmpPath.path, throwOnError: true);
-
-      final booksDB = await openDatabase(path.join(tmpPath.path, 'books.sql'));
-      final result = await booksDB.query("Book");
-
-      final List<BookFromBackupV3> books = result.isNotEmpty
-          ? result.map((item) => BookFromBackupV3.fromJson(item)).toList()
-          : [];
-
-      // nothing to restore: the library isn't emptied for it
-      if (books.isEmpty) throw Exception(LocaleKeys.backup_not_valid.tr());
-
-      final booksCount = books.length;
-      int restoredBooks = 0;
-
-      // ignore: use_build_context_synchronously
-      context.read<BackupProgressCubit>().updateString(
-          '$restoredBooks/$booksCount ${LocaleKeys.restored.tr()}');
-
-      await bookCubit.removeAllBooks();
-      await ReadingLog.load();
-
-      for (var book in books) {
-        // ignore: use_build_context_synchronously
-        await _addBookFromBackupV3(context, book);
-
-        restoredBooks += 1;
-        // ignore: use_build_context_synchronously
-        context.read<BackupProgressCubit>().updateString(
-            '$restoredBooks/$booksCount ${LocaleKeys.restored.tr()}');
-      }
-
-      bookCubit.getAllBooksByStatus();
-      bookCubit.getAllBooks();
-
-      // ignore: use_build_context_synchronously
-      await _restoreChallengeTargetsFromBackup3(context, tmpPath);
-
-      await Future.delayed(const Duration(seconds: 2));
-    } catch (e) {
-      BackupGeneral.showInfoSnackbar(e.toString());
+    final Uint8List archiveBytes;
+    if (archivePath != null) {
+      archiveBytes = File(archivePath).readAsBytesSync();
+    } else if (archiveFile != null) {
+      archiveBytes = archiveFile;
+    } else {
+      return;
     }
+
+    final archive = ZipDecoder().decodeBytes(archiveBytes, throwOnError: true);
+    extractArchiveToDiskSync(archive, tmpPath.path, throwOnError: true);
+
+    if (!context.mounted) return;
+    final progress = context.read<BackupProgressCubit>();
+    final covers = <Uint8List?>[];
+    final books = await readVersion3(
+      tmpPath,
+      covers,
+      onBook: (count, all) =>
+          progress.updateString('$count/$all ${LocaleKeys.restored.tr()}'),
+    );
+
+    await _replaceLibrary(books, covers, 0);
+
+    // ignore: use_build_context_synchronously
+    await _restoreChallengeTargetsFromBackup3(context, tmpPath);
+  }
+
+  /// Every book of an extracted backup of version 3, its cover put in
+  /// [covers]: all are read before the library is replaced
+  @visibleForTesting
+  static Future<List<Book>> readVersion3(
+    Directory directory,
+    List<Uint8List?> covers, {
+    void Function(int count, int all)? onBook,
+  }) async {
+    final db = await openDatabase(path.join(directory.path, 'books.sql'));
+    final List<BookFromBackupV3> oldBooks;
+    try {
+      oldBooks = [
+        for (final item in await db.query("Book"))
+          BookFromBackupV3.fromJson(item),
+      ];
+    } finally {
+      await db.close();
+    }
+
+    final books = <Book>[];
+    for (final oldBook in oldBooks) {
+      final book = Book.fromBookFromBackupV3(
+          oldBook, await createBlurHash(oldBook.bookCoverImg));
+      covers.add(book.cover);
+      if (book.cover != null) {
+        book.hasCover = true;
+        book.cover = null;
+      }
+      books.add(book);
+      onBook?.call(books.length, oldBooks.length);
+    }
+    return books;
   }
 
   static Future<void> _restoreChallengeTargetsFromBackup3(
@@ -420,25 +423,6 @@ class BackupImport {
       RestoreChallengesEvent(
         challenges: newChallenges,
       ),
-    );
-  }
-
-  static Future<void> _addBookFromBackupV3(
-      BuildContext context, BookFromBackupV3 book) async {
-    final blurHash = await createBlurHash(book.bookCoverImg);
-    final newBook = Book.fromBookFromBackupV3(book, blurHash);
-
-    Uint8List? cover;
-    if (newBook.cover != null) {
-      cover = newBook.cover;
-      newBook.hasCover = true;
-      newBook.cover = null;
-    }
-
-    await bookCubit.addBook(
-      newBook,
-      refreshBooks: false,
-      cover: cover,
     );
   }
 
