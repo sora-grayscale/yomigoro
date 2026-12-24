@@ -38,6 +38,11 @@ class AppTheme {
     final raised = light ? const Color(0xffF4F4F6) : const Color(0xff1C1C1E);
     return scheme.copyWith(
       primary: accent,
+      onPrimary: _contrast(scheme.onPrimary, accent) >= 4.5
+          ? scheme.onPrimary
+          : _contrast(Colors.white, accent) >= 4.5
+              ? Colors.white
+              : Colors.black,
       surface: page,
       surfaceTint: Colors.transparent,
       surfaceContainerLowest: page,
@@ -66,20 +71,25 @@ class AppTheme {
     return (max(x, y) + 0.05) / (min(x, y) + 0.05);
   }
 
-  /// The seed itself where it can be read, which the scheme makes a shade
-  /// darker by day and a pastel by night
+  /// The seed itself by day, a lighter one by night; as much darker or
+  /// lighter as it takes to be read on every layer, and on what is chosen,
+  /// which has a breath of the same colour
   static Color _accent(Color seed, ColorScheme scheme, bool light) {
-    if (light) {
-      return _contrast(seed, const Color(0xffEDEDF0)) >= 4.5 &&
-              _contrast(seed, scheme.onPrimary) >= 4.5
-          ? seed
-          : scheme.primary;
+    final layers = light
+        ? const [Colors.white, Color(0xffF4F4F6), Color(0xffEDEDF0)]
+        : const [Color(0xff1C1C1E), Color(0xff2A2A2D)];
+    bool readable(Color color) => layers.every((layer) =>
+        _contrast(color, layer) >= 4.5 &&
+        _contrast(color,
+                Color.alphaBlend(color.withValues(alpha: 0.14), layer)) >=
+            4.5);
+    final from = light ? seed : Color.lerp(scheme.primary, seed, 0.25)!;
+    for (var step = 0; step < 20; step++) {
+      final color =
+          Color.lerp(from, light ? Colors.black : Colors.white, step / 20)!;
+      if (readable(color)) return color;
     }
-    final color = Color.lerp(scheme.primary, seed, 0.25)!;
-    return _contrast(color, const Color(0xff2A2A2D)) >= 4.5 &&
-            _contrast(color, scheme.onPrimary) >= 4.5
-        ? color
-        : scheme.primary;
+    return light ? Colors.black : Colors.white;
   }
 
   /// The light theme from the seed (the Material You colour or mine)
@@ -144,7 +154,12 @@ class AppTheme {
         height: 60,
         // the colour tells the page, not a shape around it
         indicatorColor: Colors.transparent,
-        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        overlayColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.focused)
+                ? scheme.primary.withValues(alpha: 0.2)
+                : states.contains(WidgetState.hovered)
+                    ? scheme.onSurface.withValues(alpha: 0.06)
+                    : Colors.transparent),
         iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
               size: 25,
               color: states.contains(WidgetState.selected)
@@ -170,7 +185,6 @@ class AppTheme {
       chipTheme: ChipThemeData(
         shape: const StadiumBorder(),
         side: BorderSide.none,
-        showCheckmark: false,
         backgroundColor: scheme.onSurface.withValues(
             alpha: scheme.brightness == Brightness.light ? 0.07 : 0.12),
         selectedColor: scheme.primary.withValues(alpha: 0.14),

@@ -948,7 +948,7 @@ class _EntrySheetState extends State<EntrySheet> {
             allowHalfRating: true,
             minRating: 0.5,
             itemSize: 32,
-            unratedColor: Theme.of(context).colorScheme.outlineVariant,
+            unratedColor: Theme.of(context).colorScheme.outline,
             itemBuilder: (_, __) => Icon(
               Icons.star_rounded,
               color: Theme.of(context).colorScheme.primary,

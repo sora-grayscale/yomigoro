@@ -151,60 +151,75 @@ class _DiaryScreenState extends State<DiaryScreen> {
     // looked for on the wrong side
     final elsewhere = matching.length - shown.length;
 
+    final side = Segments<bool>(
+      values: const [false, true],
+      selected: queue,
+      text: (queue) => queue
+          ? [
+              LocaleKeys.diary_want.tr(),
+              if (wanted.isNotEmpty) '${wanted.length}',
+            ].join(' ')
+          : LocaleKeys.diary_entries.tr(),
+      onSelected: (queue) => DiaryScreen.queue.value = queue,
+    );
+    final actions = [
+      if (diary.works.isNotEmpty) ...[
+        // the queue is a wall only, the buttons stay where they are
+        Visibility(
+          visible: !queue,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: IconButton(
+            tooltip: wall
+                ? LocaleKeys.diary_view_timeline.tr()
+                : LocaleKeys.diary_view_works.tr(),
+            icon: Icon(
+                wall ? Icons.view_agenda_outlined : Icons.grid_view_rounded),
+            onPressed: () => DiaryScreen._setWall(!wall),
+          ),
+        ),
+        IconButton(
+          tooltip: _filtering
+              ? LocaleKeys.diary_filter_close.tr()
+              : LocaleKeys.diary_filter.tr(),
+          icon: Icon(
+              _filtering ? Icons.search_off_rounded : Icons.search_rounded),
+          onPressed: _toggleFilter,
+        ),
+      ],
+      IconButton(
+        tooltip: LocaleKeys.diary_import.tr(),
+        icon: const Icon(Icons.file_open_outlined),
+        onPressed: () => importDiaryWorks(context),
+      ),
+    ];
+
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Segments<bool>(
-                  values: const [false, true],
-                  selected: queue,
-                  text: (queue) => queue
-                      ? [
-                          LocaleKeys.diary_want.tr(),
-                          if (wanted.isNotEmpty) '${wanted.length}',
-                        ].join(' ')
-                      : LocaleKeys.diary_entries.tr(),
-                  onSelected: (queue) => DiaryScreen.queue.value = queue,
-                ),
-              ),
-              if (diary.works.isNotEmpty) ...[
-                const SizedBox(width: 4),
-                // the queue is a wall only, the buttons stay where they are
-                Visibility(
-                  visible: !queue,
-                  maintainSize: true,
-                  maintainAnimation: true,
-                  maintainState: true,
-                  child: IconButton(
-                    tooltip: wall
-                        ? LocaleKeys.diary_view_timeline.tr()
-                        : LocaleKeys.diary_view_works.tr(),
-                    icon: Icon(wall
-                        ? Icons.view_agenda_outlined
-                        : Icons.grid_view_rounded),
-                    onPressed: () => DiaryScreen._setWall(!wall),
-                  ),
-                ),
-                IconButton(
-                  tooltip: _filtering
-                      ? LocaleKeys.diary_filter_close.tr()
-                      : LocaleKeys.diary_filter.tr(),
-                  icon: Icon(_filtering
-                      ? Icons.search_off_rounded
-                      : Icons.search_rounded),
-                  onPressed: _toggleFilter,
-                ),
-              ],
-              IconButton(
-                tooltip: LocaleKeys.diary_import.tr(),
-                icon: const Icon(Icons.file_open_outlined),
-                onPressed: () => importDiaryWorks(context),
-              ),
-            ],
-          ),
+          child: LayoutBuilder(builder: (context, size) {
+            // with large words the buttons have a row of their own
+            final beside = size.maxWidth >=
+                180 + MediaQuery.textScalerOf(context).scale(130);
+            return beside
+                ? Row(children: [
+                    Expanded(child: side),
+                    const SizedBox(width: 4),
+                    ...actions,
+                  ])
+                : Column(children: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: side,
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: actions,
+                    ),
+                  ]);
+          }),
         ),
         // half at most, with large text and the keyboard up what is found
         // is still seen

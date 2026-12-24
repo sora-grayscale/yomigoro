@@ -426,13 +426,9 @@ class _YearSummaryScreenState extends State<YearSummaryScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildOptionTitle(LocaleKeys.language.tr()),
-          Row(
-            children: [
-              Expanded(child: _buildLanguageDropdown()),
-              const SizedBox(width: 10),
-              _buildBrightnessSwitch(),
-            ],
-          ),
+          _buildLanguageDropdown(),
+          const SizedBox(height: 10),
+          _buildBrightnessSwitch(),
           const SizedBox(height: 10),
           Row(
             children: [

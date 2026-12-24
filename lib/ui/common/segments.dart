@@ -4,6 +4,7 @@ import 'package:openreads/ui/common/surfaces.dart';
 
 /// One of a few, side by side: the one chosen is a tile that slides to
 /// another. The only such choice in the app, so that it's known at once.
+/// Where the words have no room side by side, they are below each other.
 class Segments<T> extends StatelessWidget {
   const Segments({
     super.key,
@@ -24,6 +25,63 @@ class Segments<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, size) =>
+          _fits(context, size.maxWidth) ? _row(context) : _column(context),
+    );
+  }
+
+  TextStyle? _style(BuildContext context, bool chosen) =>
+      Theme.of(context).textTheme.labelLarge?.copyWith(
+            fontWeight: chosen ? FontWeight.w600 : FontWeight.w500,
+          );
+
+  bool _fits(BuildContext context, double width) {
+    final room =
+        width / values.length - 2 * _padding - (icon == null ? 0 : _iconRoom);
+    return values.every((value) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text(value),
+          style:
+              DefaultTextStyle.of(context).style.merge(_style(context, true)),
+        ),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: Directionality.of(context),
+        maxLines: 1,
+      )..layout();
+      final fits = painter.width <= room;
+      painter.dispose();
+      return fits;
+    });
+  }
+
+  static const _padding = 8.0;
+  static const _iconRoom = 24.0;
+
+  Widget _column(BuildContext context) {
+    final surfaces = AppSurfaces(context);
+    return Material(
+      color: surfaces.track,
+      borderRadius: BorderRadius.circular(11),
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final value in values)
+            Ink(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: value == selected ? surfaces.thumb : null,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: _item(context, value),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context) {
     final surfaces = AppSurfaces(context);
     final still = MediaQuery.disableAnimationsOf(context);
     final at = values.indexOf(selected);
@@ -105,31 +163,24 @@ class Segments<T> extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            padding:
+                const EdgeInsets.symmetric(horizontal: _padding, vertical: 10),
             child: Center(
-              // the words stay whole when they are large
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (icon != null) ...[
-                    Icon(icon!(value), size: 18, color: color),
-                    const SizedBox(width: 6),
-                  ],
-                  Text(
+              // as high as the words
+              heightFactor: 1,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (icon != null) ...[
+                  Icon(icon!(value), size: 18, color: color),
+                  const SizedBox(width: _iconRoom - 18),
+                ],
+                Flexible(
+                  child: Text(
                     text(value),
-                    maxLines: 1,
-                    softWrap: false,
-                    // or the words of one would be larger than another's
-                    textScaler: MediaQuery.textScalerOf(context)
-                        .clamp(maxScaleFactor: 1.3),
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: color,
-                          fontWeight:
-                              chosen ? FontWeight.w600 : FontWeight.w500,
-                        ),
+                    textAlign: TextAlign.center,
+                    style: _style(context, chosen)?.copyWith(color: color),
                   ),
-                ]),
-              ),
+                ),
+              ]),
             ),
           ),
         ),
