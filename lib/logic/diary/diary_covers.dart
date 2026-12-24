@@ -415,16 +415,37 @@ class DiaryCovers {
   }
 
   /// The own covers replaced by those of a restored backup, by work ID
-  static Future<void> replaceOwn(Map<String, List<int>> images) async {
+  static Future<void> replaceOwn(Map<String, List<int>> images) async =>
+      (await stageOwn(images))();
+
+  /// Writes [images] beside the own covers there are. What is returned puts
+  /// them in their place.
+  static Future<Future<void> Function()> stageOwn(
+      Map<String, List<int>> images) async {
     final folder = await _ownFolder();
-    await for (final file in folder.list()) {
-      if (file is File) await file.delete();
+    final staged = Directory('${folder.path}_restored');
+    if (await staged.exists()) await staged.delete(recursive: true);
+    await staged.create(recursive: true);
+    try {
+      for (final entry in images.entries) {
+        await _ownFile(staged, entry.key)
+            .writeAsBytes(entry.value, flush: true);
+      }
+    } catch (_) {
+      await staged.delete(recursive: true);
+      rethrow;
     }
-    _own.clear();
-    for (final entry in images.entries) {
-      await _ownFile(folder, entry.key).writeAsBytes(entry.value, flush: true);
-    }
-    round.value++;
+    return () async {
+      await for (final file in folder.list()) {
+        if (file is File) await file.delete();
+      }
+      _own.clear();
+      for (final id in images.keys) {
+        await _ownFile(staged, id).rename(_ownFile(folder, id).path);
+      }
+      await staged.delete(recursive: true);
+      round.value++;
+    };
   }
 
   static const _ownExtension = '.jpg', _gone = '.gone';

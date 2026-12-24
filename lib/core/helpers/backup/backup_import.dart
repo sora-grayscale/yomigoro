@@ -61,6 +61,8 @@ class BackupImport {
 
     // the log of the books there are
     final ids = books.map((e) => e.id).whereType<int>().toSet();
+    // written before anything is replaced, like the covers of the books
+    final own = diary == null ? null : await DiaryCovers.stageOwn(diaryCovers);
     try {
       await bookCubit.replaceAllBooks(
         books,
@@ -70,7 +72,7 @@ class BackupImport {
         diary: diary,
       );
       // the covers of the diary restored, of the works it has
-      if (diary != null) await DiaryCovers.replaceOwn(diaryCovers);
+      await own?.call();
     } finally {
       // read again even if a cover couldn't be saved after the books were
       await ReadingLog.load();
@@ -415,7 +417,12 @@ class BackupImport {
 
   static String _readChallenges(Directory directory) {
     final file = File('${directory.path}/challenges.backup');
-    return file.existsSync() ? file.readAsStringSync() : '';
+    final challenges = file.existsSync() ? file.readAsStringSync() : '';
+    // broken ones would break the statistics: the backup isn't restored
+    for (final row in challenges.split('|||||')) {
+      if (row.isNotEmpty) YearlyChallenge.fromJSON(jsonDecode(row));
+    }
+    return challenges;
   }
 
   static void _replaceChallenges(ChallengeBloc bloc, String challenges) {

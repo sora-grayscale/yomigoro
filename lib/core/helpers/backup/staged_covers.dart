@@ -20,12 +20,15 @@ class StagedCovers {
   Directory get _folder => _folderIn(_directory);
   File _file(int index) => File(path.join(_folder.path, '$index.jpg'));
 
+  File get _pending => File('${_booksIn(_directory).path}.part');
+
   /// The books the covers are of, there once the library was replaced
   static File _booksIn(Directory directory) =>
       File(path.join(_folderIn(directory).path, 'books.json'));
 
+  /// The book of each of [covers] has the id at the same place in [ids]
   static Future<StagedCovers> write(
-      Directory directory, List<Uint8List?> covers) async {
+      Directory directory, List<int> ids, List<Uint8List?> covers) async {
     final staged = StagedCovers._(directory);
     await staged.discard();
     await staged._folder.create(recursive: true);
@@ -36,6 +39,11 @@ class StagedCovers {
         await staged._file(i).writeAsBytes(cover, flush: true);
         staged._staged.add(i);
       }
+      // so that once the books are replaced nothing is written any more,
+      // which there could be no room for
+      await staged._pending.writeAsString(
+          jsonEncode({for (final i in staged._staged) '$i': ids[i]}),
+          flush: true);
     } catch (_) {
       await staged.discard();
       rethrow;
@@ -43,15 +51,9 @@ class StagedCovers {
     return staged;
   }
 
-  /// In place of the covers there were, which are of other books. The book
-  /// of each has the id at the same place in [ids].
-  Future<void> putInPlace(List<int> ids) async {
-    final books = _booksIn(_directory);
-    final part = File('${books.path}.part');
-    await part.writeAsString(
-        jsonEncode({for (final i in _staged) '$i': ids[i]}),
-        flush: true);
-    await part.rename(books.path);
+  /// In place of the covers there were, which are of other books
+  Future<void> putInPlace() async {
+    await _pending.rename(_booksIn(_directory).path);
     await finish(_directory);
   }
 

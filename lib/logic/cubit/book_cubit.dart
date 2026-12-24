@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:async';
 import 'dart:io';
 
@@ -428,17 +429,23 @@ class BookCubit extends Cubit {
     List<BookMemo> memos = const [],
     DiaryFile? diary,
   }) async {
-    final staged = await StagedCovers.write(appDocumentsDirectory, covers);
-    final List<int> ids;
+    // those of an old backup have no ids: known before they are saved, as
+    // the covers are of them
+    var last = books.fold(0, (int last, book) => max(last, book.id ?? 0));
+    for (final book in books) {
+      book.id ??= ++last;
+    }
+    final staged = await StagedCovers.write(
+        appDocumentsDirectory, [for (final book in books) book.id!], covers);
     try {
-      ids = await repository.replaceAllBooks(books,
+      await repository.replaceAllBooks(books,
           log: log, memos: memos, diary: diary);
     } catch (_) {
       await staged.discard();
       rethrow;
     }
     try {
-      await staged.putInPlace(ids);
+      await staged.putInPlace();
     } finally {
       // the pictures shown until now were of other books
       imageCache

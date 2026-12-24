@@ -25,17 +25,17 @@ void main() {
 
   test('the covers of another library are gone, nothing else is', () async {
     final staged = await StagedCovers.write(
-        directory, [null, Uint8List.fromList('new'.codeUnits)]);
+        directory, [1, 7], [null, Uint8List.fromList('new'.codeUnits)]);
     // the library is as it was until the books are replaced
     expect(file('1.jpg').readAsStringSync(), 'old one');
-    await staged.putInPlace([1, 7]);
+    await staged.putInPlace();
     expect(names(), ['7.jpg', 'Books.db']);
     expect(file('7.jpg').readAsStringSync(), 'new');
   });
 
   test('a restore given up leaves the covers', () async {
     final staged = await StagedCovers.write(
-        directory, [Uint8List.fromList('new'.codeUnits)]);
+        directory, [5], [Uint8List.fromList('new'.codeUnits)]);
     await staged.discard();
     expect(names(), ['1.jpg', '2.jpg', 'Books.db']);
     expect(file('1.jpg').readAsStringSync(), 'old one');
@@ -44,9 +44,11 @@ void main() {
   test('closed in the middle, the covers are put in place at the next start',
       () async {
     Uint8List cover(String text) => Uint8List.fromList(text.codeUnits);
-    await StagedCovers.write(directory, [cover('a'), null, cover('b')]);
+    await StagedCovers.write(
+        directory, [1, 2, 3], [cover('a'), null, cover('b')]);
     final folder = path.join(directory.path, 'restored_covers');
-    File(path.join(folder, 'books.json')).writeAsStringSync('{"0": 1, "2": 3}');
+    File(path.join(folder, 'books.json.part'))
+        .renameSync(path.join(folder, 'books.json'));
     // the first was put in place already
     File(path.join(folder, '0.jpg')).renameSync(file('1.jpg').path);
 
@@ -58,6 +60,8 @@ void main() {
 
   test('closed before the books were replaced, nothing changes', () async {
     await StagedCovers.write(directory, [
+      1
+    ], [
       Uint8List.fromList([1])
     ]);
     await StagedCovers.finish(directory);
