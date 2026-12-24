@@ -9,6 +9,7 @@ import 'package:openreads/logic/ja/card_sync_engine.dart';
 import 'package:openreads/logic/ja/card_sync_state.dart';
 import 'package:openreads/logic/ja/identity.dart';
 import 'package:openreads/logic/ja/prekey_store.dart';
+import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/model/book.dart';
 
 /// The exchange of cards with friends over Nostr relays (#34), only after
@@ -161,24 +162,30 @@ class CardSyncCubit extends HydratedCubit<CardSyncState> {
       // a card without the works, while the diary isn't read yet, would
       // take them back from friends for hours: then cards are only got
       var read = true;
-      if (friends.state.scope.works) {
+      if (friends.state.scope.ofDiary) {
         await Diary.loaded.timeout(diaryWait, onTimeout: () => read = false);
+      }
+      if (friends.state.scope.streak) {
+        await ReadingLog.loaded
+            .timeout(diaryWait, onTimeout: () => read = false);
       }
       // what is shared may have been changed meanwhile
       final friendsState = friends.state;
       final diary = Diary.current.value;
+      final log = ReadingLog.entries.value;
       bool changed() {
         final now = friends.state;
         return _changes != changes ||
             now.myName != friendsState.myName ||
             now.scope != friendsState.scope ||
-            (now.scope.works && !identical(Diary.current.value, diary)) ||
+            (now.scope.ofDiary && !identical(Diary.current.value, diary)) ||
             !now.friendKeys.toSet().containsAll(friendsState.friendKeys);
       }
 
       final built = buildCard(
         shelf,
         diary: diary,
+        log: log,
         scope: friendsState.scope,
         id: friendsState.myId,
         name: friendsState.myName,

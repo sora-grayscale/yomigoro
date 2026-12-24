@@ -180,6 +180,22 @@ void main() {
         isFalse);
   });
 
+  testWidgets('the days in a row are off until chosen, and kept',
+      (tester) async {
+    final cubit = FriendsCubit()..setScope(const ShareScope());
+    addTearDown(cubit.close);
+    await pumpAt(tester, ShareSettingsScreen(cubit: cubit, books: const []),
+        width: 360, scale: 1, height: 2600);
+    final row = find.widgetWithText(SwitchListTile, 'つづいている日数');
+    expect(tester.widget<SwitchListTile>(row).value, isFalse);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(cubit.state.scope, const ShareScope(streak: true));
+    expect(cubit.fromJson(cubit.toJson(cubit.state)!)!.scope.streak, isTrue);
+    expect(
+        cubit.fromJson({'scope': <String, dynamic>{}})!.scope.streak, isFalse);
+  });
+
   forEachSize('sending tells what goes', (tester, width, scale) async {
     final cubit = FriendsCubit()
       ..setMyName('私')

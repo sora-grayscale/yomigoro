@@ -8,6 +8,7 @@ import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading.dart';
 import 'package:openreads/model/reading_card.dart';
+import 'package:openreads/model/reading_log_entry.dart';
 
 Book _mine(
   String title, {
@@ -78,6 +79,7 @@ void main() {
       ];
       List<String> titles(ShareScope scope) => buildCard(
             books,
+            log: const [],
             diary: const DiaryFile([], []),
             scope: scope,
             id: 'id',
@@ -134,6 +136,7 @@ void main() {
     ReadingCard card(ShareScope scope) => buildCard(
           [_mine('読了')],
           scope: scope,
+          log: const [],
           diary: diary,
           id: '0' * 32,
           name: 'me',
@@ -487,5 +490,100 @@ void main() {
     ]);
     expect(authors.map((e) => e.name), ['夏目漱石', '宮沢 賢治', '']);
     expect(authors.first.books, hasLength(2));
+  });
+
+  group('the streak', () {
+    final now = DateTime(2026, 12, 24, 21);
+    ReadingLogEntry read(int ago) => ReadingLogEntry(
+        bookId: 7, day: DateTime(2026, 12, 24 - ago), fromPage: 11, toPage: 46);
+    ReadingCard card(List<int> ago,
+            {bool streak = true, DiaryFile? diary, DateTime? at}) =>
+        buildCard(
+          [_mine('読了')],
+          scope: ShareScope(streak: streak),
+          diary: diary ?? const DiaryFile([], []),
+          log: ago.map(read).toList(),
+          id: '0' * 32,
+          name: 'me',
+          now: at ?? now,
+        );
+
+    test('only when chosen, only the number and the last day', () {
+      expect(
+          card([0, 1], streak: false).toJson().containsKey('streak'), isFalse);
+      final json = card([1, 2, 4, 20]).toJson();
+      expect(json['streak'], {'d': 3, 'l': '2026-12-23'});
+      final back = ReadingCard.decode(card([1, 2, 4]).encode());
+      expect(back.streak!.days, 3);
+      expect(back.at(DateTime(2027)).streak!.last, DateTime(2026, 12, 23));
+    });
+
+    test('the same however late it is sent, gone after a week', () {
+      for (var later = 0; later < 7; later++) {
+        expect(
+            card([0, 1], at: DateTime(2026, 12, 24 + later)).streak!.days, 2);
+      }
+      expect(card([0, 1], at: DateTime(2026, 12, 31)).streak, isNull);
+      expect(card([]).streak, isNull);
+    });
+
+    test('days something was seen on count', () {
+      final diary = DiaryFile(const [], [
+        {'type': 'viewing', 'date': '2026-12-22', 'work_id': 'a'},
+      ]);
+      expect(card([0], diary: diary).streak!.days, 2);
+    });
+
+    test('an old card tells nothing of today', () {
+      SharedStreak ended(int ago, [int days = 5]) =>
+          SharedStreak(days, DateTime(2026, 12, 24 - ago));
+      expect([for (var i = -2; i < 6; i++) ended(i).goesOn(now)],
+          [false, true, true, true, true, true, false, false]);
+      expect(ended(0, 1).goesOn(now), isFalse);
+      expect(ended(6).inLastWeek(now), isTrue);
+      expect(ended(7).inLastWeek(now), isFalse);
+      expect(ended(1).isToday(now), isFalse);
+    });
+
+    test('a strange one is left out, the card stays', () {
+      final json = card([0]).toJson();
+      for (final streak in [
+        'x',
+        {'d': 3},
+        {'d': -1, 'l': '2026-12-24'},
+        {'d': 3, 'l': '2026-02-31'},
+        {'d': 1e9, 'l': '2026-12-24'},
+      ]) {
+        final read = ReadingCard.decode(
+            utf8.encode(jsonEncode({...json, 'streak': streak})));
+        expect(read.streak, isNull);
+        expect(read.books, hasLength(1));
+      }
+    });
+
+    test('those who read this week, by their streak or their news', () {
+      ReadingCard of(SharedStreak? streak) => ReadingCard(
+          fromId: '0' * 32,
+          fromName: '春',
+          updatedAt: now,
+          books: const [],
+          streak: streak);
+      final cards = {
+        'a': of(SharedStreak(1, DateTime(2026, 12, 20))),
+        'b': of(SharedStreak(9, DateTime(2026, 12, 10))),
+        'c': of(null),
+        'd': of(null),
+      };
+      FriendEvent event(String id, int day) => FriendEvent(
+          friendId: id,
+          name: '春',
+          book: CardBook(title: '本', author: '人', status: BookStatus.read),
+          kind: FriendEventKind.finished,
+          date: DateTime(2026, 12, day));
+      expect(
+          activeThisWeek(
+              cards, [event('c', 18), event('d', 17), event('gone', 24)], now),
+          {'a', 'c'});
+    });
   });
 }

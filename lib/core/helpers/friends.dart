@@ -1,12 +1,14 @@
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/core/helpers/authors.dart';
+import 'package:openreads/core/helpers/reading_calendar.dart';
 import 'package:openreads/core/helpers/series_parser.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/ndl_search_result.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_share.dart';
+import 'package:openreads/logic/diary/diary_year.dart';
 import 'package:openreads/model/reading_card.dart';
 import 'package:openreads/model/reading_log_entry.dart';
 
@@ -19,6 +21,7 @@ class ShareScope {
     this.wanted = false,
     this.seenWorks = false,
     this.wantedWorks = false,
+    this.streak = false,
   });
 
   /// 積読: for later and not wanted
@@ -32,7 +35,13 @@ class ShareScope {
   final bool seenWorks;
   final bool wantedWorks;
 
+  /// つづいている日数, off until it is chosen
+  final bool streak;
+
   bool get works => seenWorks || wantedWorks;
+
+  /// Whether the diary tells some of it: days something was seen on count
+  bool get ofDiary => works || streak;
 
   ShareScope copyWith({
     bool? toRead,
@@ -40,6 +49,7 @@ class ShareScope {
     bool? wanted,
     bool? seenWorks,
     bool? wantedWorks,
+    bool? streak,
   }) =>
       ShareScope(
         toRead: toRead ?? this.toRead,
@@ -47,6 +57,7 @@ class ShareScope {
         wanted: wanted ?? this.wanted,
         seenWorks: seenWorks ?? this.seenWorks,
         wantedWorks: wantedWorks ?? this.wantedWorks,
+        streak: streak ?? this.streak,
       );
 
   @override
@@ -56,11 +67,12 @@ class ShareScope {
       other.unfinished == unfinished &&
       other.wanted == wanted &&
       other.seenWorks == seenWorks &&
-      other.wantedWorks == wantedWorks;
+      other.wantedWorks == wantedWorks &&
+      other.streak == streak;
 
   @override
   int get hashCode =>
-      Object.hash(toRead, unfinished, wanted, seenWorks, wantedWorks);
+      Object.hash(toRead, unfinished, wanted, seenWorks, wantedWorks, streak);
 
   bool includes(Book book) {
     if (book.deleted || hasTag(book, privateTag)) return false;
@@ -76,11 +88,25 @@ class ShareScope {
   }
 }
 
+/// My streak as friends are told of it, null when nothing was read or seen
+/// for a week
+SharedStreak? sharedStreak(
+    Iterable<ReadingLogEntry> log, DiaryFile diary, DateTime now) {
+  final days = [...log.map((e) => e.day), ...daysSeen(diary)];
+  final last = ReadingStreak(days, now.toLocal()).last;
+  if (last == null) return null;
+  final day = DateTime(last.year, last.month, last.day);
+  // the days up to the last are the same however late it is sent
+  final streak = SharedStreak(ReadingStreak(days, last).days, day);
+  return streak.inLastWeek(now.toLocal()) ? streak : null;
+}
+
 /// My reading card with the books and works in the scope
 ReadingCard buildCard(
   Iterable<Book> books, {
   required ShareScope scope,
   required DiaryFile diary,
+  required Iterable<ReadingLogEntry> log,
   required String id,
   required String name,
   required DateTime now,
@@ -96,12 +122,17 @@ ReadingCard buildCard(
       seen: scope.seenWorks,
       wanted: scope.wantedWorks,
     ).take(maxCardWorks).toList(),
+    streak: scope.streak ? sharedStreak(log, diary, now) : null,
   );
   // a card too big isn't sent at all, so the books go without the works
   return card.works.isEmpty || card.encode().length <= maxCardBytes
       ? card
       : ReadingCard(
-          fromId: id, fromName: name, updatedAt: now, books: card.books);
+          fromId: id,
+          fromName: name,
+          updatedAt: now,
+          books: card.books,
+          streak: card.streak);
 }
 
 /// Keys of a book to find the same book of a friend: the ISBN, and the
@@ -297,6 +328,20 @@ Map<String, CardBook> _firstVolumes(List<CardBook> books) {
     }
   }
   return first;
+}
+
+/// The IDs of the friends who read or saw something in the last seven days,
+/// as far as their cards tell
+Set<String> activeThisWeek(Map<String, ReadingCard> cards,
+    Iterable<FriendEvent> events, DateTime now) {
+  bool lately(DateTime day) => SharedStreak(1, day).inLastWeek(now);
+  return {
+    for (final card in cards.entries)
+      if (card.value.streak?.inLastWeek(now) ?? false) card.key,
+    for (final event in events)
+      if (cards.containsKey(event.friendId) && lately(event.date))
+        event.friendId,
+  };
 }
 
 enum FriendEventKind { started, finished, watched }

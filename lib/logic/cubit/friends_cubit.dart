@@ -392,6 +392,7 @@ class FriendsCubit extends HydratedCubit<FriendsState> {
               wanted: scope['wanted'] == true,
               seenWorks: scope['seen_works'] == true,
               wantedWorks: scope['wanted_works'] == true,
+              streak: scope['streak'] == true,
             )
           : const ShareScope(),
       lastSharedAt: json['last_shared_at'] is String
@@ -419,6 +420,7 @@ class FriendsCubit extends HydratedCubit<FriendsState> {
           'wanted': state.scope.wanted,
           'seen_works': state.scope.seenWorks,
           'wanted_works': state.scope.wantedWorks,
+          'streak': state.scope.streak,
         },
         if (state.lastSharedAt != null)
           'last_shared_at': state.lastSharedAt!.toUtc().toIso8601String(),

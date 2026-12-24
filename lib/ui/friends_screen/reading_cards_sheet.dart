@@ -84,14 +84,15 @@ class AutoExchangeSection extends StatelessWidget {
       return;
     }
     // chosen for a file sent once, perhaps
-    final works = context.read<FriendsCubit>().state.scope.works;
+    final scope = context.read<FriendsCubit>().state.scope;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         content: SingleChildScrollView(
           child: Text([
             LocaleKeys.auto_exchange_consent.tr(),
-            if (works) LocaleKeys.auto_exchange_works.tr(),
+            if (scope.works) LocaleKeys.auto_exchange_works.tr(),
+            if (scope.streak) LocaleKeys.auto_exchange_streak.tr(),
           ].join('\n\n')),
         ),
         actions: [

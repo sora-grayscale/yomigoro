@@ -845,6 +845,13 @@ abstract class LocaleKeys {
   static const synopsis_less = 'synopsis_less';
   static const synopsis_source = 'synopsis_source';
   static const finish_about = 'finish_about';
+  static const friend_streak = 'friend_streak';
+  static const friends_this_week = 'friends_this_week';
+  static const share_days = 'share_days';
+  static const share_streak = 'share_streak';
+  static const share_streak_none = 'share_streak_none';
+  static const share_streak_note = 'share_streak_note';
+  static const auto_exchange_streak = 'auto_exchange_streak';
   static const calendar_empty = 'calendar_empty';
   static const calendar_deleted_book = 'calendar_deleted_book';
   static const diary_filter_in_records = 'diary_filter_in_records';

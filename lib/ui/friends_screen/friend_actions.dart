@@ -12,6 +12,7 @@ import 'package:openreads/core/helpers/friends.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/helpers/incoming_cards.dart';
 import 'package:openreads/core/helpers/sealed_card.dart';
+import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/logic/ja/identity.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/default_book_status_cubit.dart';
@@ -44,7 +45,12 @@ Future<void> shareMyCard(BuildContext context, {Rect? origin}) async {
   await Diary.loaded
       .timeout(const Duration(seconds: 5), onTimeout: () => read = false);
   if (!context.mounted) return;
-  if (!read && cubit.state.scope.works) {
+  if (cubit.state.scope.streak) {
+    await ReadingLog.loaded
+        .timeout(const Duration(seconds: 5), onTimeout: () => read = false);
+    if (!context.mounted) return;
+  }
+  if (!read && cubit.state.scope.ofDiary) {
     // a card without them would take them back from friends
     ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(LocaleKeys.share_works_unread.tr())));

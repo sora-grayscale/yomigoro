@@ -11,6 +11,7 @@ import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
 import 'package:openreads/logic/diary/diary_share.dart';
 import 'package:openreads/logic/diary/diary_text.dart';
+import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/reading_card.dart';
@@ -146,11 +147,15 @@ class _ShareSettingsScreenState extends State<ShareSettingsScreen> {
     final card = buildCard(
       widget.books,
       diary: diary,
+      log: ReadingLog.entries.value,
       scope: scope,
       id: widget.cubit.state.myId,
       name: widget.cubit.state.myName,
       now: DateTime.now(),
     );
+
+    final streak =
+        sharedStreak(ReadingLog.entries.value, diary, DateTime.now());
 
     return SafeArea(
       child: Center(
@@ -245,6 +250,16 @@ class _ShareSettingsScreenState extends State<ShareSettingsScreen> {
                       .tr(args: ['${card.works.length}'])),
                 note(LocaleKeys.share_works_note.tr()),
               ],
+              DiaryHeading(LocaleKeys.share_days.tr(), indent: 16),
+              choice(
+                LocaleKeys.share_streak.tr(),
+                streak == null
+                    ? LocaleKeys.share_streak_none.tr()
+                    : LocaleKeys.friend_streak.tr(args: ['${streak.days}']),
+                scope.streak,
+                (value) => scope.copyWith(streak: value),
+              ),
+              note(LocaleKeys.share_streak_note.tr()),
             ],
           ),
         ),
