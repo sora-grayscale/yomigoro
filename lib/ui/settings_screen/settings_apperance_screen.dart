@@ -234,7 +234,8 @@ class SettingsApperanceScreen extends StatelessWidget {
 
   _setDarkMode(BuildContext context, SetThemeState state, bool amoledDark) {
     BlocProvider.of<ThemeBloc>(context).add(ChangeThemeEvent(
-      themeMode: ThemeMode.dark,
+      // how it is when it's dark, not whether it is
+      themeMode: state.themeMode,
       primaryColor: state.primaryColor,
       fontFamily: state.fontFamily,
       useMaterialYou: state.useMaterialYou,

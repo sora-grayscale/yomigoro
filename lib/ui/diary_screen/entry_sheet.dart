@@ -948,7 +948,7 @@ class _EntrySheetState extends State<EntrySheet> {
             initialRating: (_rating ?? 0) / 10,
             allowHalfRating: true,
             minRating: 0.5,
-            itemSize: 32,
+            itemSize: 40,
             ratingWidget: ratingStars(context),
             onRatingUpdate: (value) {
               HapticFeedback.selectionClick();
@@ -959,6 +959,13 @@ class _EntrySheetState extends State<EntrySheet> {
             },
           ),
         ),
+        // halves are easily missed
+        if (_rating != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Text(diaryRatingText(_rating!),
+                style: DiaryText(context).accent),
+          ),
         if (_rating != null)
           IconButton(
             tooltip: LocaleKeys.clear_field.tr(),

@@ -46,15 +46,15 @@ class _CoversCalendarState extends State<CoversCalendar>
     with WidgetsBindingObserver {
   // 2026-12, kept while the app runs; null is the month of today
   static String? _chosen;
-  // of the year, when only one is shown
-  String? _chosenOfYear;
+  // of a year, when only one is shown: the same for books and works
+  static final _chosenOf = <int, String>{};
   // which way the months go, for the one coming in
   bool _forward = true;
   Timer? _midnight;
 
   String get _month => widget.year == null
       ? _chosen ?? _now
-      : _chosenOfYear ?? _lastOfYear(widget.year!);
+      : _chosenOf[widget.year] ?? _lastOfYear(widget.year!);
   static String get _now => Diary.today().substring(0, 7);
 
   @override
@@ -130,7 +130,7 @@ class _CoversCalendarState extends State<CoversCalendar>
         if (widget.year == null) {
           _chosen = month == _now ? null : month;
         } else {
-          _chosenOfYear = month;
+          _chosenOf[widget.year!] = month;
         }
       });
 
@@ -770,7 +770,8 @@ Future<void> _showDay(BuildContext context, String date, ReadingDay? read,
               maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.8),
           child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.only(
+                bottom: 24 + MediaQuery.paddingOf(sheetContext).bottom),
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),

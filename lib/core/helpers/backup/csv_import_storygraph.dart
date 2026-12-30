@@ -15,54 +15,59 @@ import 'package:openreads/model/book.dart';
 import 'package:openreads/main.dart';
 
 class CSVImportStoryGraph {
-  static Future importCSVLegacyStorage(BuildContext context) async {
+  /// Whether there were books to bring
+  static Future<bool> importCSVLegacyStorage(BuildContext context) async {
     try {
       final csvPath = await BackupGeneral.openFilePicker(
         context,
         allowedExtensions: ['.csv'],
       );
-      if (csvPath == null) return;
+      if (csvPath == null) return false;
 
       final csvBytes = await File(csvPath).readAsBytes();
 
       final books = _parseCSV(csvBytes);
       if (books == null) {
         BackupGeneral.showInfoSnackbar(LocaleKeys.csv_not_valid.tr());
-        return;
+        return false;
       }
 
       final importedBooksIDs = await bookCubit.importAdditionalBooks(books);
 
-      if (!context.mounted) return;
+      if (!context.mounted) return true;
       BackupGeneral.showRestoreMissingCoversDialog(
         bookIDs: importedBooksIDs,
         context: context,
       );
+      return true;
     } catch (e) {
       BackupGeneral.showInfoSnackbar(e.toString());
+      return false;
     }
   }
 
-  static Future importCSV(BuildContext context) async {
+  static Future<bool> importCSV(BuildContext context) async {
     try {
       final csvBytes = await BackupGeneral.pickCSVFileAndGetContent();
-      if (csvBytes == null) return;
+      if (csvBytes == null) return false;
 
       final books = _parseCSV(csvBytes);
       if (books == null) {
         BackupGeneral.showInfoSnackbar(LocaleKeys.csv_not_valid.tr());
-        return;
+        return false;
       }
 
       final importedBooksIDs = await bookCubit.importAdditionalBooks(books);
 
-      if (!context.mounted) return;
+      if (!context.mounted) return true;
       BackupGeneral.showRestoreMissingCoversDialog(
         bookIDs: importedBooksIDs,
         context: context,
       );
+      return true;
     } catch (e) {
       BackupGeneral.showInfoSnackbar(e.toString());
+      return false;
     }
   }
 

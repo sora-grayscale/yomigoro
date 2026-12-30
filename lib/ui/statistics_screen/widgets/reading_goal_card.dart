@@ -37,7 +37,8 @@ class ReadingGoalCard extends StatefulWidget {
   State<ReadingGoalCard> createState() => _ReadingGoalCardState();
 }
 
-class _ReadingGoalCardState extends State<ReadingGoalCard> {
+class _ReadingGoalCardState extends State<ReadingGoalCard>
+    with AutomaticKeepAliveClientMixin {
   static const int booksStep = 1;
   static const int pagesStep = 500;
   static const double inputHeight = 48;
@@ -49,6 +50,10 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
   bool _isEditing = false;
   bool _showPagesGoal = false;
 
+  // what is typed is there after a swipe to another page
+  @override
+  bool get wantKeepAlive => _isEditing;
+
   bool get _hasGoal => widget.booksTarget != null || widget.pagesTarget != null;
 
   void _startEditing() {
@@ -59,11 +64,13 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
       _showPagesGoal = widget.pagesTarget != null;
       _isEditing = true;
     });
+    updateKeepAlive();
   }
 
   void _stopEditing() {
     FocusScope.of(context).unfocus();
     setState(() => _isEditing = false);
+    updateKeepAlive();
   }
 
   void _changeValue(TextEditingController controller, int change) {
@@ -145,6 +152,7 @@ class _ReadingGoalCardState extends State<ReadingGoalCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     if (widget.isCompact && !_isEditing) {
       return _buildCompactButton();
     }

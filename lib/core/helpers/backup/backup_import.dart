@@ -11,7 +11,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_covers.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
-import 'package:openreads/logic/cubit/backup_progress_cubit.dart';
 import 'package:openreads/ui/home_screen/home_screen.dart';
 import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
@@ -22,6 +21,7 @@ import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/helpers/backup/backup.dart';
 import 'package:openreads/core/helpers/backup/book_records.dart';
 import 'package:openreads/core/helpers/backup/restore_plan.dart';
+import 'package:openreads/core/helpers/backup/restore_progress.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/challenge_bloc/challenge_bloc.dart';
 import 'package:openreads/main.dart';
@@ -93,41 +93,43 @@ class BackupImport {
   static int restores = 0;
 
   /// One at a time: they would take each other's files
-  static Future<void> _alone(Future<void> Function() restore) async {
-    if (_restoring) return;
+  static Future<bool> _alone(Future<bool> Function() restore) async {
+    if (_restoring) return false;
     _restoring = true;
     restores++;
     try {
-      await restore();
+      return await restore();
     } finally {
       _restoring = false;
     }
   }
 
-  static Future<void> restoreLocalBackupLegacyStorage(BuildContext context) =>
+  /// Whether the library was replaced
+  static Future<bool> restoreLocalBackupLegacyStorage(BuildContext context) =>
       _alone(() => _restoreLegacyStorage(context));
 
-  static Future<void> restoreLocalBackup(BuildContext context) =>
+  /// Whether the library was replaced
+  static Future<bool> restoreLocalBackup(BuildContext context) =>
       _alone(() => _restore(context));
 
-  static Future<void> _restoreLegacyStorage(BuildContext context) async {
+  static Future<bool> _restoreLegacyStorage(BuildContext context) async {
     final tmpDir = _freshTmpDir();
 
     try {
       final archivePath = await BackupGeneral.openFilePicker(context);
-      if (archivePath == null || !context.mounted) return;
+      if (archivePath == null || !context.mounted) return false;
 
       if (archivePath.contains('Openreads-4-')) {
-        await _restoreBackupVersion4(
+        await whileRestoring(
           context,
-          archivePath: archivePath,
-          tmpPath: tmpDir,
+          (tell) => _restoreBackupVersion4(context, tell,
+              archivePath: archivePath, tmpPath: tmpDir),
         );
       } else if (archivePath.contains('openreads_3_')) {
-        await _restoreBackupVersion3(
+        await whileRestoring(
           context,
-          archivePath: archivePath,
-          tmpPath: tmpDir,
+          (tell) => _restoreBackupVersion3(context, tell,
+              archivePath: archivePath, tmpPath: tmpDir),
         );
       } else {
         // Because file name is not always possible to read
@@ -137,19 +139,21 @@ class BackupImport {
         if (infoFileVersion == 5) {
           if (!await _restoreBackupVersion5(
               context, File(archivePath).readAsBytesSync(), tmpDir)) {
-            return;
+            return false;
           }
         } else {
           BackupGeneral.showInfoSnackbar(LocaleKeys.backup_not_valid.tr());
-          return;
+          return false;
         }
       }
 
       BackupGeneral.showInfoSnackbar(_takeRestoreMessage());
 
       if (context.mounted) _showHome(context);
+      return true;
     } catch (e) {
       BackupGeneral.showInfoSnackbar(e.toString());
+      return false;
     }
   }
 
@@ -159,7 +163,7 @@ class BackupImport {
         (_) => false,
       );
 
-  static Future<void> _restore(BuildContext context) async {
+  static Future<bool> _restore(BuildContext context) async {
     final tmpDir = _freshTmpDir();
 
     try {
@@ -169,23 +173,23 @@ class BackupImport {
 
         final pickedFile = await safUtil.pickFile();
 
-        if (pickedFile == null) return;
+        if (pickedFile == null) return false;
 
         final file = await safStream.readFileBytes(pickedFile.uri);
-        if (!context.mounted) return;
+        if (!context.mounted) return false;
 
         // Backups v3 and v4 are recognized by their file name
         if (pickedFile.name.contains('Openreads-4-')) {
-          await _restoreBackupVersion4(
+          await whileRestoring(
             context,
-            archiveFile: file,
-            tmpPath: tmpDir,
+            (tell) => _restoreBackupVersion4(context, tell,
+                archiveFile: file, tmpPath: tmpDir),
           );
         } else if (pickedFile.name.contains('openreads_3_')) {
-          await _restoreBackupVersion3(
+          await whileRestoring(
             context,
-            archiveFile: file,
-            tmpPath: tmpDir,
+            (tell) => _restoreBackupVersion3(context, tell,
+                archiveFile: file, tmpPath: tmpDir),
           );
         } else {
           // Because file name is not always possible to read
@@ -193,42 +197,44 @@ class BackupImport {
           final infoFileVersion = _checkInfoFileVersion(file, tmpDir);
           if (infoFileVersion == 5) {
             if (!await _restoreBackupVersion5(context, file, tmpDir)) {
-              return;
+              return false;
             }
           } else {
             BackupGeneral.showInfoSnackbar(LocaleKeys.backup_not_valid.tr());
-            return;
+            return false;
           }
         }
       } else {
         final pickedFile = await FilePicker.pickFile();
 
-        if (pickedFile == null) return;
+        if (pickedFile == null) return false;
 
         final file = await pickedFile.readAsBytes();
-        if (!context.mounted) return;
+        if (!context.mounted) return false;
 
         // app was ported to other platforms after backup 5 was introduced
         final infoFileVersion = _checkInfoFileVersion(file, tmpDir);
         if (infoFileVersion == null) {
           BackupGeneral.showInfoSnackbar(LocaleKeys.internal_error.tr());
-          return;
+          return false;
         }
         if (infoFileVersion == 5) {
           if (!await _restoreBackupVersion5(context, file, tmpDir)) {
-            return;
+            return false;
           }
         } else {
           BackupGeneral.showInfoSnackbar(LocaleKeys.backup_not_valid.tr());
-          return;
+          return false;
         }
       }
 
       BackupGeneral.showInfoSnackbar(_takeRestoreMessage());
 
       if (context.mounted) _showHome(context);
+      return true;
     } catch (e) {
       BackupGeneral.showInfoSnackbar(e.toString());
+      return false;
     }
   }
 
@@ -239,10 +245,8 @@ class BackupImport {
   ) async {
     final RestorePlan plan;
     try {
-      final archive =
-          ZipDecoder().decodeBytes(archiveBytes, throwOnError: true);
-      extractArchiveToDiskSync(archive, tmpPath.path, throwOnError: true);
-      plan = await compute(RestorePlan.read, tmpPath);
+      plan = await whileRestoring(context,
+          (_) => compute(_readVersion5, MapEntry(archiveBytes, tmpPath)));
     } catch (_) {
       BackupGeneral.showInfoSnackbar(LocaleKeys.restore_invalid_data.tr());
       return false;
@@ -252,17 +256,32 @@ class BackupImport {
     }
     final challenges = _readChallenges(tmpPath);
     final challengeBloc = BlocProvider.of<ChallengeBloc>(context);
-    await _replaceLibrary(plan.books, plan.covers, 0,
-        log: plan.log,
-        memos: plan.memos,
-        diary: plan.diary,
-        diaryCovers: plan.diaryCovers);
-    _replaceChallenges(challengeBloc, challenges);
+    await whileRestoring(context, (_) async {
+      await _replaceLibrary(plan.books, plan.covers, 0,
+          log: plan.log,
+          memos: plan.memos,
+          diary: plan.diary,
+          diaryCovers: plan.diaryCovers);
+      _replaceChallenges(challengeBloc, challenges);
+    });
     return true;
   }
 
+  // both of another isolate, for the screen not to stand still: only files
+  // are written, to the folder of this restore
+  static void _extract(MapEntry<Uint8List, Directory> backup) {
+    final archive = ZipDecoder().decodeBytes(backup.key, throwOnError: true);
+    extractArchiveToDiskSync(archive, backup.value.path, throwOnError: true);
+  }
+
+  static RestorePlan _readVersion5(MapEntry<Uint8List, Directory> backup) {
+    _extract(backup);
+    return RestorePlan.read(backup.value);
+  }
+
   static Future<void> _restoreBackupVersion4(
-    BuildContext context, {
+    BuildContext context,
+    ValueChanged<String> tell, {
     String? archivePath,
     Uint8List? archiveFile,
     required Directory tmpPath,
@@ -277,8 +296,7 @@ class BackupImport {
       return;
     }
 
-    final archive = ZipDecoder().decodeBytes(archiveBytes, throwOnError: true);
-    extractArchiveToDiskSync(archive, tmpPath.path, throwOnError: true);
+    await compute(_extract, MapEntry(archiveBytes, tmpPath));
 
     final books = splitBookRecords(
         await File('${tmpPath.path}/books.backup').readAsString());
@@ -289,9 +307,7 @@ class BackupImport {
     final booksCount = books.length;
     int restoredBooks = 0;
 
-    context
-        .read<BackupProgressCubit>()
-        .updateString('$restoredBooks/$booksCount ${LocaleKeys.restored.tr()}');
+    tell('$restoredBooks/$booksCount');
 
     // every book is read before the library is replaced
     final newBooks = <Book>[];
@@ -313,9 +329,7 @@ class BackupImport {
         covers.add(cover);
         restoredBooks++;
 
-        // ignore: use_build_context_synchronously
-        context.read<BackupProgressCubit>().updateString(
-            '$restoredBooks/$booksCount ${LocaleKeys.restored.tr()}');
+        tell('$restoredBooks/$booksCount');
       } catch (e) {
         skipped++;
       }
@@ -326,7 +340,8 @@ class BackupImport {
   }
 
   static Future<void> _restoreBackupVersion3(
-    BuildContext context, {
+    BuildContext context,
+    ValueChanged<String> tell, {
     String? archivePath,
     Uint8List? archiveFile,
     required Directory tmpPath,
@@ -340,19 +355,16 @@ class BackupImport {
       return;
     }
 
-    final archive = ZipDecoder().decodeBytes(archiveBytes, throwOnError: true);
-    extractArchiveToDiskSync(archive, tmpPath.path, throwOnError: true);
+    await compute(_extract, MapEntry(archiveBytes, tmpPath));
 
     if (!context.mounted) return;
-    final progress = context.read<BackupProgressCubit>();
     final challengeBloc = BlocProvider.of<ChallengeBloc>(context);
     final challenges = await readChallengesVersion3(tmpPath);
     final covers = <Uint8List?>[];
     final books = await readVersion3(
       tmpPath,
       covers,
-      onBook: (count, all) =>
-          progress.updateString('$count/$all ${LocaleKeys.restored.tr()}'),
+      onBook: (count, all) => tell('$count/$all'),
     );
 
     await _replaceLibrary(books, covers, 0);

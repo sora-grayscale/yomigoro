@@ -112,13 +112,15 @@ class _AddBookScreenState extends State<AddBookScreen> {
   late final bool _hadCover;
   late final String? _blurHashAtStart;
 
-  bool get _hasChanges =>
+  bool get _hasChanges => _bookChanged || _tagsCtrl.text.trim().isNotEmpty;
+
+  bool get _bookChanged =>
       _changedBeforeFill ||
       (_unchanged != null && !mapEquals(_snapshot(), _unchanged));
 
   // details from the search aren't the user's changes
   void _beforeFill() {
-    if (_hasChanges) _changedBeforeFill = true;
+    if (_bookChanged) _changedBeforeFill = true;
   }
 
   void _afterFill() => _unchanged = _snapshot();
@@ -221,8 +223,10 @@ class _AddBookScreenState extends State<AddBookScreen> {
     return false;
   }
 
-  void _saveNewBook(Book book) async {
+  void _saveNewBook() async {
     FocusManager.instance.primaryFocus?.unfocus();
+    _addTypedTag();
+    var book = context.read<EditBookCubit>().state;
 
     if (!_validate()) return;
     if (!await _confirmIfAlreadyInLibrary(book)) return;
@@ -260,8 +264,10 @@ class _AddBookScreenState extends State<AddBookScreen> {
     );
   }
 
-  void _updateBook(Book book) async {
+  void _updateBook() async {
     FocusManager.instance.primaryFocus?.unfocus();
+    _addTypedTag();
+    var book = context.read<EditBookCubit>().state;
 
     if (!_validate()) return;
     if (await _checkIfWaitForCoverDownload(context) == true) return;
@@ -574,16 +580,18 @@ class _AddBookScreenState extends State<AddBookScreen> {
   }
 
   void _addNewTag() {
-    final tag = _tagsCtrl.text;
-
-    if (tag.isEmpty) {
+    if (_tagsCtrl.text.isEmpty) {
       FocusManager.instance.primaryFocus?.unfocus();
       return;
     }
+    _addTypedTag();
+  }
 
-    context.read<EditBookCubit>().addNewTag(_tagsCtrl.text);
-
-    _tagsCtrl.clear();
+  // also when saving, for one typed and not confirmed
+  void _addTypedTag() {
+    final tag = _tagsCtrl.text.replaceAll('|', '').trim();
+    if (tag.isNotEmpty) context.read<EditBookCubit>().addNewTag(tag);
+    if (_tagsCtrl.text.isNotEmpty) _tagsCtrl.clear();
   }
 
   void _unselectTag(String tag) {
@@ -735,9 +743,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
             BlocBuilder<EditBookCubit, Book>(
               builder: (context, state) {
                 return TextButton(
-                  onPressed: (state.id != null)
-                      ? () => _updateBook(state)
-                      : () => _saveNewBook(state),
+                  onPressed: state.id != null ? _updateBook : _saveNewBook,
                   child: Text(
                     LocaleKeys.save.tr(),
                     style: const TextStyle(fontSize: 16),
@@ -1053,9 +1059,8 @@ class _AddBookScreenState extends State<AddBookScreen> {
                       child: BlocBuilder<EditBookCubit, Book>(
                         builder: (context, state) {
                           return FilledButton(
-                            onPressed: (state.id != null)
-                                ? () => _updateBook(state)
-                                : () => _saveNewBook(state),
+                            onPressed:
+                                state.id != null ? _updateBook : _saveNewBook,
                             style: ButtonStyle(
                               shape: WidgetStateProperty.all(
                                   RoundedRectangleBorder(
@@ -1081,11 +1086,15 @@ class _AddBookScreenState extends State<AddBookScreen> {
 
     // back goes back at once when nothing was changed, and asks otherwise
     return BlocBuilder<EditBookCubit, Book>(
-      builder: (context, _) => PopScope(
-        canPop: !_hasChanges,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _confirmLeave();
-        },
+      builder: (context, _) => ListenableBuilder(
+        listenable: _tagsCtrl,
+        builder: (context, child) => PopScope(
+          canPop: !_hasChanges,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _confirmLeave();
+          },
+          child: child!,
+        ),
         child: content,
       ),
     );

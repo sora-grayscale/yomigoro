@@ -129,12 +129,72 @@ class Diary {
   }
 
   /// Adds works from a file (docs/media-diary.md, 取り込み): the works and
-  /// entries [mergeDiaryImport] gave, then their covers
-  static Future<void> add(
+  /// entries [mergeDiaryImport] gave, then their covers. What is returned
+  /// takes them back, but for what was changed since.
+  static Future<Future<void> Function()> add(
       DiaryImport import, Map<String, List<int>> covers) async {
+    final before = {for (final work in current.value.works) work['id']: work};
+    // of works there already, null for one without
+    final had = <String, List<int>?>{};
+    for (final id in covers.keys) {
+      if (before[id] == null) continue;
+      had[id] = await (await DiaryCovers.ownOf(id))?.file.readAsBytes();
+    }
     await _db.addAll(import.works, import.entries);
     for (final entry in covers.entries) {
       await DiaryCovers.setOwn(entry.key, entry.value);
+    }
+    await load();
+    return () => _takeBack(import, covers, before, had);
+  }
+
+  static Future<void> _takeBack(
+      DiaryImport import,
+      Map<String, List<int>> covers,
+      Map<Object?, DiaryRow> before,
+      Map<String, List<int>?> had) async {
+    // whether the cover is still the one the file had, or none
+    Future<bool> covered(String id) async => listEquals(
+        await (await DiaryCovers.ownOf(id))?.file.readAsBytes(), covers[id]);
+    // a row saved since has another time
+    final works = {for (final work in current.value.works) work['id']: work};
+    final entries = {
+      for (final entry in current.value.entries) entry['id']: entry,
+    };
+    final gone = <String>[
+      for (final entry in import.entries)
+        if (entries[entry['id']]?['updated'] == entry['updated'])
+          entry['id'] as String,
+    ];
+    final goneIds = gone.toSet();
+    final logged = {
+      for (final entry in entries.values)
+        if (!goneIds.contains(entry['id'])) entry['work_id'],
+    };
+    // one can be there twice, repeated in the file
+    final same = {
+      for (final work in import.works)
+        if (works[work['id']]?['updated'] == work['updated'])
+          work['id'] as String,
+    };
+    final made = [
+      for (final id in same)
+        if (before[id] == null && !logged.contains(id) && await covered(id)) id,
+    ];
+    await _db.takeBack(gone, made, [
+      for (final id in same)
+        if (before[id] != null) before[id]!,
+    ]);
+    for (final id in made) {
+      await DiaryCovers.deleteOwn(id);
+    }
+    for (final id in had.keys) {
+      // the work was deleted, or its cover changed since
+      if (works[id] == null || !await covered(id)) continue;
+      final image = had[id];
+      image == null
+          ? await DiaryCovers.removeOwn(id)
+          : await DiaryCovers.setOwn(id, image);
     }
     await load();
   }

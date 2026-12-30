@@ -60,114 +60,61 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     );
   }
 
-  _restoreBackup() async {
-    if (_checkIfMigrationIsOngoing()) return;
-    _setWelcomeState();
+  bool _bringing = false;
 
-    if (Platform.isAndroid) {
-      final androidInfo = await DeviceInfoPlugin().androidInfo;
-
-      if (androidInfo.version.sdkInt < 30) {
-        await BackupGeneral.requestStoragePermission(context);
-        await BackupImport.restoreLocalBackupLegacyStorage(context);
-      } else {
-        await BackupImport.restoreLocalBackup(context);
-      }
-    } else {
-      await BackupImport.restoreLocalBackup(context);
-    }
-  }
-
-  _importOpenreadsCsv() async {
-    if (_checkIfMigrationIsOngoing()) return;
-    _setWelcomeState();
-
-    if (Platform.isAndroid) {
-      final androidInfo = await DeviceInfoPlugin().androidInfo;
-
-      if (androidInfo.version.sdkInt < 30) {
-        await BackupGeneral.requestStoragePermission(context);
-        await CSVImportOpenreads.importCSVLegacyStorage(context);
-      } else {
-        await CSVImportOpenreads.importCSV(context);
-      }
-    } else if (Platform.isIOS) {
-      await CSVImportOpenreads.importCSV(context);
-    } else {
-      BackupGeneral.showInfoSnackbar(
-        LocaleKeys.action_not_supported_on_platform_error.tr(),
-      );
-    }
-  }
-
-  _importGoodreadsCsv() async {
-    if (_checkIfMigrationIsOngoing()) return;
-    _setWelcomeState();
-
-    if (Platform.isAndroid) {
-      final androidInfo = await DeviceInfoPlugin().androidInfo;
-
-      if (androidInfo.version.sdkInt < 30) {
-        await BackupGeneral.requestStoragePermission(context);
-        await CSVImportGoodreads.importCSVLegacyStorage(context);
-      } else {
-        await CSVImportGoodreads.importCSV(context);
-      }
-    } else if (Platform.isIOS) {
-      await CSVImportGoodreads.importCSV(context);
-    } else {
-      BackupGeneral.showInfoSnackbar(
-        LocaleKeys.action_not_supported_on_platform_error.tr(),
-      );
-    }
-  }
-
-  _importBookwyrmCsv() async {
-    if (_checkIfMigrationIsOngoing()) return;
-    _setWelcomeState();
-
-    if (Platform.isAndroid) {
-      final androidInfo = await DeviceInfoPlugin().androidInfo;
-
-      if (androidInfo.version.sdkInt < 30) {
-        await BackupGeneral.requestStoragePermission(context);
-        await CSVImportBookwyrm.importCSVLegacyStorage(context);
-      } else {
-        await CSVImportBookwyrm.importCSV(context);
-      }
-    } else if (Platform.isIOS) {
-      await CSVImportBookwyrm.importCSV(context);
-    } else {
-      BackupGeneral.showInfoSnackbar(
-        LocaleKeys.action_not_supported_on_platform_error.tr(),
-      );
-    }
-  }
-
-  Future<void> _importStoryGraphCsv() async {
-    if (_checkIfMigrationIsOngoing()) return;
-    _setWelcomeState();
-
-    if (Platform.isAndroid) {
-      final androidInfo = await DeviceInfoPlugin().androidInfo;
+  /// Books brought from elsewhere. The welcome is over only when there
+  /// were some: closing the picker leaves the choice for the next time.
+  Future<void> _bring(
+    Future<bool> Function(BuildContext context) bring, {
+    required Future<bool> Function(BuildContext context) legacy,
+  }) async {
+    if (_bringing || _checkIfMigrationIsOngoing()) return;
+    _bringing = true;
+    // this screen may be gone when the books are there
+    final welcome = context.read<WelcomeBloc>();
+    try {
+      final old = Platform.isAndroid &&
+          (await DeviceInfoPlugin().androidInfo).version.sdkInt < 30;
       if (!mounted) return;
-
-      if (androidInfo.version.sdkInt < 30) {
-        await BackupGeneral.requestStoragePermission(context);
-        if (!mounted) return;
-
-        await CSVImportStoryGraph.importCSVLegacyStorage(context);
-      } else {
-        await CSVImportStoryGraph.importCSV(context);
+      if (old) {
+        final granted = await BackupGeneral.requestStoragePermission(context);
+        if (!granted || !mounted) return;
       }
-    } else if (Platform.isIOS) {
-      await CSVImportStoryGraph.importCSV(context);
-    } else {
+      if (await (old ? legacy : bring)(context)) {
+        welcome.add(const ChangeWelcomeEvent(showWelcome: false));
+      }
+    } finally {
+      _bringing = false;
+    }
+  }
+
+  Future<void> _restoreBackup() => _bring(BackupImport.restoreLocalBackup,
+      legacy: BackupImport.restoreLocalBackupLegacyStorage);
+
+  Future<void> _import(
+    Future<bool> Function(BuildContext context) bring, {
+    required Future<bool> Function(BuildContext context) legacy,
+  }) async {
+    if (!Platform.isAndroid && !Platform.isIOS) {
       BackupGeneral.showInfoSnackbar(
         LocaleKeys.action_not_supported_on_platform_error.tr(),
       );
+      return;
     }
+    await _bring(bring, legacy: legacy);
   }
+
+  Future<void> _importOpenreadsCsv() => _import(CSVImportOpenreads.importCSV,
+      legacy: CSVImportOpenreads.importCSVLegacyStorage);
+
+  Future<void> _importGoodreadsCsv() => _import(CSVImportGoodreads.importCSV,
+      legacy: CSVImportGoodreads.importCSVLegacyStorage);
+
+  Future<void> _importBookwyrmCsv() => _import(CSVImportBookwyrm.importCSV,
+      legacy: CSVImportBookwyrm.importCSVLegacyStorage);
+
+  Future<void> _importStoryGraphCsv() => _import(CSVImportStoryGraph.importCSV,
+      legacy: CSVImportStoryGraph.importCSVLegacyStorage);
 
   _skipImportingBooks() {
     if (_checkIfMigrationIsOngoing()) return;

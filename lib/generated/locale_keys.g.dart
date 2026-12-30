@@ -380,6 +380,7 @@ abstract class LocaleKeys {
   static const add_volumes_to = 'add_volumes_to';
   static const add_volumes_hint = 'add_volumes_hint';
   static const volumes_added = 'volumes_added';
+  static const book_favourite = 'book_favourite';
   static const wanted_books = 'wanted_books';
   static const mark_bought = 'mark_bought';
   static const moved_to_for_later = 'moved_to_for_later';
@@ -580,6 +581,11 @@ abstract class LocaleKeys {
   static const keep_for_later = 'keep_for_later';
   static const scan_kept_offline = 'scan_kept_offline';
   static const remove_from_list = 'remove_from_list';
+  static const tags_add_typed = 'tags_add_typed';
+  static const library_check_failed = 'library_check_failed';
+  static const editions_load_failed = 'editions_load_failed';
+  static const cover_download_failed = 'cover_download_failed';
+  static const scan_removed_from_list = 'scan_removed_from_list';
   static const scan_inbox_count = 'scan_inbox_count';
   static const kept_for_later = 'kept_for_later';
   static const memos = 'memos';
@@ -726,6 +732,10 @@ abstract class LocaleKeys {
   static const diary_import_choose_none = 'diary_import_choose_none';
   static const diary_import_known_how = 'diary_import_known_how';
   static const diary_import_cancelled = 'diary_import_cancelled';
+  static const diary_import_reading = 'diary_import_reading';
+  static const diary_import_adding = 'diary_import_adding';
+  static const diary_work_saved = 'diary_work_saved';
+  static const diary_seen_in_month = 'diary_seen_in_month';
   static const diary_cover_open = 'diary_cover_open';
   static const diary_tmdb_key = 'diary_tmdb_key';
   static const diary_tmdb_key_note = 'diary_tmdb_key_note';
@@ -945,4 +955,6 @@ abstract class LocaleKeys {
   static const first_published = 'first_published';
   static const ol_work_id = 'ol_work_id';
   static const ol_edition_id = 'ol_edition_id';
+  static const friend_recommendation_hidden = 'friend_recommendation_hidden';
+  static const backup_restoring = 'backup_restoring';
 }

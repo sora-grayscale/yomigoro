@@ -629,48 +629,56 @@ class DatabaseController {
     await batch.commit(noResult: true);
   }
 
-  Future<List<Book>> getBooksWithSameTag(String tag) async {
+  // what is changed for many books at once. The reading goes with the
+  // author, it's of no other.
+  static const _bulkFields = [
+    ['author', 'author_reading'],
+    ['publisher'],
+    ['book_type'],
+    ['series_name'],
+    ['date_modified'],
+  ];
+
+  /// What a change of many books can change, to be given to
+  /// [restoreBulkFields]
+  Future<List<Map<String, Object?>>> getBulkFields(Set<int> ids) async {
     final db = await dbClient.db;
-
-    var result = await db.query(
-      "booksTable",
-      where: 'tags IS NOT NULL AND deleted = 0',
-      orderBy: 'publication_year ASC',
-    );
-
-    final booksWithTag = List<Book>.empty(growable: true);
-
-    if (result.isNotEmpty) {
-      final books = result.map((item) => Book.fromJSON(item)).toList();
-      for (final book in books) {
-        if (book.tags != null && book.tags!.isNotEmpty) {
-          for (final bookTag in book.tags!.split('|||||')) {
-            if (bookTag == tag) {
-              booksWithTag.add(book);
-            }
-          }
-        }
-      }
+    final batch = db.batch();
+    for (final id in ids) {
+      batch.query('booksTable',
+          columns: ['id', for (final fields in _bulkFields) ...fields],
+          where: 'id = ?',
+          whereArgs: [id]);
     }
-
-    return booksWithTag;
+    return [
+      for (final rows in await batch.commit())
+        ...(rows as List).cast<Map<String, Object?>>(),
+    ];
   }
 
-  Future<List<Book>> getBooksWithSamePublisher(String publisher) async {
+  /// Takes back what changed from [before] to [after], but not what was
+  /// changed again since
+  Future<void> restoreBulkFields(List<Map<String, Object?>> before,
+      List<Map<String, Object?>> after) async {
+    final changed = {for (final row in after) row['id']: row};
     final db = await dbClient.db;
-
-    var result = await db.query(
-      "booksTable",
-      where: 'deleted = 0 AND publisher IS NOT NULL',
-      orderBy: 'publication_year ASC',
-    );
-
-    final normalizedPublisher = normalizeForSearch(publisher);
-
-    return result
-        .map((item) => Book.fromJSON(item))
-        .where((book) =>
-            normalizeForSearch(book.publisher ?? '') == normalizedPublisher)
-        .toList();
+    final batch = db.batch();
+    for (final old in before) {
+      final now = changed[old['id']];
+      if (now == null) continue;
+      for (final fields in _bulkFields) {
+        if (fields.every((field) => old[field] == now[field])) continue;
+        batch.update(
+            'booksTable', {for (final field in fields) field: old[field]},
+            where: now[fields.first] == null
+                ? 'id = ? AND ${fields.first} IS NULL'
+                : 'id = ? AND ${fields.first} = ?',
+            whereArgs: [
+              old['id'],
+              if (now[fields.first] != null) now[fields.first],
+            ]);
+      }
+    }
+    await batch.commit(noResult: true);
   }
 }

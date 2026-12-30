@@ -188,10 +188,19 @@ class SeriesScreen extends StatelessWidget {
     );
     if (added == null || added.isEmpty) return;
 
-    await bookCubit.importAdditionalBooks(added);
-    messenger.showSnackBar(SnackBar(
-      content: Text(LocaleKeys.volumes_added.tr(args: ['${added.length}'])),
-    ));
+    final ids = (await bookCubit.importAdditionalBooks(added)).toSet();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        // the action is offered for a while, not until it's swiped away
+        persist: false,
+        duration: const Duration(seconds: 6),
+        content: Text(LocaleKeys.volumes_added.tr(args: ['${added.length}'])),
+        action: SnackBarAction(
+          label: LocaleKeys.undo.tr(),
+          onPressed: () => bookCubit.setDeleted(ids, true),
+        ),
+      ));
   }
 
   // kept as a tag on the newest volume, so it's in backups

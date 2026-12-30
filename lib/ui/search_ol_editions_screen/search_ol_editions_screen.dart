@@ -144,9 +144,9 @@ class _SearchOLEditionsScreenState extends State<SearchOLEditionsScreen> {
                     ],
                   ),
                 ),
-                // UniqueKey() is used to force the widget to rebuild
+                // loaded anew when it's of other editions
                 OLEditionsGrid(
-                  key: UniqueKey(),
+                  key: ValueKey(_onlyEditionsWithCovers),
                   editions: widget.editions,
                   saveEdition: _saveEdition,
                   onlyEditionsWithCovers: _onlyEditionsWithCovers,

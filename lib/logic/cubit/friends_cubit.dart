@@ -374,6 +374,9 @@ class FriendsCubit extends HydratedCubit<FriendsState> {
   void hide(Iterable<String> keys) =>
       emit(state.copyWith(hidden: {...state.hidden, ...keys}));
 
+  void unhide(Iterable<String> keys) =>
+      emit(state.copyWith(hidden: {...state.hidden}..removeAll(keys)));
+
   @override
   FriendsState? fromJson(Map<String, dynamic> json) {
     final scope = json['scope'];

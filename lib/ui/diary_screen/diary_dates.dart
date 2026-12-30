@@ -61,8 +61,10 @@ Future<String?> chooseDiaryDate(BuildContext context, String current) {
         );
       }
 
-      return SingleChildScrollView(
-        child: Column(
+      return SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             option(Icons.today_rounded, LocaleKeys.diary_today.tr(),
@@ -92,7 +94,7 @@ Future<String?> chooseDiaryDate(BuildContext context, String current) {
             option(Icons.help_outline_rounded, LocaleKeys.diary_no_date.tr(),
                 () async => ''),
           ],
-        ),
+        )),
       );
     },
   );

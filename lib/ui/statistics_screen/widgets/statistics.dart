@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/ui/common/surfaces.dart';
+import 'package:openreads/ui/common/swipe_pages.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/home_screen/widgets/kept_page.dart';
@@ -160,14 +161,21 @@ class _StatisticsState extends State<Statistics> {
               onYear: (value) => setState(() => _year = value),
             ),
             Expanded(
-              child: _buildPage(
-                context,
-                diary,
-                year,
-                of,
-                seen: year == null
-                    ? diary.entries.any((e) => e['type'] == diaryViewing)
-                    : seenYears.contains(year),
+              child: SwipePages<StatsOf>(
+                // anew when the choice comes or goes
+                key: ValueKey(both),
+                values: both ? StatsOf.values : const [StatsOf.all],
+                selected: of,
+                onSelected: (value) => Statistics.of.value = value,
+                builder: (context, of) => _buildPage(
+                  context,
+                  diary,
+                  year,
+                  of,
+                  seen: year == null
+                      ? diary.entries.any((e) => e['type'] == diaryViewing)
+                      : seenYears.contains(year),
+                ),
               ),
             ),
           ],

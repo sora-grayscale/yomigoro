@@ -141,6 +141,43 @@ void main() {
     expect(find.text('まだ観ていない映画'), findsNothing);
   });
 
+  testWidgets('the records and the queue are swiped between', (tester) async {
+    Diary.current.value = queue;
+    await pumpAt(tester, const DiaryScreen(), width: 412, scale: 1);
+    await tester.fling(_list.last, const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(DiaryScreen.queue.value, isTrue);
+    expect(find.text('まだ観ていない映画'), findsOneWidget);
+    expect(find.textContaining('湯屋の階段'), findsNothing);
+    await tester.fling(_list.last, const Offset(300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(DiaryScreen.queue.value, isFalse);
+    expect(find.textContaining('湯屋の階段'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a kind not on the side swiped to filters nothing there',
+      (tester) async {
+    Diary.current.value = DiaryFile([
+      _w(_spirited, 'アニメの作品', {'kind': 'anime'}),
+      _w(_long, 'ドラマの作品', {'kind': 'drama'}),
+      _w(_unseen, 'まだ観ていない映画', {'wanted': '2026-12-22T01:00:00Z'}),
+    ], [
+      _e(1, _spirited, {'date': '2026-12-20'}),
+      _e(2, _long, {'date': '2026-12-19'}),
+    ]);
+    await pumpAt(tester, const DiaryScreen(), width: 412, scale: 1);
+    await tester.tap(find.byTooltip('絞り込む'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'アニメ'));
+    await tester.pumpAndSettle();
+    expect(find.text('ドラマの作品'), findsNothing);
+    await tester.fling(_list.last, const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(DiaryScreen.queue.value, isTrue);
+    expect(find.text('まだ観ていない映画'), findsOneWidget);
+  });
+
   testWidgets('what is written of a work to see is with the records',
       (tester) async {
     Diary.current.value = DiaryFile(queue.works, [
@@ -208,6 +245,27 @@ void main() {
     await tester.tap(find.byTooltip('絞り込みをやめる'));
     await tester.pumpAndSettle();
     expect(find.byType(DiaryCoverImage), findsNWidgets(2));
+  });
+
+  testWidgets(
+      'the title typed is cleared alone, and the filter ended from home',
+      (tester) async {
+    Diary.current.value = queue;
+    await pumpAt(tester, const DiaryScreen(), width: 412, scale: 1);
+    await tester.tap(find.byTooltip('絞り込む'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'ない題名');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('消去'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.textContaining('湯屋の階段'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'ない題名');
+    await tester.pumpAndSettle();
+    DiaryScreen.filtering.value = false;
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('湯屋の階段'), findsOneWidget);
   });
 
   final going = DiaryFile([
@@ -1267,11 +1325,41 @@ void main() {
         expect(Diary.current.value.works.single['kind'], 'anime');
       });
 
+      testWidgets('what was saved is told, and undone', (tester) async {
+        await open(tester);
+        final work = _w(_spirited, '鬼滅の刃');
+        Diary.save(work: work);
+        await settle(tester, () => Diary.current.value.works.isNotEmpty);
+        await pumpAt(tester, const WorkScreen(workId: _spirited),
+            width: 412, scale: 1.0, messenger: snackbarKey);
+        await tester.tap(find.byTooltip('作品を編集'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.widgetWithText(TextField, '題名'), '無限列車編');
+        await tester.pump();
+        await save(tester);
+        expect(find.text('作品の変更を保存しました'), findsOneWidget);
+        expect(Diary.current.value.works.single['title'], '無限列車編');
+        await tester.tap(find.text('元に戻す'));
+        await settle(
+            tester, () => Diary.current.value.works.single['title'] == '鬼滅の刃');
+        expect(Diary.current.value.works.single, work);
+      });
+
+      testWidgets('saving stays above the keyboard', (tester) async {
+        await edit(tester, _w(_spirited, '鬼滅の刃'));
+        tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final save = find.widgetWithText(FilledButton, '保存');
+        expect(save.hitTestable(), findsOneWidget);
+        expect(tester.getBottomLeft(save).dy, lessThanOrEqualTo(480));
+      });
+
       testWidgets('a kind changed asks before closing', (tester) async {
         await edit(tester, _w(_spirited, '鬼滅の刃'));
         await tester.tap(find.widgetWithText(ChoiceChip, 'アニメ'));
         await tester.pump();
-        await tester.tap(find.widgetWithText(TextButton, 'キャンセル'));
+        await tester.tap(find.byTooltip('キャンセル'));
         await tester.pumpAndSettle();
         expect(find.text('変更を破棄しますか？'), findsOneWidget);
       });

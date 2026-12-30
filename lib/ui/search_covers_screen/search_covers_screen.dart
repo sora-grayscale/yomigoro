@@ -52,12 +52,15 @@ class _SearchCoversScreenState extends State<SearchCoversScreen> {
   int? _nextOffset;
 
   Future<List<String>> _fetchPage(int pageKey) async {
-    if (_token == null || _tokenQuery != searchQuery) {
+    final query = searchQuery;
+    if (_token == null || _tokenQuery != query) {
       await _getDuckDuckGoToken();
     }
 
     final newItems = await _getImageResults(pageKey);
 
+    // another search was begun, which goes on from its own
+    if (query != searchQuery) return [];
     _nextOffset = _getNextOffset(newItems['next']);
 
     final results = newItems['results'];
@@ -134,15 +137,9 @@ class _SearchCoversScreenState extends State<SearchCoversScreen> {
     searchQuery =
         '${widget.book.title} ${widget.book.author} ${LocaleKeys.book_cover.tr()}';
 
+    // what is typed is searched once it's submitted, or the next page would
+    // be of other words
     controller = TextEditingController(text: searchQuery);
-
-    controller.addListener(() {
-      setState(() {
-        if (searchQuery == controller.text) return;
-
-        searchQuery = controller.text;
-      });
-    });
   }
 
   @override
@@ -162,6 +159,7 @@ class _SearchCoversScreenState extends State<SearchCoversScreen> {
               controller: controller,
               keyboardType: TextInputType.text,
               maxLength: 256,
+              textInputAction: TextInputAction.search,
               onSubmitted: (_) {
                 setState(() {
                   searchQuery = controller.text;

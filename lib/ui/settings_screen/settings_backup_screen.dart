@@ -14,7 +14,6 @@ import 'package:openreads/main.dart' show dateFormat;
 import 'package:openreads/logic/bloc/migration_v1_to_v2_bloc/migration_v1_to_v2_bloc.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/bloc/theme_bloc/theme_bloc.dart';
-import 'package:openreads/logic/cubit/backup_progress_cubit.dart';
 import 'package:openreads/ui/welcome_screen/widgets/widgets.dart';
 import 'package:settings_ui/settings_ui.dart';
 
@@ -146,129 +145,98 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
   }
 
   @override
-  Widget build(BuildContext originalContext) {
-    return BlocProvider(
-      create: (context) => BackupProgressCubit(),
-      child: Builder(builder: (context) {
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(
-              LocaleKeys.backup.tr(),
-              style: const TextStyle(fontSize: 18),
-            ),
-          ),
-          body: Column(
-            children: [
-              BlocBuilder<BackupProgressCubit, String?>(
-                builder: (context, state) {
-                  if (state == null) return const SizedBox();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          LocaleKeys.backup.tr(),
+          style: const TextStyle(fontSize: 18),
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: BlocBuilder<ThemeBloc, ThemeState>(
+              builder: (context, state) {
+                late final bool amoledDark;
 
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const LinearProgressIndicator(),
-                            Container(
-                              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                              child: Text(
-                                state,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-              Expanded(
-                child: BlocBuilder<ThemeBloc, ThemeState>(
-                  builder: (context, state) {
-                    late final bool amoledDark;
+                if (state is SetThemeState) {
+                  amoledDark = state.amoledDark;
+                } else {
+                  amoledDark = false;
+                }
 
-                    if (state is SetThemeState) {
-                      amoledDark = state.amoledDark;
-                    } else {
-                      amoledDark = false;
-                    }
-
-                    return ValueListenableBuilder<AutoBackupState>(
-                      valueListenable: AutoBackup.state,
-                      builder: (context, auto, _) => SettingsList(
-                        contentPadding: const EdgeInsets.only(top: 10),
-                        darkTheme: SettingsThemeData(
-                          settingsListBackground: amoledDark
-                              ? Colors.black
-                              : Theme.of(context)
-                                  .colorScheme
-                                  .surfaceContainerLowest,
-                        ),
-                        lightTheme: SettingsThemeData(
-                          settingsListBackground: Theme.of(context)
+                return ValueListenableBuilder<AutoBackupState>(
+                  valueListenable: AutoBackup.state,
+                  builder: (context, auto, _) => SettingsList(
+                    contentPadding: const EdgeInsets.only(top: 10),
+                    darkTheme: SettingsThemeData(
+                      settingsListBackground: amoledDark
+                          ? Colors.black
+                          : Theme.of(context)
                               .colorScheme
                               .surfaceContainerLowest,
-                        ),
-                        sections: [
-                          _buildBackupSection(context, auto),
-                          SettingsSection(
-                            title: Text(
-                              LocaleKeys.csv.tr(),
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                            ),
-                            tiles: <SettingsTile>[
-                              _buildExportAsCSV(),
-                              _buildImportCSV(),
-                              _buildImportGoodreadsCSV(),
-                              _buildImportBookwyrmCSV(),
-                              _buildImportStoryGraphCSV(),
-                            ],
+                    ),
+                    lightTheme: SettingsThemeData(
+                      settingsListBackground:
+                          Theme.of(context).colorScheme.surfaceContainerLowest,
+                    ),
+                    sections: [
+                      _buildBackupSection(context, auto),
+                      SettingsSection(
+                        title: Text(
+                          LocaleKeys.csv.tr(),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
+                        ),
+                        tiles: <SettingsTile>[
+                          _buildExportAsCSV(),
+                          _buildImportCSV(),
+                          _buildImportGoodreadsCSV(),
+                          _buildImportBookwyrmCSV(),
+                          _buildImportStoryGraphCSV(),
                         ],
                       ),
-                    );
-                  },
-                ),
-              ),
-              BlocBuilder<MigrationV1ToV2Bloc, MigrationV1ToV2State>(
-                builder: (context, migrationState) {
-                  if (migrationState is MigrationOnging) {
-                    return MigrationNotification(
-                      done: migrationState.done,
-                      total: migrationState.total,
-                    );
-                  } else if (migrationState is MigrationFailed) {
-                    return MigrationNotification(
-                      error: migrationState.error,
-                    );
-                  } else if (migrationState is MigrationSucceded) {
-                    return const MigrationNotification(
-                      success: true,
-                    );
-                  }
-
-                  return const SizedBox();
-                },
-              ),
-            ],
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
-        );
-      }),
+          BlocBuilder<MigrationV1ToV2Bloc, MigrationV1ToV2State>(
+            builder: (context, migrationState) {
+              if (migrationState is MigrationOnging) {
+                return MigrationNotification(
+                  done: migrationState.done,
+                  total: migrationState.total,
+                );
+              } else if (migrationState is MigrationFailed) {
+                return MigrationNotification(
+                  error: migrationState.error,
+                );
+              } else if (migrationState is MigrationSucceded) {
+                return const MigrationNotification(
+                  success: true,
+                );
+              }
+
+              return const SizedBox();
+            },
+          ),
+        ],
+      ),
     );
   }
 
+  // seen to wait while another is done
+  bool _free([_Task? task]) => _active == null || _active == task;
+
   SettingsTile _buildV1ToV2Migration(BuildContext context) {
     return SettingsTile(
+      enabled: _free(),
       title: Text(
         LocaleKeys.migration_v1_to_v2_retrigger.tr(),
         style: TextStyle(
@@ -342,6 +310,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
       description: Text(
         '${LocaleKeys.restore_backup_description_1.tr()}\n${LocaleKeys.restore_backup_description_2.tr()}',
       ),
+      enabled: _free(_Task.restore),
       onPressed: (context) {
         showDialog(
           context: context,
@@ -416,6 +385,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
           ].join('\n'),
         ),
       ),
+      enabled: _free(_Task.share),
       onPressed: (context) => _run(context, _Task.share),
     );
   }
@@ -447,6 +417,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
           LocaleKeys.create_local_backup_description.tr(),
         ),
       ),
+      enabled: _free(_Task.save),
       onPressed: (context) => _run(context, _Task.save),
     );
   }
@@ -478,6 +449,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
           LocaleKeys.export_csv_description_1.tr(),
         ),
       ),
+      enabled: _free(_Task.exportCsv),
       onPressed: (context) => _run(context, _Task.exportCsv),
     );
   }
@@ -503,6 +475,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
               )
             : const FaIcon(FontAwesomeIcons.g),
       ),
+      enabled: _free(_Task.goodreads),
       onPressed: (context) => _run(context, _Task.goodreads),
     );
   }
@@ -528,6 +501,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
               )
             : const FaIcon(FontAwesomeIcons.b),
       ),
+      enabled: _free(_Task.bookwyrm),
       onPressed: (context) => _run(context, _Task.bookwyrm),
     );
   }
@@ -553,6 +527,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
               )
             : const FaIcon(FontAwesomeIcons.s),
       ),
+      enabled: _free(_Task.storyGraph),
       onPressed: (context) => _run(context, _Task.storyGraph),
     );
   }
@@ -583,6 +558,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
                 height: 24,
               ),
       ),
+      enabled: _free(_Task.openreads),
       onPressed: (context) => _run(context, _Task.openreads),
     );
   }
@@ -600,6 +576,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
   // files of an app are gone with it
   List<AbstractSettingsTile> _buildAutoBackup(AutoBackupState auto) => [
         SettingsTile.switchTile(
+          enabled: _free(),
           initialValue: auto.on,
           onToggle: (on) =>
               on ? _chooseFolder(this.context) : AutoBackup.turnOff(),
@@ -619,6 +596,7 @@ class _SettingsBackupScreenState extends State<SettingsBackupScreen> {
         ),
         if (auto.on)
           SettingsTile(
+            enabled: _free(),
             leading: const Icon(Icons.folder_open_rounded),
             title: Text(LocaleKeys.auto_backup_folder.tr(),
                 style: const TextStyle(fontSize: 16)),

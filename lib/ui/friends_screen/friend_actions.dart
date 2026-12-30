@@ -317,33 +317,63 @@ String _problemText(CardImportProblem problem, Friend? existing) {
   }
 }
 
+/// Not recommended again, unless that is undone
+void hideRecommendation(BuildContext context, Recommendation recommendation) {
+  final cubit = context.read<FriendsCubit>()..hide(recommendation.keys);
+  _tellWithUndo(LocaleKeys.friend_recommendation_hidden.tr(),
+      () => cubit.unhide(recommendation.keys));
+}
+
+void _tellWithUndo(String text, VoidCallback undo) => snackbarKey.currentState
+  ?..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(
+    persist: false,
+    duration: const Duration(seconds: 6),
+    content: Text(text),
+    action: SnackBarAction(label: LocaleKeys.undo.tr(), onPressed: undo),
+  ));
+
 // books being added, not twice if tapped twice
 final _adding = <CardBook>{};
 
 /// Adds a book a friend has to my wanted books
 Future<void> addFriendBookToWanted(BuildContext context, CardBook book) async {
-  // kept after it's added, the list may not have changed yet
   if (!_adding.add(book)) return;
+  final int id;
   try {
-    await _addToWanted(context, book);
+    id = await _addToWanted(context, book);
   } catch (_) {
-    _adding.remove(book);
     errorSnackBar(LocaleKeys.internal_error.tr());
+    return;
+  } finally {
+    _adding.remove(book);
+  }
+  _tellWithUndo(LocaleKeys.added_to_wanted.tr(), () async {
+    try {
+      await bookCubit.setDeleted({id}, true);
+    } catch (_) {
+      errorSnackBar(LocaleKeys.undo_add_failed.tr());
+    }
+  });
+
+  // the book is there without a cover when there's none; checked on the
+  // card, it's put in the URL of the cover
+  final isbn = book.isbn;
+  if (isbn != null && isbn.isNotEmpty) {
+    await CoverFetcher.instance.fetch(id, CoverFetcher.urlsForISBN(isbn));
   }
 }
 
-Future<void> _addToWanted(BuildContext context, CardBook book) async {
+Future<int> _addToWanted(BuildContext context, CardBook book) async {
   final defaultTags = context.read<DefaultBookTagsCubit>().state;
   final format = context.read<DefaultBooksFormatCubit>().state;
   final now = DateTime.now();
-  // checked on the card, it's put in the URL of the cover
-  final isbn = book.isbn;
 
   final newBook = Book(
     title: book.title,
     subtitle: book.subtitle,
     author: book.author,
-    isbn: isbn,
+    isbn: book.isbn,
     seriesName: book.seriesName,
     seriesVolume: book.seriesVolume,
     pages: book.pages,
@@ -355,13 +385,8 @@ Future<void> _addToWanted(BuildContext context, CardBook book) async {
     dateModified: now,
   );
 
-  final id = await bookCubit.addBook(newBook);
-  snackbarKey.currentState
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(LocaleKeys.added_to_wanted.tr())));
-
-  // the book is there without a cover when there's none
-  if (isbn != null && isbn.isNotEmpty) {
-    await CoverFetcher.instance.fetch(id, CoverFetcher.urlsForISBN(isbn));
-  }
+  final id = await bookCubit.addBook(newBook, refreshBooks: false);
+  // the lists have it before it can be added again
+  await bookCubit.refreshAllBooks();
+  return id;
 }

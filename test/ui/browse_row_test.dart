@@ -241,8 +241,12 @@ void main() {
     expect(find.text('4冊'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
 
-    // books are chosen, a series isn't
+    // a series is chosen with all of its volumes, and let go of so
     await tester.longPress(find.bySemanticsLabel('鋼の錬金術師 3、荒川弘'));
+    await tester.pump();
+    expect(selected.state, unorderedEquals([1, 2, 3]));
+    await tester.tap(find.bySemanticsLabel('鋼の錬金術師 3、荒川弘'));
+    await tester.pump();
     expect(selected.state, isEmpty);
     await tester.longPress(find.bySemanticsLabel('銀の匙、荒川 弘 著'));
     await tester.pump();

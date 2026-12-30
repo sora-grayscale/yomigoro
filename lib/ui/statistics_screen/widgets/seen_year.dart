@@ -8,6 +8,7 @@ import 'package:openreads/main.dart';
 import 'package:openreads/ui/diary_screen/diary_cover.dart';
 import 'package:openreads/ui/diary_screen/diary_motion.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
+import 'package:openreads/ui/statistics_screen/seen_month_screen.dart';
 import 'package:openreads/ui/statistics_screen/widgets/month_chart.dart';
 import 'package:openreads/ui/statistics_screen/widgets/stat_figures.dart';
 import 'package:openreads/ui/statistics_screen/widgets/stat_section.dart';
@@ -76,6 +77,12 @@ class SeenYear extends StatelessWidget {
               valueText: (number) =>
                   (episodes ? LocaleKeys.diary_count : LocaleKeys.diary_times)
                       .tr(args: [number]),
+              onMonthTap: (month) => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SeenMonthScreen(year: year, month: month),
+                ),
+              ),
             ),
           ),
         if (!figuresOnly && liked.isNotEmpty)

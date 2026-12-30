@@ -42,6 +42,23 @@ void main() {
     );
   });
 
+  test('a book taken off is put back where it was', () async {
+    await ScanInbox.add(['9784101010014', '9784062748681', '9784167158057']);
+    final entry = ScanInbox.entries.value[1];
+    await ScanInbox.remove([entry.isbn]);
+    await ScanInbox.restore(entry, 1);
+    await ScanInbox.restore(entry, 0);
+    expect(_isbns(), ['9784167158057', '9784062748681', '9784101010014']);
+  });
+
+  test('wanted or not can be chosen later, and is kept', () async {
+    await ScanInbox.add(['9784101010014', '9784062748681']);
+    await ScanInbox.setWanted(['9784101010014'], true);
+    ScanInbox.resetForTesting();
+    await ScanInbox.load();
+    expect(ScanInbox.entries.value.map((e) => e.wanted), [false, true]);
+  });
+
   test('a list that can not be read is started again', () async {
     SharedPreferences.setMockInitialValues({
       'scan_inbox': '[{"isbn": "9784101010014", "at": 1}, {"isbn": 3}, "x"',

@@ -42,22 +42,11 @@ class SetBookListsOrderScreen extends StatelessWidget {
                 builder: (context, tabs) {
               return ReorderableListView(
                 proxyDecorator: proxyDecorator,
+                buildDefaultDragHandles: false,
                 padding: const EdgeInsets.symmetric(horizontal: 0),
                 children: <Widget>[
-                  for (final tab in tabs.order)
-                    SwitchListTile(
-                      key: ValueKey(tab),
-                      title: Text(tab.title),
-                      secondary: const Icon(Icons.drag_handle_rounded),
-                      value: !tabs.hidden.contains(tab),
-                      // one is always there
-                      onChanged: tabs.order.length - tabs.hidden.length == 1 &&
-                              !tabs.hidden.contains(tab)
-                          ? null
-                          : (shown) => context
-                              .read<BookListsOrderCubit>()
-                              .setShown(tab, shown),
-                    ),
+                  for (var i = 0; i < tabs.order.length; i++)
+                    _tile(context, tabs, i),
                 ],
                 onReorder: (int oldIndex, int newIndex) => context
                     .read<BookListsOrderCubit>()
@@ -70,6 +59,35 @@ class SetBookListsOrderScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _tile(BuildContext context, ShelfTabs tabs, int index) {
+    final tab = tabs.order[index];
+    return SwitchListTile(
+      key: ValueKey(tab),
+      // long pressed, as before; the handle moves it at once
+      title: ReorderableDelayedDragStartListener(
+        index: index,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(tab.title),
+        ),
+      ),
+      secondary: ReorderableDragStartListener(
+        index: index,
+        child: const SizedBox.square(
+          dimension: 48,
+          child: Icon(Icons.drag_handle_rounded),
+        ),
+      ),
+      value: !tabs.hidden.contains(tab),
+      // one is always there
+      onChanged: tabs.order.length - tabs.hidden.length == 1 &&
+              !tabs.hidden.contains(tab)
+          ? null
+          : (shown) => context.read<BookListsOrderCubit>().setShown(tab, shown),
     );
   }
 }
