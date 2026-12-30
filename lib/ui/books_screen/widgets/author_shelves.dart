@@ -10,6 +10,7 @@ import 'package:openreads/logic/cubit/selected_books_cubit.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/book_screen/book_screen.dart';
 import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
+import 'package:openreads/ui/books_screen/widgets/book_selection.dart';
 import 'package:openreads/ui/diary_screen/diary_style.dart';
 import 'package:openreads/ui/series_screen/series_screen.dart';
 import 'package:openreads/ui/similiar_books_screen/similiar_books_screen.dart';
@@ -60,10 +61,8 @@ class _AuthorShelvesState extends State<AuthorShelves>
   void _open(Book book) {
     final group = widget.seriesGroups[book.id];
     final selecting = context.read<SelectedBooksCubit>().state.isNotEmpty;
-    if (book.id == null || (group != null && selecting)) return;
-    if (selecting) {
-      return context.read<SelectedBooksCubit>().onBookPressed(book.id!);
-    }
+    if (book.id == null) return;
+    if (selecting) return _select(book);
     if (group == null) context.read<CurrentBookCubit>().setBook(book);
     Navigator.push(
       context,
@@ -80,8 +79,9 @@ class _AuthorShelvesState extends State<AuthorShelves>
   }
 
   void _select(Book book) {
-    if (book.id == null || widget.seriesGroups[book.id] != null) return;
-    context.read<SelectedBooksCubit>().onBookPressed(book.id!);
+    if (book.id == null) return;
+    toggleBookSelected(
+        context.read<SelectedBooksCubit>(), book, widget.seriesGroups[book.id]);
   }
 
   String _heroTag(Book book) =>
@@ -218,7 +218,7 @@ class _AuthorShelvesState extends State<AuthorShelves>
 
   Widget _cover(Book book, List<int> selected, {double width = _coverWidth}) {
     final colors = Theme.of(context).colorScheme;
-    final chosen = selected.contains(book.id);
+    final chosen = isBookSelected(selected, book, widget.seriesGroups[book.id]);
     final volumes = widget.seriesGroups[book.id]?.books.length;
     final cover = Stack(fit: StackFit.expand, children: [
       BookCover(

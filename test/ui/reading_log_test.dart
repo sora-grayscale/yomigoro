@@ -130,6 +130,24 @@ void main() {
     expect(find.text('読了 ★4.5'), findsNothing);
   });
 
+  testWidgets('what is chosen stays above the log, and is swiped between',
+      (tester) async {
+    await pumpAt(tester, ReadingLogScreen(books: _books),
+        width: 360, scale: 1, height: 480);
+    final header = tester.getRect(find.byType(StatsHeader));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byType(StatsHeader)), header);
+    for (final of in [StatsOf.books, StatsOf.seen]) {
+      await tester.fling(
+          find.byType(CustomScrollView), const Offset(-250, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(tester.widget<StatsHeader>(find.byType(StatsHeader)).of, of);
+    }
+    expect(find.text('鑑賞ログ'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the last days, and the way to all', (tester) async {
     await pumpAt(tester, SingleChildScrollView(child: LatestLog(books: _books)),
         width: 360, scale: 1, height: 1400);

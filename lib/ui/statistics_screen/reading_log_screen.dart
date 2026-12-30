@@ -10,6 +10,7 @@ import 'package:openreads/logic/ja/reading_log.dart';
 import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/books_screen/widgets/book_cover.dart';
+import 'package:openreads/ui/common/swipe_pages.dart';
 import 'package:openreads/ui/diary_screen/diary_dates.dart';
 import 'package:openreads/ui/diary_screen/diary_items.dart';
 import 'package:openreads/ui/diary_screen/diary_motion.dart';
@@ -216,16 +217,9 @@ class _ReadingLogScreenState extends State<ReadingLogScreen> {
   late int? _year = widget.year;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(LocaleKeys.reading_log.tr())),
-        body: SafeArea(
-          top: false,
-          bottom: false,
-          child: ListenableBuilder(
-            listenable: Listenable.merge([Diary.current, ReadingLog.entries]),
-            builder: (context, _) => _build(context),
-          ),
-        ),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([Diary.current, ReadingLog.entries]),
+        builder: (context, _) => _build(context),
       );
 
   Widget _build(BuildContext context) {
@@ -241,6 +235,45 @@ class _ReadingLogScreenState extends State<ReadingLogScreen> {
     }.toList()
       ..sort((a, b) => b.compareTo(a));
     final year = years.contains(_year) ? _year : null;
+    void choose(StatsOf value) => setState(() => _of = value);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+            (of == StatsOf.seen ? LocaleKeys.seen_log : LocaleKeys.reading_log)
+                .tr()),
+      ),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            StatsHeader(
+              of: hasSeen ? of : null,
+              onOf: choose,
+              years: years,
+              year: year,
+              onYear: (value) => setState(() => _year = value),
+            ),
+            Expanded(
+              child: SwipePages<StatsOf>(
+                // anew when the choice comes or goes
+                key: ValueKey(hasSeen),
+                values: hasSeen ? StatsOf.values : const [StatsOf.all],
+                selected: of,
+                onSelected: choose,
+                builder: (context, of) =>
+                    _buildLog(context, diary, log, of, year),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLog(BuildContext context, DiaryFile diary,
+      Map<DateTime, ReadingDay> log, StatsOf of, int? year) {
     final rows = _rowsOf(context, widget.books, diary,
         read: of.hasBooks, seen: of.hasSeen, year: year);
     // the rows of each heading, which stays while they are scrolled
@@ -250,15 +283,6 @@ class _ReadingLogScreenState extends State<ReadingLogScreen> {
       months.last.add(row);
     }
     return CustomScrollView(slivers: [
-      SliverToBoxAdapter(
-        child: StatsHeader(
-          of: hasSeen ? of : null,
-          onOf: (value) => setState(() => _of = value),
-          years: years,
-          year: year,
-          onYear: (value) => setState(() => _year = value),
-        ),
-      ),
       if (rows.isEmpty)
         SliverToBoxAdapter(
           child: Padding(

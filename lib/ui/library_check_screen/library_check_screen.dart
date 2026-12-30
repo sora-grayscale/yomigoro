@@ -40,6 +40,12 @@ class _LibraryCheckScreenState extends State<LibraryCheckScreen> {
   NDLSearchResult? _found;
   bool _lookingUp = false;
 
+  // the catalogs couldn't be reached, which isn't a book they don't have
+  bool _failed = false;
+
+  // a check started again makes the one before obsolete
+  int _checks = 0;
+
   // the book is in the library as a wanted book
   bool _wanted = false;
   List<Book> _wantedBooks = const [];
@@ -53,16 +59,24 @@ class _LibraryCheckScreenState extends State<LibraryCheckScreen> {
 
     // the reader keeps reporting the same code while it's in view
     if (text == _isbn) return;
+    // the camera goes on under a book being added
+    if (ModalRoute.of(context)?.isCurrent == false) return;
 
     HapticFeedback.mediumImpact();
+    await _check(text);
+  }
 
+  Future<void> _check(String text) async {
+    final check = ++_checks;
+    _isbn = text;
     final library = await bookCubit.allBooks.first;
     final inLibrary = findByISBN(text, library);
     // a wanted book isn't owned yet
     final owned = inLibrary.where((e) => !hasTag(e, wantTag)).toList();
+    if (!mounted || check != _checks) return;
 
     setState(() {
-      _isbn = text;
+      _failed = false;
       _owned = owned;
       _wanted = inLibrary.length > owned.length;
       _wantedBooks = inLibrary.where((e) => hasTag(e, wantTag)).toList();
@@ -76,11 +90,12 @@ class _LibraryCheckScreenState extends State<LibraryCheckScreen> {
 
     final result = await JapaneseBookService().lookupISBN(isbn: text);
     // another book was scanned in the meantime
-    if (!mounted || _isbn != text) return;
+    if (!mounted || check != _checks) return;
 
     final found = result.book;
     setState(() {
       _lookingUp = false;
+      _failed = found == null && result.failed;
       _found = found;
       _seriesInLibrary = found != null
           ? _seriesOf(
@@ -128,8 +143,8 @@ class _LibraryCheckScreenState extends State<LibraryCheckScreen> {
     Navigator.of(context).pop();
   }
 
-  void _addBook(String isbn) {
-    Navigator.push(
+  Future<void> _addBook(String isbn) async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => SearchOLScreen(
@@ -139,6 +154,10 @@ class _LibraryCheckScreenState extends State<LibraryCheckScreen> {
         ),
       ),
     );
+    if (!mounted || _isbn != isbn) return;
+    // the books as saved, the one added there is in the library now
+    await bookCubit.getAllBooks();
+    if (mounted && _isbn == isbn) await _check(isbn);
   }
 
   // the wanted book is found in a book store and bought
@@ -244,7 +263,20 @@ class _LibraryCheckScreenState extends State<LibraryCheckScreen> {
           ),
         if (_wanted) Text(LocaleKeys.wanted_book_in_library.tr()),
         if (_lookingUp) Text(LocaleKeys.looking_up_book.tr()),
-        if (!isOwned && !_lookingUp && found == null)
+        if (_failed)
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(LocaleKeys.library_check_failed.tr()),
+              TextButton.icon(
+                onPressed: () => _check(isbn),
+                icon: const Icon(Icons.refresh_rounded),
+                label: Text(LocaleKeys.try_again.tr()),
+              ),
+            ],
+          )
+        else if (!isOwned && !_lookingUp && found == null)
           Text('ISBN $isbn · ${LocaleKeys.book_details_not_found.tr()}'),
         if (_seriesInLibrary.isNotEmpty) ...[
           const SizedBox(height: 4),

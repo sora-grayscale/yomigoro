@@ -223,9 +223,6 @@ void main() {
     await go('鑑賞');
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
     await tester.pumpAndSettle();
-    // the bars are back
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, 60));
-    await tester.pumpAndSettle();
     final left = place();
     expect(left, greaterThan(100));
 
@@ -234,6 +231,59 @@ void main() {
     expect(place(), left);
     await go('鑑賞');
     expect(place(), 0);
+  });
+
+  testWidgets('the bars stay where they are while a list is scrolled',
+      (tester) async {
+    bookCubit = _Shelf([
+      for (var i = 0; i < 40; i++)
+        _book(i, String.fromCharCode(0x4e00 + i), BookStatus.read),
+    ]);
+    await pumpAt(tester, home(), width: 360, scale: 1);
+    final top = find.widgetWithText(AppBar, '本棚');
+    final bottom = find.byType(NavigationBar);
+    final before = [tester.getRect(top), tester.getRect(bottom)];
+    await tester.dragFrom(const Offset(180, 500), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(
+        PrimaryScrollController.of(tester.element(bottom))
+            .positions
+            .single
+            .pixels,
+        greaterThan(100));
+    expect([tester.getRect(top), tester.getRect(bottom)], before);
+    expect(top.hitTestable(), findsOneWidget);
+    expect(bottom.hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('back ends the filter of the diary before leaving it',
+      (tester) async {
+    const work = '00000000-0000-4000-8000-000000000001';
+    const at = '2026-12-01T00:00:00Z';
+    Diary.current.value = const DiaryFile([
+      {
+        'id': work,
+        'kind': 'movie',
+        'title': '怪物',
+        'created': at,
+        'updated': at,
+      },
+    ], []);
+    addTearDown(() => Diary.current.value = const DiaryFile([], []));
+    await pumpAt(tester, home(), width: 360, scale: 1);
+    await tester.tap(find.widgetWithText(NavigationDestination, '鑑賞'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('絞り込む'));
+    await tester.pumpAndSettle();
+    int page() =>
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(DiaryScreen.filtering.value, isFalse);
+    expect(page(), 1);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(page(), 0);
   });
 
   testWidgets('a tab of the shelf pressed again leaves the others',
@@ -252,9 +302,6 @@ void main() {
             .reduce((a, b) => a + b);
     Future<void> down() async {
       await tester.dragFrom(const Offset(180, 500), const Offset(0, -300));
-      await tester.pumpAndSettle();
-      // the bars are back
-      await tester.dragFrom(const Offset(180, 300), const Offset(0, 60));
       await tester.pumpAndSettle();
     }
 
@@ -315,8 +362,6 @@ void main() {
     card(20);
     await go('友達');
     await tester.dragFrom(const Offset(180, 500), const Offset(0, -250));
-    await tester.pumpAndSettle();
-    await tester.dragFrom(const Offset(180, 300), const Offset(0, 60));
     await tester.pumpAndSettle();
     final left = place();
     expect(left, greaterThan(100));

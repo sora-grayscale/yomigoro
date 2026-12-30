@@ -300,13 +300,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // the bars go while a long list is scrolled down
-  final _barsHidden = BarsHidden();
-
   @override
   void dispose() {
     BookCubit.added.removeListener(_showAdded);
-    _barsHidden.dispose();
     super.dispose();
   }
 
@@ -398,8 +394,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 if (currentPageIndex == _booksPage) {
                   context.read<SelectedBooksCubit>().resetSelection();
+                } else if (currentPageIndex == _diaryPage &&
+                    DiaryScreen.filtering.value) {
+                  // first what was opened there
+                  DiaryScreen.filtering.value = false;
                 } else {
-                  _barsHidden.show();
                   setState(() {
                     currentPageIndex = _booksPage;
                   });
@@ -415,28 +414,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 // changed doesn't bring the selection to another page
                 appBar: list.isNotEmpty && currentPageIndex == _booksPage
                     ? _buildMultiSelectAppBar(context, list)
-                    : HidingAppBar(
-                        hidden: _barsHidden,
-                        child: _buildAppBar(context),
-                      ),
+                    : _buildAppBar(context),
                 floatingActionButton: _buildFAB(context, themeState, list),
-                body: NotificationListener<ScrollNotification>(
-                  onNotification: _barsHidden.onScroll,
-                  child: _buildScaffoldBody(),
-                ),
-                bottomNavigationBar: HidingBottomBar(
-                  hidden: _barsHidden,
-                  child: HomeNavigationBar(
-                    currentIndex: currentPageIndex,
-                    onTap: (index) {
-                      context.read<SelectedBooksCubit>().resetSelection();
-                      _barsHidden.show();
-                      if (index == currentPageIndex) return _toTop();
-                      setState(() {
-                        currentPageIndex = index;
-                      });
-                    },
-                  ),
+                body: _buildScaffoldBody(),
+                bottomNavigationBar: HomeNavigationBar(
+                  currentIndex: currentPageIndex,
+                  onTap: (index) {
+                    context.read<SelectedBooksCubit>().resetSelection();
+                    if (index == currentPageIndex) return _toTop();
+                    setState(() {
+                      currentPageIndex = index;
+                    });
+                  },
                 ),
               ),
             )));

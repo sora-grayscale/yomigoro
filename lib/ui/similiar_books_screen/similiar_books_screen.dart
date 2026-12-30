@@ -5,6 +5,7 @@ import 'package:openreads/core/helpers/authors.dart';
 import 'package:openreads/core/helpers/book_sorting.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
+import 'package:openreads/core/constants/ja_tags.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/main.dart';
@@ -48,18 +49,28 @@ class _SimiliarBooksScreenState extends State<SimiliarBooksScreen> {
     return books..sort((a, b) => keys[a]!.compareTo(keys[b]!));
   });
 
+  // of this screen alone: another of them can be open over it
+  late final Stream<List<Book>> _booksWithSameTag = bookCubit.allBooks
+      .map((all) => _byYear(all.where((e) => hasTag(e, widget.tag!))));
+
+  late final Stream<List<Book>> _booksWithSamePublisher =
+      bookCubit.allBooks.map((all) {
+    final name = normalizeForSearch(widget.publisher!);
+    return _byYear(all.where((e) =>
+        e.publisher != null && normalizeForSearch(e.publisher!) == name));
+  });
+
+  // those of no year first, then as they were added
+  static List<Book> _byYear(Iterable<Book> books) =>
+      books.where((e) => !e.deleted).toList()
+        ..sort((a, b) {
+          final byYear =
+              (a.publicationYear ?? -1).compareTo(b.publicationYear ?? -1);
+          return byYear != 0 ? byYear : (a.id ?? 0).compareTo(b.id ?? 0);
+        });
+
   String _labelKey(String? label) =>
       label != null ? kanaFold(normalizeForSearch(label)) : '';
-
-  @override
-  void initState() {
-    if (widget.tag != null) {
-      bookCubit.getBooksWithSameTag(widget.tag!);
-    } else if (widget.publisher != null) {
-      bookCubit.getBooksWithSamePublisher(widget.publisher!);
-    }
-    super.initState();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -115,12 +126,12 @@ class _SimiliarBooksScreenState extends State<SimiliarBooksScreen> {
       ),
       body: StreamBuilder(
           stream: widget.tag != null
-              ? bookCubit.booksWithSameTag
+              ? _booksWithSameTag
               : widget.author != null
                   ? _booksOfAuthor
                   : widget.label != null
                       ? _booksWithSameLabel
-                      : bookCubit.booksWithSamePublisher,
+                      : _booksWithSamePublisher,
           builder: (context, AsyncSnapshot<List<Book>?> snapshot) {
             if (snapshot.hasData) {
               return BlocBuilder<DisplayCubit, DisplayState>(
@@ -134,6 +145,9 @@ class _SimiliarBooksScreenState extends State<SimiliarBooksScreen> {
                       gridType: displayState.type,
                       gridSize: displayState.gridSize,
                       titleOverCover: displayState.showTitleOverCover,
+                      // the bar to act on selected books is only on the
+                      // home screen
+                      enableSelection: false,
                     );
                   }
 
@@ -141,6 +155,7 @@ class _SimiliarBooksScreenState extends State<SimiliarBooksScreen> {
                     books: snapshot.data!,
                     listNumber: 6,
                     selectedTag: widget.tag,
+                    enableSelection: false,
                   );
                 },
               );

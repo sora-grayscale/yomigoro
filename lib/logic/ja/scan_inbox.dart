@@ -91,6 +91,33 @@ class ScanInbox {
     return added.length;
   }
 
+  /// Puts [entry] back where it was, e.g. taken off by mistake
+  static Future<void> restore(InboxEntry entry, int index) async {
+    await load();
+    if (contains(entry.isbn)) return;
+    final list = [...entries.value];
+    list.insert(index.clamp(0, list.length), entry);
+    entries.value = list;
+    await _save();
+  }
+
+  /// Whether [isbns] are to be wanted, chosen after they were scanned
+  static Future<void> setWanted(Iterable<String> isbns, bool wanted) async {
+    await load();
+    final changed = isbns.toSet();
+    if (!entries.value
+        .any((e) => changed.contains(e.isbn) && e.wanted != wanted)) {
+      return;
+    }
+    entries.value = [
+      for (final e in entries.value)
+        changed.contains(e.isbn)
+            ? InboxEntry(e.isbn, e.scannedAt, wanted: wanted)
+            : e,
+    ];
+    await _save();
+  }
+
   /// Takes [isbns] off the list, e.g. once they're added
   static Future<void> remove(Iterable<String> isbns) async {
     await load();

@@ -129,8 +129,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
       ),
       onFriendOptions: (friend) => showFriendOptions(context, friend),
       onAddToWanted: (book) => addFriendBookToWanted(context, book),
-      onHide: (recommendation) =>
-          context.read<FriendsCubit>().hide(recommendation.keys),
+      onHide: (recommendation) => hideRecommendation(context, recommendation),
       onOpenMyWork: (id) => Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => WorkScreen(workId: id)),

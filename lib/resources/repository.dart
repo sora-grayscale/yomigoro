@@ -63,6 +63,13 @@ class Repository {
           Set<int> ids, BulkEditOption field, String value) =>
       dbController.updateMetadata(ids, field, value);
 
+  Future<List<Map<String, Object?>>> getBulkFields(Set<int> ids) =>
+      dbController.getBulkFields(ids);
+
+  Future<void> restoreBulkFields(List<Map<String, Object?>> before,
+          List<Map<String, Object?>> after) =>
+      dbController.restoreBulkFields(before, after);
+
   Future deleteBook(int index) => dbController.deleteBook(index);
 
   Future<Book?> getBook(int index) => dbController.getBook(index);
@@ -107,10 +114,4 @@ class Repository {
       dbController.deleteBooks(ids);
 
   Future<int> getDatabaseVersion() => dbController.getDatabaseVersion();
-
-  Future<List<Book>> getBooksWithSameTag(String tag) =>
-      dbController.getBooksWithSameTag(tag);
-
-  Future<List<Book>> getBooksWithSamePublisher(String publisher) =>
-      dbController.getBooksWithSamePublisher(publisher);
 }

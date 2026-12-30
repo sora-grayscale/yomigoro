@@ -43,27 +43,48 @@ class _SearchCoversGridState extends State<SearchCoversGrid> {
     stream.addListener(listener);
   }
 
-  void _editSelectedCover({
+  // the picture being got and cropped; no other is chosen meanwhile
+  String? _choosing;
+
+  Future<void> _choose(String imageURL) async {
+    if (_choosing != null) return;
+    setState(() => _choosing = imageURL);
+    try {
+      final file = await DefaultCacheManager()
+          .getSingleFile(imageURL)
+          .timeout(const Duration(seconds: 30));
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      await _editSelectedCover(context: context, bytes: bytes);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+            SnackBar(content: Text(LocaleKeys.cover_download_failed.tr())));
+    } finally {
+      if (mounted) setState(() => _choosing = null);
+    }
+  }
+
+  Future<void> _editSelectedCover({
     required BuildContext context,
     required Uint8List? bytes,
   }) async {
     if (bytes == null) return;
     final croppedPhoto = await cropImage(context, bytes);
 
-    if (croppedPhoto == null) return;
+    if (croppedPhoto == null || !context.mounted) return;
     final croppedPhotoBytes = await croppedPhoto.readAsBytes();
 
+    if (!context.mounted) return;
     await generateBlurHash(croppedPhotoBytes, context);
+    if (!context.mounted) return;
 
     context.read<EditBookCoverCubit>().setCover(croppedPhotoBytes);
     context.read<EditBookCubit>().setHasCover(true);
 
     Navigator.of(context).pop();
-  }
-
-  @override
-  void initState() {
-    super.initState();
   }
 
   @override
@@ -110,20 +131,37 @@ class _SearchCoversGridState extends State<SearchCoversGrid> {
       newPageErrorIndicatorBuilder: (_) => _buildError(
         onRetry: widget.pagingController.fetchNextPage,
       ),
+      noItemsFoundIndicatorBuilder: (_) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Text(
+          LocaleKeys.no_search_results.tr(),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 16),
+        ),
+      ),
       itemBuilder: (context, imageURL, _) => InkWell(
-        onTap: () async {
-          final file = await DefaultCacheManager().getSingleFile(imageURL);
-          final bytes = await file.readAsBytes();
-
-          _editSelectedCover(context: context, bytes: bytes);
-        },
+        onTap: _choosing == null ? () => _choose(imageURL) : null,
         borderRadius: BorderRadius.circular(cornerRadius),
-        child: _aspectRatios.containsKey(imageURL)
-            ? AspectRatio(
-                aspectRatio: _aspectRatios[imageURL]!,
-                child: _buildCover(imageURL),
-              )
-            : _buildCover(imageURL),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            _aspectRatios.containsKey(imageURL)
+                ? AspectRatio(
+                    aspectRatio: _aspectRatios[imageURL]!,
+                    child: _buildCover(imageURL),
+                  )
+                : _buildCover(imageURL),
+            if (_choosing == imageURL)
+              const Positioned.fill(
+                child: ColoredBox(
+                  color: Colors.black45,
+                  child: Center(
+                    child: CircularProgressIndicator(color: Colors.white),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -69,15 +69,7 @@ class _BookStatusDetailState extends State<BookStatusDetail> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Row(
-          children: [
-            _buildStatusBox(context),
-            SizedBox(width: (widget.showChangeStatus) ? 20 : 0),
-            (widget.showChangeStatus)
-                ? _buildChangeStatusButton(context)
-                : const SizedBox(),
-          ],
-        ),
+        _buildStatusAndChange(context),
         SizedBox(height: _hasReadingDates() ? 10 : 0),
         _generateHowManyTimesRead(context),
         ..._buildStartAndFinishDates(context),
@@ -89,81 +81,98 @@ class _BookStatusDetailState extends State<BookStatusDetail> {
     );
   }
 
-  Expanded _buildStatusBox(BuildContext context) {
-    return Expanded(
-      child: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primaryContainer,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            vertical: 8,
-            horizontal: 10,
+  static const _statusText =
+      TextStyle(fontSize: 15, fontWeight: FontWeight.bold);
+
+  // beside each other while there is room for the words
+  Widget _buildStatusAndChange(BuildContext context) {
+    final status = _buildStatusBox(context);
+    if (!widget.showChangeStatus) return status;
+    final button = _buildChangeStatusButton(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        // the paddings, the icon and the gap besides the words
+        final needed = _widthOf(context, widget.statusText) +
+            _widthOf(context, widget.changeStatusText!) +
+            20 +
+            30 +
+            20 +
+            32;
+        if (needed > box.maxWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [status, const SizedBox(height: 8), button],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: status),
+            const SizedBox(width: 20),
+            button,
+          ],
+        );
+      },
+    );
+  }
+
+  double _widthOf(BuildContext context, String text) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(_statusText),
+      ),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width.ceilToDouble();
+    painter.dispose();
+    return width;
+  }
+
+  Widget _buildStatusBox(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+      decoration: BoxDecoration(
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            widget.statusIcon,
+            size: 20,
+            color: colors.onPrimaryContainer,
           ),
-          child: Center(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Icon(
-                  widget.statusIcon,
-                  size: 20,
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  widget.statusText,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.onPrimaryContainer,
-                  ),
-                ),
-              ],
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              widget.statusText,
+              style: _statusText.copyWith(color: colors.onPrimaryContainer),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildChangeStatusButton(BuildContext context) {
-    return InkWell(
-      onTap: widget.changeStatusAction,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          color: Theme.of(context).colorScheme.secondaryContainer,
+  Widget _buildChangeStatusButton(BuildContext context) => FilledButton.tonal(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            vertical: 8,
-            horizontal: 10,
-          ),
-          child: Center(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const SizedBox(height: 22),
-                Text(
-                  widget.changeStatusText!,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.onSecondaryContainer,
-                  ),
-                ),
-              ],
-            ),
-          ),
+        onPressed: widget.changeStatusAction,
+        // of the same style as it is measured with
+        child: Text(
+          widget.changeStatusText!,
+          textAlign: TextAlign.center,
+          style: DefaultTextStyle.of(context).style.merge(_statusText).copyWith(
+              color: Theme.of(context).colorScheme.onSecondaryContainer),
         ),
-      ),
-    );
-  }
+      );
 
   Column _buildRatingAndLike(BuildContext context) {
     return Column(

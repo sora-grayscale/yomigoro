@@ -362,6 +362,56 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('what it is of is swiped between', (tester) async {
+      final state = await _load(tester, _books);
+      await pump(tester, state);
+      Future<void> swipe(double by) async {
+        await tester.flingFrom(const Offset(200, 300), Offset(by, 0), 1000);
+        await tester.pumpAndSettle();
+      }
+
+      StatsOf calendar() =>
+          tester.widget<CoversCalendar>(find.byType(CoversCalendar)).of;
+      await swipe(-300);
+      expect([Statistics.of.value, calendar()], [StatsOf.books, StatsOf.books]);
+      await swipe(-300);
+      expect([Statistics.of.value, calendar()], [StatsOf.seen, StatsOf.seen]);
+      // nothing after the last
+      await swipe(-300);
+      expect([Statistics.of.value, calendar()], [StatsOf.seen, StatsOf.seen]);
+      await swipe(300);
+      expect([Statistics.of.value, calendar()], [StatsOf.books, StatsOf.books]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a goal being typed and the month stay when swiped away',
+        (tester) async {
+      final state = await _load(tester, _books);
+      await pump(tester, state);
+      await open(tester, year - 1);
+      Future<void> swipe(double by) async {
+        await tester.flingFrom(const Offset(200, 300), Offset(by, 0), 1000);
+        await tester.pumpAndSettle();
+      }
+
+      String month() =>
+          tester.widget<MonthTotals>(find.byType(MonthTotals)).month;
+      await swipe(-300);
+      await tester.tap(find.byTooltip('前の月'));
+      await tester.pumpAndSettle();
+      final chosen = month();
+      await tester.tap(find.byIcon(Icons.flag_outlined));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, '77');
+      await swipe(-300);
+      expect(Statistics.of.value, StatsOf.seen);
+      expect(month(), chosen);
+      expect(find.text('77'), findsNothing);
+      await swipe(300);
+      expect(find.text('77'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('the year chosen stays when others come', (tester) async {
       await pump(tester, null);
       await open(tester, year - 2);

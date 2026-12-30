@@ -40,60 +40,42 @@ class SetDefaultBookTagsScreen extends StatelessWidget {
             style: const TextStyle(fontSize: 18),
           ),
         ),
-        body: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              StreamBuilder<List<String>>(
-                stream: bookCubit.tags,
-                builder: (
-                  context,
-                  AsyncSnapshot<List<String>?> allTagsSnapshot,
-                ) {
-                  return BlocBuilder<DefaultBookTagsCubit, List<String>>(
-                      buildWhen: (previous, current) => previous != current,
-                      builder: (_, defaultTags) {
-                        return Wrap(
-                          children: _buildTagChips(
-                            context,
-                            allTagsSnapshot.data ?? [],
-                            defaultTags,
-                          ),
-                        );
-                      });
-                },
+        // the field first: the tags can be more than the screen
+        body: ListView(
+          padding: EdgeInsets.fromLTRB(
+              10, 10, 10, 10 + MediaQuery.paddingOf(context).bottom),
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(
+                LocaleKeys.add_new_default_tag.tr(),
+                style: const TextStyle(fontSize: 16),
               ),
-              const SizedBox(height: 30),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            LocaleKeys.add_new_default_tag.tr(),
-                            style: const TextStyle(fontSize: 16),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    BookTextField(
-                      controller: _searchController,
-                      keyboardType: TextInputType.name,
-                      maxLength: 99,
-                      textInputAction: TextInputAction.done,
-                      textCapitalization: TextCapitalization.none,
-                      padding: EdgeInsets.zero,
-                      onSubmitted: (input) => _submitNewTag(context, input),
-                    ),
-                  ],
+            ),
+            const SizedBox(height: 10),
+            BookTextField(
+              controller: _searchController,
+              keyboardType: TextInputType.name,
+              maxLength: 99,
+              textInputAction: TextInputAction.done,
+              textCapitalization: TextCapitalization.none,
+              onSubmitted: (input) => _submitNewTag(context, input),
+            ),
+            const SizedBox(height: 20),
+            StreamBuilder<List<String>>(
+              stream: bookCubit.tags,
+              builder: (context, allTags) =>
+                  BlocBuilder<DefaultBookTagsCubit, List<String>>(
+                builder: (_, defaultTags) => Wrap(
+                  children: _buildTagChips(
+                    context,
+                    allTags.data ?? [],
+                    defaultTags,
+                  ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

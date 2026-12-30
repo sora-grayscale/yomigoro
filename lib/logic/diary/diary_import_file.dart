@@ -78,7 +78,7 @@ class DiaryImportFile {
 
   /// Adds the works to the diary, with their covers: those at [chosen]
   /// places in the file, or all of them
-  Future<DiaryImport> apply([Iterable<int>? chosen]) async {
+  Future<DiaryImported> apply([Iterable<int>? chosen]) async {
     final diary = Diary.current.value;
     final picked = chosen == null
         ? rows
@@ -90,9 +90,18 @@ class DiaryImportFile {
         if (covers[_plain(entry.value)] != null)
           entry.key: covers[_plain(entry.value)]!,
     };
-    await Diary.add(merged, images);
-    return merged;
+    return DiaryImported(
+        merged.added, merged.known, await Diary.add(merged, images));
   }
+}
+
+/// What adding a file came to: works added, works that were there already,
+/// and the way back
+class DiaryImported {
+  const DiaryImported(this.added, this.known, this.undo);
+
+  final int added, known;
+  final Future<void> Function() undo;
 }
 
 /// [DiaryImportFile.read] off the UI thread

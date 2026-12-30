@@ -1,19 +1,22 @@
 import 'dart:io';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
+import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/model/ol_edition_result.dart';
 import 'package:openreads/resources/open_library_service.dart';
 import 'package:openreads/ui/search_ol_editions_screen/widgets/widgets.dart';
 
-class OLEditionsGrid extends StatelessWidget {
-  OLEditionsGrid({
+class OLEditionsGrid extends StatefulWidget {
+  const OLEditionsGrid({
     super.key,
     required this.editions,
     required this.saveEdition,
     required this.onlyEditionsWithCovers,
+    this.getEdition,
   });
 
   final List<String> editions;
@@ -25,59 +28,70 @@ class OLEditionsGrid extends StatelessWidget {
     String? work,
   }) saveEdition;
 
-  final sizeOfPage = 1;
+  /// Replaced in tests
+  final Future<OLEditionResult> Function(String key)? getEdition;
 
+  @override
+  State<OLEditionsGrid> createState() => _OLEditionsGridState();
+}
+
+class _OLEditionsGridState extends State<OLEditionsGrid> {
+  // the first edition not looked at yet
+  int _next = 0;
+
+  // a page is one edition, and its key where to look for it from
   late final _pagingController = PagingController<int, OLEditionResult>(
-    fetchPage: (pageKey) => _fetchPage(pageKey),
-    getNextPageKey: (state) =>
-        state.lastPageIsEmpty ? null : state.nextIntPageKey,
+    fetchPage: _fetchPage,
+    getNextPageKey: (state) => state.keys == null
+        ? 0
+        : _next < widget.editions.length
+            ? _next
+            : null,
   );
 
+  // an error is shown with a button to go on from the edition it was at
   Future<List<OLEditionResult>> _fetchPage(int pageKey) async {
+    for (var index = pageKey; index < widget.editions.length; index++) {
+      _next = index;
+      final edition = await _getEdition(widget.editions[index]);
+      _next = index + 1;
+      if (!widget.onlyEditionsWithCovers ||
+          (edition.covers?.isNotEmpty ?? false)) {
+        return [edition];
+      }
+      if (!mounted) break;
+    }
+    return [];
+  }
+
+  Future<OLEditionResult> _getEdition(String key) async {
     try {
-      List<OLEditionResult> newResults = await _fetchResults(
-        offset: (pageKey - 1) * sizeOfPage,
-      );
-
-      // If first page is empty the package will abort further requests.
-      // This is a workaround to fetch the next page if the first page is empty
-      // without appending the first page to the list of results.
-      while (newResults.isEmpty && pageKey < editions.length) {
-        pageKey += sizeOfPage;
-        newResults = await _fetchResults(offset: pageKey);
-      }
-
-      return newResults;
+      return await (widget.getEdition ?? OpenLibraryService().getEdition)(key)
+          .timeout(const Duration(seconds: 30));
     } catch (error) {
-      // TODO: Handle error and show message to user
-      return [];
+      // the list shows only exceptions, not errors of an odd answer
+      throw Exception('The edition could not be loaded: $error');
     }
   }
 
-  Future<List<OLEditionResult>> _fetchResults({required int offset}) async {
-    final results = <OLEditionResult>[];
-
-    final keysToFetch = <String>[];
-    for (var i = 0; i < sizeOfPage && (offset + i) < editions.length; i++) {
-      keysToFetch.add(editions[offset + i]);
-    }
-
-    final fetchedResults = await Future.wait(
-      keysToFetch.map((key) => OpenLibraryService().getEdition(key)),
-    );
-
-    for (final newResult in fetchedResults) {
-      if (onlyEditionsWithCovers) {
-        if (newResult.covers != null && newResult.covers!.isNotEmpty) {
-          results.add(newResult);
-        }
-      } else {
-        results.add(newResult);
-      }
-    }
-
-    return results;
-  }
+  Widget _buildError({required VoidCallback onRetry}) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              LocaleKeys.editions_load_failed.tr(),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 16),
+            ),
+            const SizedBox(height: 15),
+            FilledButton.tonal(
+              onPressed: onRetry,
+              child: Text(LocaleKeys.try_again.tr()),
+            ),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -106,6 +120,18 @@ class OLEditionsGrid extends StatelessWidget {
                         size: 50,
                       ),
               ),
+              firstPageErrorIndicatorBuilder: (_) =>
+                  _buildError(onRetry: _pagingController.refresh),
+              newPageErrorIndicatorBuilder: (_) =>
+                  _buildError(onRetry: _pagingController.fetchNextPage),
+              noItemsFoundIndicatorBuilder: (_) => Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  LocaleKeys.no_search_results.tr(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ),
               newPageProgressIndicatorBuilder: (_) => Center(
                 child: Padding(
                   padding: const EdgeInsets.all(20.0),
@@ -128,7 +154,7 @@ class OLEditionsGrid extends StatelessWidget {
                 cover: item.covers != null && item.covers!.isNotEmpty
                     ? item.covers![0]
                     : null,
-                onPressed: () => saveEdition(
+                onPressed: () => widget.saveEdition(
                   result: item,
                   cover: item.covers != null && item.covers!.isNotEmpty
                       ? item.covers![0]

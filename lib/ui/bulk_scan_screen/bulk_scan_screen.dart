@@ -28,8 +28,8 @@ class _ScannedBook {
 
   final String isbn;
 
-  // scanned to be wanted (ほしい), e.g. from the wanted books
-  final bool wanted;
+  // to be wanted (ほしい), e.g. scanned from the wanted books
+  bool wanted;
   _ScanState state = _ScanState.lookingUp;
   NDLSearchResult? result;
 
@@ -64,7 +64,28 @@ class BulkScanScreen extends StatefulWidget {
 
 class _BulkScanScreenState extends State<BulkScanScreen> {
   final _books = <_ScannedBook>[];
-  late BookStatus _status = widget.status;
+
+  /// Where the books go. Those of the inbox can be wanted or not each, until
+  /// it's chosen for all.
+  late ShelfTab _target = widget.wanted && widget.status == BookStatus.forLater
+      ? ShelfTab.wanted
+      : ShelfTab.values.firstWhere((e) => e.status == widget.status);
+
+  void _setTarget(ShelfTab target) {
+    setState(() {
+      _target = target;
+      if (target.status != BookStatus.forLater) return;
+      for (final book in _books) {
+        book.wanted = target == ShelfTab.wanted;
+      }
+    });
+    if (target.status == BookStatus.forLater) {
+      ScanInbox.setWanted(_books.map((e) => e.isbn), target == ShelfTab.wanted);
+    }
+  }
+
+  bool _goesToWanted(_ScannedBook book) =>
+      book.wanted && _target.status == BookStatus.forLater;
 
   // NDL Search limits simultaneous requests, so books are looked up in turn
   Future<void> _lookups = Future.value();
@@ -83,7 +104,12 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
       for (final entry in ScanInbox.entries.value)
         _ScannedBook(entry.isbn, wanted: entry.wanted),
     ];
-    setState(() => _books.addAll(books));
+    setState(() {
+      _books.addAll(books);
+      if (books.isNotEmpty && books.every((e) => e.wanted)) {
+        _target = ShelfTab.wanted;
+      }
+    });
     for (final book in books) {
       await _checkAndLookUp(book);
     }
@@ -172,7 +198,7 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
 
     HapticFeedback.mediumImpact();
 
-    final book = _ScannedBook(text, wanted: widget.wanted);
+    final book = _ScannedBook(text, wanted: _target == ShelfTab.wanted);
     setState(() => _books.insert(0, book));
 
     await _checkAndLookUp(book);
@@ -250,13 +276,13 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
           publisher: scanned.result!.publisher,
           publicationYear: scanned.result!.publicationYear,
           isbn: normalizeISBN(scanned.isbn) ?? scanned.isbn,
-          status: _status,
+          status: _target.status,
           bookFormat: defaultBookFormat,
           readings: List<Reading>.empty(growable: true),
           tags: newBookTags(
             defaultTags,
             isManga: scanned.result!.isManga,
-            wanted: scanned.wanted && _status == BookStatus.forLater,
+            wanted: _goesToWanted(scanned),
           ),
           dateAdded: addDate,
           dateModified: addDate,
@@ -289,9 +315,9 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
       context,
       MaterialPageRoute(
         builder: (context) => SearchOLScreen(
-          status: _status,
+          status: _target.status,
           isbn: book.isbn,
-          wanted: book.wanted,
+          wanted: _goesToWanted(book),
         ),
       ),
     );
@@ -306,8 +332,38 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
 
   // e.g. scanned by mistake: not kept for later either
   void _removeBook(_ScannedBook book) {
+    final index = _books.indexOf(book);
+    final kept = ScanInbox.entries.value;
+    final keptAt = kept.indexWhere((e) => e.isbn == book.isbn);
+    final entry = keptAt < 0 ? null : kept[keptAt];
     setState(() => _books.remove(book));
     ScanInbox.remove([book.isbn]);
+
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('${LocaleKeys.scan_removed_from_list.tr()}\n'
+            '${book.result?.title ?? 'ISBN ${book.isbn}'}'),
+        // the action is offered for a while, not until it's swiped away
+        persist: false,
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(
+          label: LocaleKeys.undo.tr(),
+          onPressed: () => _putBack(book, index, entry, keptAt),
+        ),
+      ));
+  }
+
+  void _putBack(_ScannedBook book, int index, InboxEntry? entry, int keptAt) {
+    if (entry != null) {
+      ScanInbox.restore(
+          InboxEntry(entry.isbn, entry.scannedAt, wanted: book.wanted), keptAt);
+    }
+    // scanned again meanwhile
+    if (!mounted || _books.any((e) => e.isbn == book.isbn)) return;
+    setState(() => _books.insert(index.clamp(0, _books.length), book));
+    // it was let go of while it was looked up
+    if (book.state == _ScanState.lookingUp) _retry(book);
   }
 
   // the reader only logs camera errors (denied permission, no camera)
@@ -387,38 +443,39 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
                     children: [for (final book in _books) _buildRow(book)],
                   ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Row(
-                children: [
-                  DropdownButton<BookStatus>(
-                    value: _status,
-                    onChanged: (value) {
-                      if (value != null) setState(() => _status = value);
-                    },
-                    items: [
-                      for (final status in BookStatus.values)
-                        DropdownMenuItem(
-                          value: status,
-                          child: Text(_statusLabel(status)),
-                        ),
-                    ],
-                  ),
-                  const Spacer(),
-                  FilledButton(
-                    // the books found, while the others are looked up
-                    onPressed: foundCount == 0 || _adding ? null : _addAll,
-                    child: Text(
-                      LocaleKeys.add_books_count.tr(args: ['$foundCount']),
+        ],
+      ),
+      // a snack bar is shown above it
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Row(
+            children: [
+              DropdownButton<ShelfTab>(
+                value: _target,
+                onChanged: (value) {
+                  if (value != null) _setTarget(value);
+                },
+                items: [
+                  for (final tab in ShelfTab.values)
+                    DropdownMenuItem(
+                      value: tab,
+                      child: Text(tab.title),
                     ),
-                  ),
                 ],
               ),
-            ),
+              const Spacer(),
+              FilledButton(
+                // the books found, while the others are looked up
+                onPressed: foundCount == 0 || _adding ? null : _addAll,
+                child: Text(
+                  LocaleKeys.add_books_count.tr(args: ['$foundCount']),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -458,12 +515,19 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
         break;
     }
 
+    final done =
+        book.state == _ScanState.inLibrary || book.state == _ScanState.wanted;
     return ListTile(
       dense: true,
-      enabled:
-          book.state != _ScanState.inLibrary && book.state != _ScanState.wanted,
+      enabled: !done,
       title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(subtitle, maxLines: 3, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+          [
+            if (!done && _goesToWanted(book)) ShelfTab.wanted.title,
+            if (subtitle.isNotEmpty) subtitle,
+          ].join(' · '),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis),
       onTap: book.state == _ScanState.notFound
           ? () => _addOne(book)
           : book.state == _ScanState.failed
@@ -475,18 +539,5 @@ class _BulkScanScreenState extends State<BulkScanScreen> {
         onPressed: () => _removeBook(book),
       ),
     );
-  }
-
-  String _statusLabel(BookStatus status) {
-    switch (status) {
-      case BookStatus.read:
-        return LocaleKeys.books_finished.tr();
-      case BookStatus.inProgress:
-        return LocaleKeys.books_in_progress.tr();
-      case BookStatus.forLater:
-        return LocaleKeys.books_for_later.tr();
-      case BookStatus.unfinished:
-        return LocaleKeys.books_unfinished.tr();
-    }
   }
 }

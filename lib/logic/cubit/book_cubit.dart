@@ -63,10 +63,6 @@ class BookCubit extends Cubit {
   final BehaviorSubject<List<String>> _publishersFetcher =
       BehaviorSubject<List<String>>();
   final BehaviorSubject<Book?> _bookFetcher = BehaviorSubject<Book?>();
-  final BehaviorSubject<List<Book>?> _booksWithSameTagFetcher =
-      BehaviorSubject<List<Book>?>();
-  final BehaviorSubject<List<Book>?> _booksWithSamePublisherFetcher =
-      BehaviorSubject<List<Book>?>();
 
   Stream<List<Book>> get allBooks => _booksFetcher.stream;
 
@@ -82,9 +78,6 @@ class BookCubit extends Cubit {
   Stream<List<String>> get tags => _tagsFetcher.stream;
   Stream<List<String>> get authors => _authorsFetcher.stream;
   Stream<List<String>> get publishers => _publishersFetcher.stream;
-  Stream<List<Book>?> get booksWithSameTag => _booksWithSameTagFetcher.stream;
-  Stream<List<Book>?> get booksWithSamePublisher =>
-      _booksWithSamePublisherFetcher.stream;
 
   Stream<Book?> get book => _bookFetcher.stream;
 
@@ -541,6 +534,19 @@ class BookCubit extends Cubit {
     await getAllBooks();
   }
 
+  /// Does [change] to the books, and gives what takes it back: only what
+  /// it changed, unless that was changed again since
+  Future<Future<void> Function()> undoable(
+      Set<int> ids, Future<void> Function() change) async {
+    final before = await repository.getBulkFields(ids);
+    await change();
+    final after = await repository.getBulkFields(ids);
+    return () async {
+      await repository.restoreBulkFields(before, after);
+      await refreshAllBooks();
+    };
+  }
+
   Future<void> deleteBook(int id) async {
     await repository.deleteBook(id);
     await getAllBooksByStatus();
@@ -621,22 +627,6 @@ class BookCubit extends Cubit {
   Future<void> _saveCoverMigrationStatus() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     prefs.setBool(SharedPreferencesKeys.coverMigrationDone, true);
-  }
-
-  Future<void> getBooksWithSameTag(String tag) async {
-    _booksWithSameTagFetcher.sink.add(null);
-
-    List<Book> books = await repository.getBooksWithSameTag(tag);
-
-    _booksWithSameTagFetcher.sink.add(books);
-  }
-
-  Future<void> getBooksWithSamePublisher(String publisher) async {
-    _booksWithSamePublisherFetcher.sink.add(null);
-
-    List<Book> books = await repository.getBooksWithSamePublisher(publisher);
-
-    _booksWithSamePublisherFetcher.sink.add(books);
   }
 
   /// False when no one has the cover, throws when it can't be downloaded

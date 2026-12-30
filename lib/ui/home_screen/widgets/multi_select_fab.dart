@@ -33,16 +33,39 @@ class MultiSelectFAB extends StatelessWidget {
             useSafeArea: true,
             builder: sheet);
     if (value == null) return;
+    final Future<void> Function() undo;
     try {
-      await bookCubit.updateMetadata(ids, field, value);
+      undo = await bookCubit.undoable(
+          ids, () => bookCubit.updateMetadata(ids, field, value));
     } catch (_) {
       snackbarKey.currentState?.showSnackBar(SnackBar(
           content: Text(LocaleKeys.bulk_update_unsuccessful_message.tr())));
       return;
     }
-    snackbarKey.currentState?.showSnackBar(
-        SnackBar(content: Text(LocaleKeys.update_successful_message.tr())));
+    _showUpdated(undo);
   }
+
+  static void _showUpdated(Future<void> Function() undo) =>
+      snackbarKey.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          // the action is offered for a while, not until it's swiped away
+          persist: false,
+          duration: const Duration(seconds: 6),
+          content: Text(LocaleKeys.update_successful_message.tr()),
+          action: SnackBarAction(
+            label: LocaleKeys.undo.tr(),
+            onPressed: () async {
+              try {
+                await undo();
+              } catch (e) {
+                snackbarKey.currentState?.showSnackBar(
+                  SnackBar(content: Text(e.toString())),
+                );
+              }
+            },
+          ),
+        ));
 
   static String _targetName(StatusTarget target) {
     switch (target) {
@@ -237,8 +260,12 @@ class MultiSelectFAB extends StatelessWidget {
       author: author,
       now: DateTime.now(),
     );
+    final Future<void> Function() undo;
     try {
-      await bookCubit.updateSeries(grouped, alignAuthors: author != null);
+      undo = await bookCubit.undoable(
+        {for (final book in books) book.id!},
+        () => bookCubit.updateSeries(grouped, alignAuthors: author != null),
+      );
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -250,9 +277,7 @@ class MultiSelectFAB extends StatelessWidget {
     if (!context.mounted) return;
 
     context.read<SelectedBooksCubit>().resetSelection();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(LocaleKeys.update_successful_message.tr())),
-    );
+    _showUpdated(undo);
   }
 
   // deleted books can be restored, so it isn't asked: undone at once

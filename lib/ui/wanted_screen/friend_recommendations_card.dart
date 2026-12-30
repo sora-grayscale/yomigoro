@@ -51,7 +51,7 @@ class FriendRecommendationsCard extends StatelessWidget {
                   recommendation: recommendation,
                   onAdd: (book) => addFriendBookToWanted(context, book),
                   onHide: (recommendation) =>
-                      context.read<FriendsCubit>().hide(recommendation.keys),
+                      hideRecommendation(context, recommendation),
                 ),
               ),
             ],

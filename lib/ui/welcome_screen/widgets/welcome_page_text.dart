@@ -12,39 +12,32 @@ class WelcomePageText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
+    // all of it is seen with large words or on a small screen, by scrolling
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                for (var description in descriptions)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 40),
-                          child: Text(
-                            description,
-                            style: const TextStyle(fontSize: 20),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
+                Column(children: [
+                  for (final description in descriptions)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      child: Text(
+                        description,
+                        style: const TextStyle(fontSize: 20),
+                        textAlign: TextAlign.center,
                       ),
-                    ],
-                  ),
+                    ),
+                ]),
+                image,
               ],
             ),
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [image],
-          ),
-          const SizedBox(height: 50),
-        ],
+        ),
       ),
     );
   }

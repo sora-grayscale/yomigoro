@@ -7,6 +7,7 @@ import 'package:openreads/logic/cubit/display_cubit.dart';
 import 'package:openreads/logic/cubit/selected_books_cubit.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/ui/book_screen/book_screen.dart';
+import 'package:openreads/ui/books_screen/widgets/book_selection.dart';
 import 'package:openreads/ui/books_screen/widgets/widgets.dart';
 import 'package:openreads/ui/series_screen/series_screen.dart';
 
@@ -52,12 +53,8 @@ class _BooksListState extends State<BooksList>
     with AutomaticKeepAliveClientMixin {
   void onPressed(int index, bool multiSelectMode, String heroTag) {
     if (widget.books[index].id == null) return;
-    if (_openSeries(index, multiSelectMode)) return;
-
-    if (multiSelectMode) {
-      context.read<SelectedBooksCubit>().onBookPressed(widget.books[index].id!);
-      return;
-    }
+    if (multiSelectMode) return _toggle(index);
+    if (_openSeries(index)) return;
 
     context.read<CurrentBookCubit>().setBook(widget.books[index]);
 
@@ -72,28 +69,36 @@ class _BooksListState extends State<BooksList>
   void onLongPressed(int index) {
     if (widget.books[index].id == null) return;
     if (!widget.enableSelection) return;
-    if (widget.seriesGroups?[widget.books[index].id] != null) return;
 
-    context.read<SelectedBooksCubit>().onBookPressed(widget.books[index].id!);
+    _toggle(index);
   }
 
+  SeriesGroup? _seriesOf(int index) =>
+      widget.seriesGroups?[widget.books[index].id];
+
+  void _toggle(int index) => toggleBookSelected(
+      context.read<SelectedBooksCubit>(),
+      widget.books[index],
+      _seriesOf(index));
+
+  bool _isSelected(int index, List<int> list) =>
+      isBookSelected(list, widget.books[index], _seriesOf(index));
+
   // a series is shown as one of its volumes, which opens the series
-  bool _openSeries(int index, bool multiSelectMode) {
-    final group = widget.seriesGroups?[widget.books[index].id];
+  bool _openSeries(int index) {
+    final group = _seriesOf(index);
     if (group == null) return false;
 
-    if (!multiSelectMode) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => SeriesScreen(
-            seriesKey: group.key,
-            title: group.title,
-            status: widget.seriesStatus,
-          ),
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SeriesScreen(
+          seriesKey: group.key,
+          title: group.title,
+          status: widget.seriesStatus,
         ),
-      );
-    }
+      ),
+    );
     return true;
   }
 
@@ -136,9 +141,8 @@ class _BooksListState extends State<BooksList>
     return Builder(
       builder: (context) {
         final heroTag = 'tag_${widget.listNumber}_${widget.books[index].id}';
-        Color? color = multiSelectMode && list.contains(widget.books[index].id)
-            ? selectedCardColor
-            : unselectedCardColor;
+        Color? color =
+            _isSelected(index, list) ? selectedCardColor : unselectedCardColor;
         return BlocBuilder<DisplayCubit, DisplayState>(
           builder: (context, state) {
             if (state.type == DisplayType.compactList) {

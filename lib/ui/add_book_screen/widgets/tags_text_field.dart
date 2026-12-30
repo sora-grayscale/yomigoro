@@ -1,10 +1,12 @@
 import 'package:diacritic/diacritic.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/helpers/helpers.dart';
 import 'package:openreads/core/themes/app_theme.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
+import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/edit_book_cubit.dart';
 import 'package:openreads/model/book.dart';
 
@@ -183,6 +185,18 @@ class TagsField extends StatelessWidget {
                           : null,
                       border: InputBorder.none,
                       counterText: hideCounter ? "" : null,
+                      suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: control,
+                        builder: (context, value, _) => value.text
+                                .trim()
+                                .isEmpty
+                            ? const SizedBox.shrink()
+                            : IconButton(
+                                tooltip: LocaleKeys.tags_add_typed.tr(),
+                                icon: const Icon(Icons.add_rounded),
+                                onPressed: () => onSubmitted?.call(value.text),
+                              ),
+                      ),
                     ),
                   );
                 },

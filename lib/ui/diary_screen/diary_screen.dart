@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:openreads/ui/common/segments.dart';
+import 'package:openreads/ui/common/swipe_pages.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/diary/diary.dart';
 import 'package:openreads/logic/diary/diary_rules.dart';
@@ -25,6 +26,10 @@ class DiaryScreen extends StatefulWidget {
   /// Whether the queue is shown, not the records; kept while the tab is
   /// closed and opened again. The button of the home screen goes by it.
   static final queue = ValueNotifier<bool>(false);
+
+  /// Whether what is shown is filtered, for the home screen to end it with
+  /// the back button; not kept
+  static final filtering = ValueNotifier<bool>(false);
 
   /// Whether the records are a wall of the works, not a timeline, kept in
   /// the settings
@@ -56,7 +61,7 @@ class DiaryScreen extends StatefulWidget {
 
 class _DiaryScreenState extends State<DiaryScreen> {
   final _filter = TextEditingController();
-  bool _filtering = false;
+  bool get _filtering => DiaryScreen.filtering.value;
   // the kind shown, null for all; not kept
   String? _kind;
 
@@ -67,6 +72,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
     DiaryScreen._loadWall();
     DiaryScreen.wall.addListener(_rebuild);
     DiaryScreen.queue.addListener(_rebuild);
+    DiaryScreen.filtering.addListener(_onFiltering);
   }
 
   void _rebuild() {
@@ -77,18 +83,24 @@ class _DiaryScreenState extends State<DiaryScreen> {
   void dispose() {
     DiaryScreen.wall.removeListener(_rebuild);
     DiaryScreen.queue.removeListener(_rebuild);
+    DiaryScreen.filtering.removeListener(_onFiltering);
+    DiaryScreen.filtering.value = false;
     _filter.dispose();
     super.dispose();
   }
 
   // what is hidden doesn't filter
-  void _toggleFilter() => setState(() {
-        _filtering = !_filtering;
-        if (!_filtering) {
-          _filter.clear();
-          _kind = null;
-        }
-      });
+  void _onFiltering() {
+    if (!mounted) return;
+    setState(() {
+      if (!_filtering) {
+        _filter.clear();
+        _kind = null;
+      }
+    });
+  }
+
+  void _toggleFilter() => DiaryScreen.filtering.value = !_filtering;
 
   void _openWork(Object? id, String from) =>
       openDiaryWork(context, id, from: from);
@@ -127,29 +139,46 @@ class _DiaryScreenState extends State<DiaryScreen> {
         ? wantedIds.contains(work['id'])
         : !wantedIds.contains(work['id']) || entriesOf.contains(work['id']);
     // kinds are told only when there are works of more than one here
-    final kinds = diaryKindsOf(diary.works.where((work) => here(work, queue)));
+    List<String> kindsOf(bool queue) =>
+        diaryKindsOf(diary.works.where((work) => here(work, queue)));
+    String? kindOf(List<String> kinds) =>
+        kinds.length > 1 && kinds.contains(_kind) ? _kind : null;
+    final kinds = kindsOf(queue);
     // a kind no longer there isn't chosen again when it comes back; set
     // while building on purpose, as nothing else shows it
-    if (kinds.length < 2 || !kinds.contains(_kind)) _kind = null;
+    _kind = kindOf(kinds);
     // the field is gone with the last work, and what was typed in it
     final typed = diary.works.isEmpty ? '' : diaryFold(_filter.text);
-    final filtered = typed.isNotEmpty || _kind != null;
-    final matching = !filtered
-        ? diary.works
-        : [
-            for (final work in diary.works)
-              if ((_kind == null || diaryKind(work) == _kind) &&
-                  (typed.isEmpty ||
-                      ['title', 'title_reading', 'original_title']
-                          .any((key) => diaryFold(work[key]).contains(typed))))
-                work,
-          ];
-    final shown = [
-      for (final work in matching)
-        if (here(work, queue)) work,
-    ];
-    // looked for on the wrong side
-    final elsewhere = matching.length - shown.length;
+    // both sides are seen while one is swiped to
+    Widget page(bool queue) {
+      final kind = kindOf(kindsOf(queue));
+      final filtered = typed.isNotEmpty || kind != null;
+      final matching = !filtered
+          ? diary.works
+          : [
+              for (final work in diary.works)
+                if ((kind == null || diaryKind(work) == kind) &&
+                    (typed.isEmpty ||
+                        [
+                          'title',
+                          'title_reading',
+                          'original_title'
+                        ].any((key) => diaryFold(work[key]).contains(typed))))
+                  work,
+            ];
+      final shown = [
+        for (final work in matching)
+          if (here(work, queue)) work,
+      ];
+      if (filtered && shown.isEmpty) {
+        // looked for on the wrong side
+        return _buildNone(queue, matching.length);
+      }
+      if (queue) return _buildQueue(shown, wanted, filtered);
+      return wall
+          ? _buildWall(diary, shown, wantedIds, filtered)
+          : _buildTimeline(diary, shown, filtered);
+    }
 
     final side = Segments<bool>(
       values: const [false, true],
@@ -236,24 +265,24 @@ class _DiaryScreenState extends State<DiaryScreen> {
           ),
         ),
         Expanded(
-          child: AnimatedSwitcher(
-            duration: still ? Duration.zero : const Duration(milliseconds: 200),
-            switchInCurve: Curves.easeOut,
-            switchOutCurve: const Threshold(1),
-            layoutBuilder: (child, _) => child ?? const SizedBox.shrink(),
-            child: KeyedSubtree(
-              key: ValueKey(queue
-                  ? 'queue'
-                  : wall
-                      ? 'wall'
-                      : 'timeline'),
-              child: filtered && shown.isEmpty
-                  ? _buildNone(queue, elsewhere)
-                  : queue
-                      ? _buildQueue(shown, wanted, filtered)
-                      : wall
-                          ? _buildWall(diary, shown, wanted.toSet(), filtered)
-                          : _buildTimeline(diary, shown, filtered),
+          child: SwipePages<bool>(
+            values: const [false, true],
+            selected: queue,
+            onSelected: (queue) => DiaryScreen.queue.value = queue,
+            builder: (context, queue) => AnimatedSwitcher(
+              duration:
+                  still ? Duration.zero : const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOut,
+              switchOutCurve: const Threshold(1),
+              layoutBuilder: (child, _) => child ?? const SizedBox.shrink(),
+              child: KeyedSubtree(
+                key: ValueKey(queue
+                    ? 'queue'
+                    : wall
+                        ? 'wall'
+                        : 'timeline'),
+                child: page(queue),
+              ),
             ),
           ),
         ),
@@ -279,6 +308,13 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   borderSide: BorderSide.none,
                 ),
                 isDense: true,
+                suffixIcon: _filter.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: LocaleKeys.clear_field.tr(),
+                        icon: const Icon(Icons.clear_rounded),
+                        onPressed: () => setState(_filter.clear),
+                      ),
               ),
             ),
           ),
@@ -395,6 +431,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
     }
     return ListView.builder(
       key: const PageStorageKey('diary timeline'),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.only(bottom: 96),
       itemCount: items.length + 1,
       itemBuilder: (context, index) {
@@ -455,6 +492,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
     return LayoutBuilder(
       builder: (context, box) => CustomScrollView(
         key: const PageStorageKey('diary wall'),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           if (!filtered)
             SliverToBoxAdapter(
@@ -498,6 +536,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
     return LayoutBuilder(
       builder: (context, box) => CustomScrollView(
         key: const PageStorageKey('diary queue'),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           const SliverToBoxAdapter(child: SizedBox(height: 12)),
           diaryWorksSliver(context, tiles, box.maxWidth),

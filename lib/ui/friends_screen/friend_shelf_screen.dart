@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/ui/common/segments.dart';
+import 'package:openreads/ui/common/swipe_pages.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
 import 'package:openreads/logic/cubit/friends_cubit.dart';
@@ -93,6 +94,7 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
   Widget _buildBody(
       BuildContext context, FriendsState state, ReadingCard card) {
     final works = card.works.isNotEmpty && (_works ?? card.books.isEmpty);
+    void choose(bool works) => setState(() => _works = works);
     return ValueListenableBuilder<bool>(
       valueListenable: FriendLayout.list,
       builder: (context, list, _) => Column(
@@ -123,27 +125,38 @@ class _FriendShelfScreenState extends State<FriendShelfScreen> {
                 text: (works) =>
                     (works ? LocaleKeys.friend_works : LocaleKeys.friend_books)
                         .tr(),
-                onSelected: (works) => setState(() => _works = works),
+                onSelected: choose,
               ),
             ),
           Expanded(
-            child: works
-                ? FriendWorks(
-                    name: card.fromName, works: card.works, list: list)
-                : StreamBuilder<List<Book>>(
-                    stream: bookCubit.allBooks,
-                    builder: (context, snapshot) {
-                      if (!snapshot.hasData) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                      return _buildList(context, card, snapshot.data!, list);
-                    },
+            child: card.works.isEmpty
+                ? _buildBooks(card, list)
+                : SwipePages<bool>(
+                    values: const [false, true],
+                    selected: works,
+                    onSelected: choose,
+                    // the years opened and the place are as they were
+                    keep: true,
+                    builder: (_, works) => works
+                        ? FriendWorks(
+                            name: card.fromName, works: card.works, list: list)
+                        : _buildBooks(card, list),
                   ),
           ),
         ],
       ),
     );
   }
+
+  Widget _buildBooks(ReadingCard card, bool list) => StreamBuilder<List<Book>>(
+        stream: bookCubit.allBooks,
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return _buildList(context, card, snapshot.data!, list);
+        },
+      );
 
   Widget _buildList(
     BuildContext context,

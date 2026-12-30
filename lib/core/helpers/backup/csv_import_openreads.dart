@@ -11,13 +11,14 @@ import 'package:openreads/model/book.dart';
 import 'package:openreads/main.dart';
 
 class CSVImportOpenreads {
-  static importCSVLegacyStorage(BuildContext context) async {
+  /// Whether there were books to bring
+  static Future<bool> importCSVLegacyStorage(BuildContext context) async {
     try {
       final csvPath = await BackupGeneral.openFilePicker(
         context,
         allowedExtensions: ['.csv'],
       );
-      if (csvPath == null) return;
+      if (csvPath == null) return false;
 
       final csvBytes = await File(csvPath).readAsBytes();
 
@@ -30,15 +31,17 @@ class CSVImportOpenreads {
         bookIDs: importedBooksIDs,
         context: context,
       );
+      return true;
     } catch (e) {
       BackupGeneral.showInfoSnackbar(e.toString());
+      return false;
     }
   }
 
-  static Future importCSV(BuildContext context) async {
+  static Future<bool> importCSV(BuildContext context) async {
     try {
       final csvBytes = await BackupGeneral.pickCSVFileAndGetContent();
-      if (csvBytes == null) return;
+      if (csvBytes == null) return false;
 
       // ignore: use_build_context_synchronously
       final books = await _parseCSV(context, csvBytes);
@@ -49,8 +52,10 @@ class CSVImportOpenreads {
         bookIDs: importedBooksIDs,
         context: context,
       );
+      return true;
     } catch (e) {
       BackupGeneral.showInfoSnackbar(e.toString());
+      return false;
     }
   }
 

@@ -412,7 +412,9 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     );
   }
 
-  Future<_JapaneseSearchFailedChoice?> _askWhenJapaneseSearchFailed() {
+  /// [canKeep] for a book with an ISBN, as words aren't kept for later
+  Future<_JapaneseSearchFailedChoice?> _askWhenJapaneseSearchFailed(
+      {required bool canKeep}) {
     Widget action(_JapaneseSearchFailedChoice choice, String label) {
       void onPressed() => Navigator.of(context).pop(choice);
 
@@ -436,10 +438,11 @@ class _SearchOLScreenState extends State<SearchOLScreen>
             LocaleKeys.try_again.tr(),
           ),
           // e.g. at a bookshop with no signal
-          action(
-            _JapaneseSearchFailedChoice.keepForLater,
-            LocaleKeys.keep_for_later.tr(),
-          ),
+          if (canKeep)
+            action(
+              _JapaneseSearchFailedChoice.keepForLater,
+              LocaleKeys.keep_for_later.tr(),
+            ),
         ],
       ),
     );
@@ -819,7 +822,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       if (!mounted || ModalRoute.of(context)?.isCurrent == false) {
         throw Exception('NDL Search could not be reached');
       }
-      final choice = await _askWhenJapaneseSearchFailed();
+      final choice = await _askWhenJapaneseSearchFailed(canKeep: false);
       if (stale()) return [];
 
       if (choice == _JapaneseSearchFailedChoice.tryAgain) {
@@ -833,7 +836,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
         _openLibrarySearchTerm = searchTerm;
         return _fetchPage(pageKey);
       }
-      return [];
+      // nothing was found out: a button to try again, not no results
+      throw Exception('NDL Search could not be reached');
     }
 
     setState(() {
@@ -934,10 +938,21 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     _pagingController.refresh();
   }
 
+  /// Whether [text] was meant as an ISBN, though maybe a wrong one
+  static bool _likeISBN(String text) =>
+      isISBN(text) || RegExp(r'^[\d０-９xX\s\-‐-―−ー－]+$').hasMatch(text.trim());
+
   // [asWords] searches the text as words, also before the search type
   // set for it is in the bloc's state
   void _startNewSearch({bool asWords = false}) {
     if (_searchController.text.trim().isEmpty) return;
+    // a title typed after the ISBN of another book
+    if (!asWords &&
+        context.read<OpenLibrarySearchBloc>().state is OpenLibrarySearchISBN &&
+        !_likeISBN(_searchController.text)) {
+      _searchWords(_searchController.text);
+      return;
+    }
     _typed = _searchController.text.trim();
     _stopTyping(submitting: true);
     _leaveNDLSearch();
@@ -1008,7 +1023,7 @@ class _SearchOLScreenState extends State<SearchOLScreen>
       // Open Library often has only romanized titles of Japanese books,
       // so it's only used if the user wants to
       if (lookup.failed) {
-        final choice = await _askWhenJapaneseSearchFailed();
+        final choice = await _askWhenJapaneseSearchFailed(canKeep: true);
         if (isObsolete()) return;
 
         if (choice == _JapaneseSearchFailedChoice.tryAgain) {
@@ -1131,8 +1146,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
 
     FocusManager.instance.primaryFocus?.unfocus();
     _stopTyping();
-    context.read<OpenLibrarySearchBloc>().add(const OpenLibrarySearchSetISBN());
 
+    // the search type is kept, for the next title typed
     final isbn = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (context) => const BarcodeScannerScreen()),
@@ -1197,7 +1212,12 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     }
 
     final state = await changed;
-    if (mounted && _getOLSearchTypeEnum(state) == value) _startNewSearch();
+    if (!mounted || _getOLSearchTypeEnum(state) != value) return;
+    // a title there is waited to be replaced by an ISBN
+    if (value == OLSearchType.isbn && !_likeISBN(_searchController.text)) {
+      return;
+    }
+    _startNewSearch();
   }
 
   // Used when search results are empty
@@ -1211,7 +1231,8 @@ class _SearchOLScreenState extends State<SearchOLScreen>
     final defaultTags = context.read<DefaultBookTagsCubit>().state;
 
     final text = _searchController.text;
-    final isbnSearch = searchType == OLSearchType.isbn || isISBN(text);
+    final isbnSearch =
+        isISBN(text) || searchType == OLSearchType.isbn && _likeISBN(text);
     // a shared book that wasn't found keeps both its ISBN and its title
     final sharedISBN = widget.isbn != null &&
         isbnSearch &&
@@ -1288,9 +1309,6 @@ class _SearchOLScreenState extends State<SearchOLScreen>
 
     final isbn = widget.isbn;
     if (isbn != null) {
-      context
-          .read<OpenLibrarySearchBloc>()
-          .add(const OpenLibrarySearchSetISBN());
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _searchISBN(isbn);
       });
@@ -1728,9 +1746,6 @@ class _SearchOLScreenState extends State<SearchOLScreen>
   }
 
   Widget _searchHint(BuildContext context) {
-    final mode =
-        _getOLSearchTypeEnum(context.watch<OpenLibrarySearchBloc>().state);
-    if (mode != OLSearchType.general) return const SizedBox.shrink();
     final theme = Theme.of(context);
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 32),

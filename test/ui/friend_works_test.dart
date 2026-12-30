@@ -180,6 +180,16 @@ void main() {
         isFalse);
   });
 
+  test('what is not of interest can be told again', () {
+    final cubit = FriendsCubit();
+    addTearDown(cubit.close);
+    cubit
+      ..hide(['a', 'b'])
+      ..hide(['c'])
+      ..unhide(['c']);
+    expect(cubit.state.hidden, {'a', 'b'});
+  });
+
   testWidgets('the days in a row are off until chosen, and kept',
       (tester) async {
     final cubit = FriendsCubit()..setScope(const ShareScope());

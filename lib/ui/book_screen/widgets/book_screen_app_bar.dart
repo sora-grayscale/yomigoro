@@ -199,12 +199,15 @@ class BookScreenAppBar extends StatelessWidget implements PreferredSizeWidget {
                               title:
                                   '${state.title} ${LocaleKeys.copy_book.tr()}',
                               readings: [],
-                              rating: 0,
                             );
                             newBook.id = null;
+                            // none, not one of 0 in the average
+                            newBook.rating = null;
 
                             context.read<EditBookCubit>().setBook(newBook);
-                            context.read<EditBookCubit>().setHasCover(true);
+                            context
+                                .read<EditBookCubit>()
+                                .setHasCover(cover != null);
 
                             Navigator.of(context).push(
                               MaterialPageRoute(

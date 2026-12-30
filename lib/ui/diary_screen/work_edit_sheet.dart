@@ -139,7 +139,14 @@ class _WorkEditSheetState extends State<_WorkEditSheet> {
       }
       return;
     }
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    showDiarySnackBar(LocaleKeys.diary_work_saved.tr(), undo: () async {
+      // unless it was changed or deleted since
+      if (Diary.work(work['id'] as String)?['updated'] == work['updated']) {
+        await Diary.save(work: widget.work);
+      }
+    });
   }
 
   @override
@@ -163,62 +170,83 @@ class _WorkEditSheetState extends State<_WorkEditSheet> {
       child: Padding(
         padding:
             EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(LocaleKeys.diary_edit_work.tr(),
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 16),
-              DiaryKindChips(
-                chosen: _kind,
-                onChosen: (kind) => setState(() => _kind = kind!),
-              ),
-              const SizedBox(height: 16),
-              for (final entry in _fields.entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: TextField(
-                    controller: entry.value,
-                    keyboardType:
-                        entry.key == 'year' ? TextInputType.number : null,
-                    decoration: diaryField(context, label: labels[entry.key]),
-                  ),
+        // the fields scroll, 保存 stays above the keyboard
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              child: Row(children: [
+                IconButton(
+                  tooltip: LocaleKeys.cancel.tr(),
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: _saving
+                      ? null
+                      : () async {
+                          if (await _confirmDiscard() && context.mounted) {
+                            Navigator.of(context).pop();
+                          }
+                        },
                 ),
-              DiaryHiddenSwitch(
-                value: _hidden,
-                onChanged: (hidden) => setState(() => _hidden = hidden),
+                Expanded(
+                  child: Text(LocaleKeys.diary_edit_work.tr(),
+                      style: Theme.of(context).textTheme.titleLarge),
+                ),
+              ]),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DiaryKindChips(
+                      chosen: _kind,
+                      onChosen: (kind) => setState(() => _kind = kind!),
+                    ),
+                    const SizedBox(height: 16),
+                    for (final entry in _fields.entries)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: TextField(
+                          controller: entry.value,
+                          keyboardType:
+                              entry.key == 'year' ? TextInputType.number : null,
+                          decoration:
+                              diaryField(context, label: labels[entry.key]),
+                        ),
+                      ),
+                    DiaryHiddenSwitch(
+                      value: _hidden,
+                      onChanged: (hidden) => setState(() => _hidden = hidden),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 8),
-              if (_error != null)
-                Text(_error!,
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(_error!,
                     style:
                         TextStyle(color: Theme.of(context).colorScheme.error)),
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  TextButton(
-                    onPressed: _saving
-                        ? null
-                        : () async {
-                            if (await _confirmDiscard() && context.mounted) {
-                              Navigator.of(context).pop();
-                            }
-                          },
-                    child: Text(LocaleKeys.cancel.tr()),
-                  ),
-                  FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: Text(LocaleKeys.save.tr()),
-                  ),
-                ],
               ),
-            ],
-          ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: FilledButton(
+                  onPressed: _saving ? null : _save,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: Text(LocaleKeys.save.tr()),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

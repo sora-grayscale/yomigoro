@@ -166,6 +166,27 @@ class DiaryStore {
     });
   }
 
+  /// Takes back what [addAll] did, at once: [entries] and [works] go by
+  /// their IDs, and [before] are works as they were
+  Future<void> takeBack(Iterable<String> entries, Iterable<String> works,
+      List<DiaryRow> before) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      for (final id in entries) {
+        batch.delete('diary_entry', where: 'id = ?', whereArgs: [id]);
+      }
+      for (final id in works) {
+        batch.delete('diary_work', where: 'id = ?', whereArgs: [id]);
+      }
+      for (final work in before) {
+        batch.insert('diary_work', workToTable(work),
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
   // works and entries share their IDs: one used by both would make the
   // diary, and so every backup, invalid
   static Future<void> _checkIdIsFree(

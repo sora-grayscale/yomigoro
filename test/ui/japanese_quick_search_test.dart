@@ -484,6 +484,39 @@ void main() {
     expect(requests, 0);
   });
 
+  testWidgets('a title typed after an ISBN is searched as words',
+      (tester) async {
+    NDLSearchService.resetForTesting();
+    bookCubit = _Shelf();
+    final bloc = OpenLibrarySearchBloc()..add(const OpenLibrarySearchSetISBN());
+    addTearDown(bloc.close);
+    await pumpAt(
+        tester,
+        BlocProvider.value(
+          value: bloc,
+          child: SearchOLScreen(
+            status: BookStatus.forLater,
+            ndlSearch: NDLSearchService(
+                client: MockClient((_) async => http.Response.bytes(
+                    utf8.encode(
+                        '<rss xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><item><dc:title>葬送のフリーレン</dc:title></item></channel></rss>'),
+                    200))),
+            quickSearch: JapaneseQuickSearch(
+                client: MockClient((_) async => candidates())),
+          ),
+        ),
+        width: 360,
+        scale: 1);
+    await tester.enterText(find.byType(TextField), '葬送のフリーレン');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(bloc.state, isA<OpenLibrarySearchGeneral>());
+    // in the field and in a book found
+    expect(find.text('葬送のフリーレン'), findsNWidgets(2));
+  });
+
   testWidgets('a 220 ms reply is selectable within 300 ms of submission',
       (tester) async {
     NDLSearchService.resetForTesting();
